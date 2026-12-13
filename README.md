@@ -15,7 +15,7 @@ All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkl
 * **A Living Cat**: The cat is built from separate parts (body, head, ears, eyes, tail) that code animates at up to 60 fps. Its motion runs on springs, so everything eases, bounces and settles softly. It breathes, sways its tail, blinks (and now and then gives a slow, contented cat blink), twitches its ears, tilts its head toward your cursor and follows it with its eyes, and dozes off when you've been away from the PC for 5 minutes.
 * **Reacts to Any Music on Your PC**:
   * Listens to your PC's audio output (WASAPI loopback), so the cat bobs its head, flicks its ears and swishes its tail while music notes burst on the beat, whether the music comes from Spotify, YouTube, or anything else.
-  * Media controls drive the app that's playing (via standard media keys), and the marquee shows the current Spotify track or YouTube tab title.
+  * Media controls drive the app that's playing (via standard media keys), and the marquee shows the current song from the Spotify app, the Spotify web player (open.spotify.com in Chrome, Edge, Brave, Firefox...) or a YouTube tab.
   * A built-in **Local** player is still available for `.mp3`, `.wav`, `.ogg`, and `.flac` files in `assets/music/` or any folder you choose (see [Music Sources](#music-sources)).
   * Animated marquee text displays current track details alongside live weather conditions.
 * **Interactive Particle Systems**:

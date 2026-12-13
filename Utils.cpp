@@ -149,9 +149,42 @@ namespace {
     }
 
     struct NowPlayingSearch {
-        std::wstring spotify; // Highest priority
+        std::wstring spotify;    // Highest priority: the Spotify app
+        std::wstring spotifyWeb; // open.spotify.com in a browser
         std::wstring youtube;
     };
+
+    bool isBrowser(HWND hwnd) {
+        static const wchar_t* const browsers[] = {
+            L"chrome.exe", L"msedge.exe", L"brave.exe", L"firefox.exe",
+            L"opera.exe", L"vivaldi.exe", L"arc.exe"};
+        const std::wstring exe = processExeName(hwnd);
+        for (const wchar_t* name : browsers)
+            if (_wcsicmp(exe.c_str(), name) == 0) return true;
+        return false;
+    }
+
+    // Spotify's web player titles its tab "Song • Artist" while playing
+    // ("Spotify - Web Player..." when paused); the browser appends
+    // " - Brave", " - Personal - Microsoft Edge", " — Mozilla Firefox"...
+    std::wstring spotifyWebTitle(const std::wstring& title) {
+        const std::size_t bullet = title.find(L" • ");
+        if (bullet == std::wstring::npos || bullet == 0) return L"";
+
+        std::size_t end = title.size();
+        for (const wchar_t* separator : {L" - ", L" — ", L" – "})
+            end = std::min(end, title.find(separator, bullet + 3));
+
+        // Edge: "Song • Artist and 3 more pages - ..."
+        std::wstring song = title.substr(0, end);
+        auto endsWith = [&song](const std::wstring& tail) {
+            return song.size() >= tail.size() && song.compare(song.size() - tail.size(), tail.size(), tail) == 0;
+        };
+        const std::size_t more = song.rfind(L" and ");
+        if (more != std::wstring::npos && more > bullet && (endsWith(L" more pages") || endsWith(L" more page")))
+            song.erase(more);
+        return song;
+    }
 
     BOOL CALLBACK collectNowPlaying(HWND hwnd, LPARAM param) {
         auto* search = reinterpret_cast<NowPlayingSearch*>(param);
@@ -173,6 +206,12 @@ namespace {
         if (search->spotify.empty() && title.rfind(L"Spotify", 0) != 0 &&
             _wcsicmp(processExeName(hwnd).c_str(), L"Spotify.exe") == 0) {
             search->spotify = title;
+            return TRUE;
+        }
+
+        if (search->spotifyWeb.empty()) {
+            std::wstring song = spotifyWebTitle(title);
+            if (!song.empty() && isBrowser(hwnd)) search->spotifyWeb = std::move(song);
         }
         return TRUE;
     }
@@ -181,7 +220,9 @@ namespace {
 std::string getNowPlayingTitle() {
     NowPlayingSearch search;
     EnumWindows(collectNowPlaying, reinterpret_cast<LPARAM>(&search));
-    return toUtf8(!search.spotify.empty() ? search.spotify : search.youtube);
+    if (!search.spotify.empty())    return toUtf8(search.spotify);
+    if (!search.spotifyWeb.empty()) return toUtf8(search.spotifyWeb);
+    return toUtf8(search.youtube);
 }
 
 void enablePerMonitorDpiAwareness() {
