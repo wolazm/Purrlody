@@ -1,0 +1,90 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "type": "shell",
+        "label": "Build Purrlody",
+        "command": "D:/mingw64/bin/g++.exe",
+        "args": [
+          "-std=c++17",
+          "-g",
+          "-Wall",
+          "-DSFML_STATIC",
+          "*.cpp",
+          "-o",
+          "main.exe",
+          "-ID:/Libraries/SFML-3.1.0/include",
+          "-LD:/Libraries/SFML-3.1.0/lib",
+          "-static",
+          "-lsfml-audio-s",
+          "-lsfml-graphics-s",
+          "-lsfml-window-s",
+          "-lsfml-system-s",
+          "-lvorbisenc",
+          "-lvorbisfile",
+          "-lvorbis",
+          "-logg",
+          "-lFLAC",
+          "-lfreetype",
+          "-lharfbuzz",
+          "-lopengl32",
+          "-lwinmm",
+          "-lgdi32",
+          "-lwininet",
+          "-lole32",
+          "-lshell32",
+          "-ladvapi32"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": ["$gcc"],
+        "group": {
+          "kind": "build",
+          "isDefault": true
+        }
+      },
+      {
+        "type": "shell",
+        "label": "Build Purrlody (Release)",
+        "command": "D:/mingw64/bin/g++.exe",
+        "args": [
+          "-std=c++17",
+          "-O2",
+          "-DNDEBUG",
+          "-DSFML_STATIC",
+          "-mwindows",
+          "*.cpp",
+          "-o",
+          "main.exe",
+          "-ID:/Libraries/SFML-3.1.0/include",
+          "-LD:/Libraries/SFML-3.1.0/lib",
+          "-static",
+          "-s",
+          "-lsfml-audio-s",
+          "-lsfml-graphics-s",
+          "-lsfml-window-s",
+          "-lsfml-system-s",
+          "-lvorbisenc",
+          "-lvorbisfile",
+          "-lvorbis",
+          "-logg",
+          "-lFLAC",
+          "-lfreetype",
+          "-lharfbuzz",
+          "-lopengl32",
+          "-lwinmm",
+          "-lgdi32",
+          "-lwininet",
+          "-lole32",
+          "-lshell32",
+          "-ladvapi32"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": ["$gcc"],
+        "group": "build"
+      }
+    ]
+  }
