@@ -18,7 +18,7 @@ namespace Config {
     const std::string WEATHER_API_KEY_FILE    = "weather_api_key.txt";
 
     constexpr float SCALE_FACTOR              = 0.5f; // Cat art is drawn at 2x and shown at half size
-    constexpr float TOP_PADDING               = 45.0f;
+    constexpr float TOP_PADDING               = 51.0f;
     constexpr unsigned int TARGET_FPS         = 60; // Music, rain, petting, particles
     constexpr unsigned int CAT_IDLE_FPS       = 30; // Calm idle motion (breathing, tail, blinks)
     constexpr unsigned int CAT_SLEEP_FPS      = 12; // Asleep: only slow breathing

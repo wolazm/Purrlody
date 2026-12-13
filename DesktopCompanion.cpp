@@ -24,6 +24,8 @@ namespace fs = std::filesystem;
 namespace {
     constexpr float PI = 3.14159265f;
     constexpr unsigned int CLOCK_TEXT_SIZE = 24; // Chalk lettering on the clock sign
+    constexpr unsigned int TRACK_TEXT_SIZE = 22; // Song title marquee above the cat
+    constexpr float        TRACK_TEXT_Y    = 4.0f;
 
     TrayController::Hotkeys hotkeysFrom(const Settings& settings) {
         TrayController::Hotkeys keys;
@@ -635,7 +637,7 @@ void DesktopCompanion::setupMediaControls() {
     const float barHalfW  = 52.0f * k;
     const float spacing   = 34.0f * k;  // Play center to Prev/Next center
     const float centerX   = std::round(headCenterX);
-    const float centerY   = std::round(std::max(barHalfH + 2.0f, earTopY - barHalfH + 2.0f));
+    const float centerY   = std::round(std::max(barHalfH + 2.0f, earTopY - barHalfH - 6.0f));
     const float prevX     = centerX - spacing;
     const float nextX     = centerX + spacing;
 
@@ -737,10 +739,10 @@ void DesktopCompanion::updateMarqueeText() {
     std::string rawText = currentTrackLabel() + "   |   " + city + "  :  " + std::to_string(temp) +
                           "\xC2\xB0" + (m_settings.metric ? "C" : "F") + "  (" + m_weatherCondition + ")";
 
-    m_trackText.emplace(m_font, sf::String::fromUtf8(rawText.begin(), rawText.end()), 18);
+    m_trackText.emplace(m_font, sf::String::fromUtf8(rawText.begin(), rawText.end()), TRACK_TEXT_SIZE);
     m_trackText->setFillColor(sf::Color::White);
     m_trackText->setOutlineColor(sf::Color::Black);
-    styleTextForScale(*m_trackText, 18, 1.0f, m_mainScale);
+    styleTextForScale(*m_trackText, TRACK_TEXT_SIZE, 1.0f, m_mainScale);
 }
 
 /**
@@ -1367,7 +1369,7 @@ void DesktopCompanion::updateAnimation(float dt) {
             m_textXPos = windowWidth;
         }
         // Snap to whole physical pixels so glyphs stay crisp while scrolling
-        m_trackText->setPosition({std::round(m_textXPos * m_mainScale) / m_mainScale, 14.0f});
+        m_trackText->setPosition({std::round(m_textXPos * m_mainScale) / m_mainScale, TRACK_TEXT_Y});
     } else {
         m_textXPos = windowWidth;
     }
