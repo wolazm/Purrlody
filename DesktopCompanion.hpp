@@ -60,7 +60,8 @@ private:
     void drawFlower(const FlowerParticle& flower);
     void drawSparkle(const Sparkle& sparkle);
     void drawCircle(sf::Vector2f center, float radius, sf::Color color);
-    void spawnRainSplash(sf::Vector2f hitPos, float bounceDirX = 0.0f);
+    void spawnRainSplash(sf::Vector2f hitPos, float bounceDirX = 0.0f, bool onGround = false);
+    void drawRain(bool nearLayer);
     void triggerPetEffect(sf::Vector2f clickPos);
 
     // Audio & Playlist Management
@@ -206,6 +207,12 @@ private:
     std::vector<Sparkle>     m_sparkles;
     std::vector<RainDrop>       m_raindrops;
     std::vector<RainSplash>     m_splashes;
+    std::vector<RainRipple>     m_ripples;
+    float                       m_rainSpawn     = 0.0f;   // Drops owed to the spawner (fractional)
+    float                       m_rainHeaviness = 0.8f;   // Drifts, so showers come heavier and lighter
+    float                       m_rainHeavyTarget = 0.8f;
+    float                       m_rainHeavyTimer  = 0.0f;
+    float                       m_leafDripTimer   = 1.0f; // Until a drop next runs off the leaf tip
 
     // Reusable Draw Resources (avoid per-particle shape allocations)
     sf::CircleShape            m_circleBrush;

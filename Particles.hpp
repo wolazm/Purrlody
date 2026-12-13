@@ -29,17 +29,29 @@ struct Sparkle {
     sf::Color starColor{255, 255, 255};
 };
 
-// Raindrop particle falling during weather rain state
+// A raindrop: a thin streak falling along its velocity. Far drops (depth near
+// 0) are thinner, shorter, slower and fainter, and fall behind the cat
 struct RainDrop {
-    sf::Vector2f position;
+    sf::Vector2f position;          // Bottom (leading) end of the streak
+    sf::Vector2f velocity;
     float length = 12.0f;
-    float speed  = 400.0f;
+    float depth  = 1.0f;            // 0 = far .. 1 = near
+    bool  drip   = false;           // Runs off the leaf tip: round, falls from rest under gravity
 };
 
-// Rain splash droplet spawned on collision with the cat/umbrella
+// A droplet thrown up where a drop lands; arcs and shrinks away
 struct RainSplash {
     sf::Vector2f position;
     sf::Vector2f velocity;
-    float lifetime    = 0.18f;
+    float lifetime    = 0.3f;
+    float maxLifetime = 0.3f;
     float size        = 1.5f;
+};
+
+// A ring spreading on the ground where a drop lands
+struct RainRipple {
+    sf::Vector2f position;
+    float age    = 0.0f;
+    float life   = 0.35f;
+    float radius = 6.0f;            // Final half-width
 };

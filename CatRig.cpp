@@ -968,7 +968,7 @@ void CatRig::updateBuiltInLeaf(float dt, bool raining) {
     const float sway   = std::clamp(m_umbrellaSway.value, -4.0f, 4.0f);
     auto place = [&](sf::Vector2f restOffset) { return root + restOffset * grow; };
 
-    const sf::Vector2f stemTop  = rotate(place({30, -314}), root, sway);
+    const sf::Vector2f stemTop  = rotate(place({30, -328}), root, sway);
     const sf::Vector2f stemBend = rotate(place({-30, -194}), root, sway * 0.5f);   // So the stem curves as it bends
     m_stem.clear();
     for (int i = 0; i <= 24; ++i) m_stem.push_back(bezier(root, stemBend, stemTop, i / 24.0f));
@@ -1269,4 +1269,10 @@ sf::FloatRect CatRig::headBounds() const {
         box = sf::FloatRect(lo, hi - lo);
     }
     return box.value_or(sf::FloatRect({0.0f, 0.0f}, m_canvas));
+}
+
+std::optional<sf::Vector2f> CatRig::leafTip() const {
+    if (!m_builtIn || !m_pose[Umbrella].visible || m_leafGrow.value < 0.85f || m_leaves[2].mid.empty())
+        return std::nullopt;
+    return m_leaves[2].mid.back();
 }

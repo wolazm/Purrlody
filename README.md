@@ -20,7 +20,7 @@ All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkl
   * Animated marquee text displays current track details alongside live weather conditions.
 * **Interactive Particle Systems**:
   * **Petting Feedback**: Clicking the cat squishes it, closes its eyes happily, and spawns multi-colored blooming flower particles.
-  * **Weather Particles**: Realistic raindrops that splash off the leaf (or the cat's head) and splash particle mechanics.
+  * **Weather Particles**: Rain with depth: faint, thin streaks fall behind the cat and brighter ones in front, slanting with the same wind gusts that sway the leaf, in showers that come heavier and lighter. Drops splash off the leaf (or the cat's head) in little arcs, run off the leaf tip, and leave small ripples where they hit the ground.
   * **Music Sparkles**: Music notes that float up on the beat and pop into spinning stars.
 * **Tray Icon & Settings**: A system tray icon with media controls, show/hide, "Start with Windows", and quit, plus a **Settings** window for weather, music, hotkeys, and Pomodoro options. Changes apply instantly; window positions are remembered (see [Settings](#settings-settingsini)).
 * **High-DPI Aware**: Renders sharply at any Windows display scale (125%, 150%, 200%...). Windows resize to match each monitor's scaling, including when dragged between monitors with different settings.

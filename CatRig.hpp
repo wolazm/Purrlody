@@ -66,6 +66,11 @@ public:
     // Head and ears at their current pose, canvas art px (for placing UI over the head)
     sf::FloatRect headBounds() const;
 
+    // The wind blowing the built-in rain plant, -1..1 (+ = toward the right; 0 for custom art)
+    float wind() const { return m_gust; }
+    // Tip of the built-in rain leaf, canvas art px, while it is up (drops run off it)
+    std::optional<sf::Vector2f> leafTip() const;
+
 private:
     struct PartDef {
         sf::Texture  texture;

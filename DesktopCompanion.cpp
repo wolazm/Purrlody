@@ -720,7 +720,7 @@ bool DesktopCompanion::isMainWindowAnimating() const {
     return m_musicActive || m_isRaining || m_mouseMovedTimer > 0.0f ||
            (m_trackText && m_sourcePlaying) ||
            !m_flowers.empty() || !m_sparkles.empty() ||
-           !m_raindrops.empty() || !m_splashes.empty();
+           !m_raindrops.empty() || !m_splashes.empty() || !m_ripples.empty();
 }
 
 // =============================================================================
@@ -816,6 +816,66 @@ void DesktopCompanion::drawCircle(sf::Vector2f center, float radius, sf::Color c
 }
 
 /**
+ *  Draws one layer of the rain. The far layer (drawn before the cat) is the
+ * thin, faint streaks; the near layer is the brighter streaks, the drops
+ * running off the leaf, the splash droplets and the ripples on the ground.
+ */
+void DesktopCompanion::drawRain(bool nearLayer) {
+    // Streaks taper from a fine tail to a rounder head, along their motion
+    m_rainVertices.clear();
+    for (const RainDrop& drop : m_raindrops) {
+        if (drop.drip || (drop.depth > 0.35f) != nearLayer) continue;
+        const float speed = std::hypot(drop.velocity.x, drop.velocity.y);
+        if (speed < 1.0f) continue;
+        const sf::Vector2f dir = drop.velocity / speed, side{-dir.y, dir.x};
+        const float head = 0.45f + 0.6f * drop.depth, tail = 0.15f;   // Half-widths, px
+        const sf::Vector2f h = drop.position, t = drop.position - dir * drop.length;
+        const float k = drop.depth;
+        const sf::Color color(static_cast<std::uint8_t>(140 + 60 * k), static_cast<std::uint8_t>(165 + 57 * k), static_cast<std::uint8_t>(205 + 50 * k));
+        for (sf::Vector2f v : {t + side * tail, t - side * tail, h + side * head,
+                               h + side * head, t - side * tail, h - side * head})
+            m_rainVertices.append(sf::Vertex{v, color});
+    }
+    if (m_rainVertices.getVertexCount() > 0) m_target->draw(m_rainVertices);
+    if (!nearLayer) return;
+
+    // Drops running off the leaf: round, with a short trail once they speed up
+    const sf::Color dripColor(205, 228, 255);
+    for (const RainDrop& drop : m_raindrops) {
+        if (!drop.drip) continue;
+        const float trail = std::min(drop.velocity.y * 0.025f, 9.0f);
+        sf::VertexArray streak(sf::PrimitiveType::Triangles);
+        const sf::Vector2f p = drop.position;
+        for (sf::Vector2f v : {p + sf::Vector2f{-0.2f, -trail}, p + sf::Vector2f{0.2f, -trail}, p + sf::Vector2f{1.3f, 0.0f},
+                               p + sf::Vector2f{1.3f, 0.0f}, p + sf::Vector2f{-0.2f, -trail}, p + sf::Vector2f{-1.3f, 0.0f}})
+            streak.append(sf::Vertex{v, dripColor});
+        m_target->draw(streak);
+        drawCircle(p, 1.6f, dripColor);
+    }
+
+    // Splash droplets shrink as they fly
+    for (const RainSplash& splash : m_splashes) {
+        const float life = std::clamp(splash.lifetime / splash.maxLifetime, 0.0f, 1.0f);
+        drawCircle(splash.position, std::max(0.6f, splash.size * std::sqrt(life)), sf::Color(215, 235, 255));
+    }
+
+    // Ripples: a flat ring spreading out on the ground, thinning as it goes
+    sf::CircleShape ring(1.0f, 24);
+    ring.setFillColor(sf::Color::Transparent);
+    for (const RainRipple& ripple : m_ripples) {
+        const float u = ripple.age / ripple.life;
+        const float r = 1.5f + ripple.radius * std::sqrt(u);
+        ring.setRadius(r);
+        ring.setOrigin({r, r});
+        ring.setScale({1.0f, 0.3f});
+        ring.setPosition(ripple.position);
+        ring.setOutlineThickness(u < 0.6f ? 1.2f : 0.8f);
+        ring.setOutlineColor(sf::Color(185, 210, 245));
+        m_target->draw(ring);
+    }
+}
+
+/**
  *  Procedurally renders a 5-petal flower particle for pet/click interactions.
  * @param flower FlowerParticle struct detailing position, scale, rot, and colors.
  */
@@ -849,20 +909,25 @@ void DesktopCompanion::drawFlower(const FlowerParticle& flower) {
  * @param hitPos Exact collision coordinate vector.
  * @param bounceDirX Horizontal deflection velocity multiplier based on curve offset.
  */
-void DesktopCompanion::spawnRainSplash(sf::Vector2f hitPos, float bounceDirX) {
-    std::uniform_int_distribution<int> countDist(2, 4);
-    std::uniform_real_distribution<float> vxDist(-65.0f + bounceDirX, 65.0f + bounceDirX);
-    std::uniform_real_distribution<float> vyDist(-90.0f, -30.0f);
-    std::uniform_real_distribution<float> sizeDist(1.2f, 2.2f);
-
-    int count = countDist(m_rng);
+void DesktopCompanion::spawnRainSplash(sf::Vector2f hitPos, float bounceDirX, bool onGround) {
+    auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+    // A few droplets thrown up and out, a little more to the downhill side;
+    // on the ground a small crown, with a ring spreading out
+    const int count = std::uniform_int_distribution<int>(onGround ? 1 : 2, onGround ? 3 : 4)(m_rng);
     for (int i = 0; i < count; ++i) {
         RainSplash splash;
-        splash.position = hitPos;
-        splash.velocity = { vxDist(m_rng), vyDist(m_rng) };
-        splash.size     = sizeDist(m_rng);
-        splash.lifetime = 0.18f;
+        splash.position    = hitPos;
+        splash.velocity    = {uniform(-55.0f, 55.0f) + bounceDirX, onGround ? uniform(-75.0f, -35.0f) : uniform(-95.0f, -40.0f)};
+        splash.size        = uniform(0.9f, 1.7f);
+        splash.maxLifetime = splash.lifetime = uniform(0.22f, 0.38f);
         m_splashes.push_back(splash);
+    }
+    if (onGround) {
+        RainRipple ripple;
+        ripple.position = hitPos;
+        ripple.radius   = uniform(4.0f, 7.0f);
+        ripple.life     = uniform(0.28f, 0.42f);
+        m_ripples.push_back(ripple);
     }
 }
 
@@ -1259,48 +1324,84 @@ void DesktopCompanion::updateAnimation(float dt) {
     // -------------------------------------------------------------------------
     // Raindrop Physics & Collision Detection
     // -------------------------------------------------------------------------
+    // Rain falls at a steady rate (not per frame), in showers that come
+    // heavier and lighter. Each drop gets a depth: far ones are thin, short,
+    // slow and fall behind the cat; near ones are longer and faster and land
+    // on the leaf or the cat. All slant with the same wind that blows the leaf.
+    const float wind = m_cat.wind();
     if (m_isRaining) {
-        std::uniform_real_distribution<float> posXDist(-20.0f, windowWidth + 40.0f);
-        std::uniform_real_distribution<float> lenDist(10.0f, 18.0f);
-        std::uniform_real_distribution<float> speedDist(380.0f, 550.0f);
+        auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+        m_rainHeavyTimer -= dt;
+        if (m_rainHeavyTimer <= 0.0f) {
+            m_rainHeavyTimer  = uniform(4.0f, 10.0f);
+            m_rainHeavyTarget = uniform(0.45f, 1.0f);
+        }
+        m_rainHeaviness += (m_rainHeavyTarget - m_rainHeaviness) * std::min(1.0f, 0.5f * dt);
 
-        for (int i = 0; i < 2; ++i) {
+        m_rainSpawn += dt * 130.0f * m_rainHeaviness;
+        for (; m_rainSpawn >= 1.0f; m_rainSpawn -= 1.0f) {
             RainDrop drop;
-            drop.position = { posXDist(m_rng), -20.0f };
-            drop.length   = lenDist(m_rng);
-            drop.speed    = speedDist(m_rng);
+            drop.depth    = uniform(0.0f, 1.0f);
+            const float speed = 330.0f + 260.0f * drop.depth + uniform(-30.0f, 30.0f);
+            drop.velocity = {speed * (-0.07f + 0.16f * wind), speed};
+            drop.length   = 7.0f + 11.0f * drop.depth + uniform(-1.5f, 1.5f);
+            drop.position = {uniform(-30.0f, windowWidth + 40.0f), uniform(-40.0f, -5.0f)};
             m_raindrops.push_back(drop);
         }
+
+        // Now and then a drop gathers at the leaf tip and runs off
+        m_leafDripTimer -= dt;
+        if (m_leafDripTimer <= 0.0f) {
+            m_leafDripTimer = uniform(0.5f, 1.6f);
+            if (const auto tip = m_cat.leafTip()) {
+                RainDrop drip;
+                drip.drip     = true;
+                drip.position = {tip->x * Config::SCALE_FACTOR, Config::TOP_PADDING + tip->y * Config::SCALE_FACTOR + 2.0f};
+                drip.velocity = {0.0f, 15.0f};
+                m_raindrops.push_back(drip);
+            }
+        }
+    } else {
+        m_rainSpawn = 0.0f;
     }
 
+    const float floorY = windowHeight - 6.0f;
     eraseIf(m_raindrops, [&](RainDrop& drop) {
-        drop.position.y += drop.speed * dt;
-        drop.position.x -= drop.speed * 0.12f * dt; // Slight wind slant
+        if (drop.drip) drop.velocity.y += 900.0f * dt;   // Falls from rest
+        else           drop.velocity.x += ((-0.07f + 0.16f * wind) * drop.velocity.y - drop.velocity.x) * std::min(1.0f, 2.0f * dt);
+        drop.position += drop.velocity * dt;
 
-        // Collision against the umbrella (while raining) or the cat's head,
-        // taken from where those parts are right now
-        if (const auto surface = m_cat.rainSurfaceY(drop.position.x / Config::SCALE_FACTOR)) {
-            const float surfaceY = Config::TOP_PADDING + *surface * Config::SCALE_FACTOR;
-            if (drop.position.y >= surfaceY && drop.position.y <= surfaceY + 30.0f) {
-                spawnRainSplash(drop.position, (drop.position.x - catCenterX) * (m_isRaining ? 0.8f : 0.5f));
-                return true;
+        // Near drops land on the leaf (while it's up) or the cat's head, where
+        // those are right now, and splash off toward the downhill side
+        if (!drop.drip && drop.depth > 0.35f) {
+            if (const auto surface = m_cat.rainSurfaceY(drop.position.x / Config::SCALE_FACTOR)) {
+                const float surfaceY = Config::TOP_PADDING + *surface * Config::SCALE_FACTOR;
+                if (drop.position.y >= surfaceY && drop.position.y <= surfaceY + 30.0f) {
+                    spawnRainSplash({drop.position.x, surfaceY}, (drop.position.x - catCenterX) * 0.8f);
+                    return true;
+                }
             }
         }
 
-        // Floor collision fallback
-        if (drop.position.y >= windowHeight - 6.0f) {
-            spawnRainSplash(drop.position, 0.0f);
+        // The ground: far drops land a little further back (higher up)
+        const float groundY = floorY - (drop.drip ? 0.0f : 5.0f * (1.0f - drop.depth));
+        if (drop.position.y >= groundY) {
+            if (drop.drip || drop.depth > 0.35f) spawnRainSplash({drop.position.x, groundY}, 0.0f, true);
             return true;
         }
         return false;
     });
 
-    // Splash particle dynamics
+    // Splash droplets arc up and fall back, shrinking away; ripples spread
     eraseIf(m_splashes, [dt](RainSplash& splash) {
         splash.position   += splash.velocity * dt;
-        splash.velocity.y += 380.0f * dt; // Gravity
+        splash.velocity.y += 520.0f * dt; // Gravity
         splash.lifetime   -= dt;
         return splash.lifetime <= 0.0f;
+    });
+    eraseIf(m_ripples, [dt](RainRipple& ripple) {
+        ripple.age += dt;
+        return ripple.age >= ripple.life;
     });
 
     // -------------------------------------------------------------------------
@@ -1763,38 +1864,10 @@ void DesktopCompanion::render(bool redrawMain) {
         m_window.clear(Config::CHROMA_KEY);
     }
 
-    // Draw the cat
+    // Far rain behind the cat, then the cat, then near rain in front
+    drawRain(false);
     drawCat();
-
-    // Draw all raindrops in a single batched draw call (1.5px streaks tilted 7°)
-    if (!m_raindrops.empty()) {
-        const sf::Color rainColor(180, 210, 255);
-        const float cosA = std::cos(7.0f * PI / 180.0f);
-        const float sinA = std::sin(7.0f * PI / 180.0f);
-        constexpr float thickness = 1.5f;
-
-        m_rainVertices.resize(m_raindrops.size() * 6);
-        std::size_t v = 0;
-        for (const auto& drop : m_raindrops) {
-            const sf::Vector2f p = drop.position;
-            const sf::Vector2f across{thickness * cosA, thickness * sinA};
-            const sf::Vector2f down{-drop.length * sinA, drop.length * cosA};
-
-            const sf::Vector2f corners[6] = { p, p + across, p + across + down,
-                                              p, p + across + down, p + down };
-            for (const auto& corner : corners) {
-                m_rainVertices[v].position = corner;
-                m_rainVertices[v].color    = rainColor;
-                ++v;
-            }
-        }
-        m_target->draw(m_rainVertices);
-    }
-
-    // Draw rain splash droplets
-    for (const auto& splash : m_splashes) {
-        drawCircle(splash.position, splash.size, sf::Color(220, 240, 255));
-    }
+    drawRain(true);
 
     // Draw audio-reactive Sparkles (music notes / stars)
     for (const auto& sparkle : m_sparkles) {
