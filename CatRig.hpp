@@ -16,7 +16,7 @@
 class CatRig {
 public:
     enum Part {
-        Tail, TailTip, Body, Head, EarLeft, EarRight,
+        Tail, TailMid, TailMid2, TailTip, Body, Head, EarLeft, EarRight,
         Eyes, Pupils, EyesHalf, EyesClosed, Umbrella,
         PartCount
     };
@@ -64,6 +64,9 @@ private:
         sf::Vector2f pivot;            // Point in this image placed on the attach point
         float        restRotation = 0.0f; // Degrees; the pose the motion sways around
         int          z = 0;            // Draw order, low first
+        // Optional layer drawn beneath every part's main texture in its group: all
+        // outline layers go down first, so chained parts (the tail) read as one shape
+        std::optional<sf::Texture> outlineLayer;
     };
 
     struct Pose {                      // Animated offsets, recomputed every update
@@ -113,6 +116,6 @@ private:
     Spring m_headBob;                  // Head dip, art px (+ = down)
     Spring m_headTilt;                 // Degrees
     Spring m_earLeft, m_earRight;      // Degrees
-    Spring m_tailBase, m_tailTip;      // Degrees
+    Spring m_tailBase, m_tailMid, m_tailMid2, m_tailTip;   // Degrees
     Spring m_umbrellaSway;             // Degrees
 };
