@@ -203,10 +203,10 @@ void CatRig::buildBuiltInCat() {
     render({230, 206}, m_parts[Body].texture, [](sf::RenderTarget& rt) {
         drawEllipse(rt, {115, 108}, {92, 78}, FUR);
         drawEllipse(rt, {115, 124}, {50, 58}, FUR_LIGHT, 0.0f);             // Chest
-        for (float x : {82.0f, 148.0f}) {                                   // Front paws
-            drawEllipse(rt, {x, 186}, {28, 16}, FUR_LIGHT);
-            drawStroke(rt, {{x - 8, 180}, {x - 8, 192}}, 3.5f, OUTLINE);   // Toe lines
-            drawStroke(rt, {{x + 8, 180}, {x + 8, 192}}, 3.5f, OUTLINE);
+        for (float x : {84.0f, 146.0f}) {                                   // Front paws: plump, round beans
+            drawEllipse(rt, {x, 181}, {24, 21}, FUR_LIGHT);
+            for (float side : {-1.0f, 1.0f})                                // Toe lines, curving with the paw
+                drawStroke(rt, {{x + side * 8.0f, 185}, {x + side * 7.5f, 190}, {x + side * 6.5f, 194}}, 3.5f, OUTLINE);
         }
     });
     setPart(Body, {0, 0}, {115, 200});
