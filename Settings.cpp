@@ -185,7 +185,7 @@ bool Settings::save(const fs::path& path) const {
            "audio_threshold = " << audioThreshold << "\n"
            "\n"
            "[cat]\n"
-           "# How loud the cat purrs when you pet it, 0-100 (0 = silent)\n"
+           "# How loud the cat purrs while the mouse is over it, 0-100 (0 = silent)\n"
            "purr_volume = " << purrVolume << "\n"
            "\n"
            "[hotkeys]\n"

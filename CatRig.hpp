@@ -67,6 +67,10 @@ public:
     // Head and ears at their current pose, canvas art px (for placing UI over the head)
     sf::FloatRect headBounds() const;
 
+    // Whether a point (canvas art px) is on the cat itself: its drawn pixels,
+    // not the empty space around it or the rain leaf
+    bool isOver(sf::Vector2f point) const;
+
     // The wind blowing the built-in rain plant, -1..1 (+ = toward the right; 0 for custom art)
     float wind() const { return m_gust; }
     // Tip of the built-in rain leaf, canvas art px, while it is up (drops run off it)
@@ -87,6 +91,7 @@ private:
         // Optional layer drawn after the whole group's main textures (the tail's
         // stripes, which the next piece's rounded end would otherwise cover)
         std::optional<sf::Texture> detailLayer;
+        sf::Image    mask;             // Copy of the texture, for "is the mouse over the cat"
     };
 
     struct Pose {                      // Animated offsets, recomputed every update

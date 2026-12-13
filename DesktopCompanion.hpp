@@ -63,6 +63,7 @@ private:
     void spawnRainSplash(sf::Vector2f hitPos, float bounceDirX = 0.0f, bool onGround = false);
     void drawRain(bool nearLayer);
     void triggerPetEffect(sf::Vector2f clickPos);
+    void purr(float seconds);
 
     // Audio & Playlist Management
     void scanPlaylist();

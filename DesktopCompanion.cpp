@@ -1115,16 +1115,21 @@ size_t DesktopCompanion::randomTrackIndex() {
  *  Triggers physical pet squish effect and flower bloom particle.
  * @param clickPos Mouse click coordinate relative to window.
  */
+/**
+ *  Keeps the cat purring for at least `seconds` more (fades in if it wasn't).
+ */
+void DesktopCompanion::purr(float seconds) {
+    if (!m_purr || m_settings.purrVolume <= 0) return;
+    m_purrTime = std::max(m_purrTime, seconds);
+    if (m_purr->getStatus() != sf::Sound::Status::Playing) {   // From a random spot, so each purr differs
+        const float length = m_purrBuffer.getDuration().asSeconds();
+        m_purr->play();
+        m_purr->setPlayingOffset(sf::seconds(std::uniform_real_distribution<float>(0.0f, length * 0.9f)(m_rng)));
+    }
+}
+
 void DesktopCompanion::triggerPetEffect(sf::Vector2f clickPos) {
     m_cat.pet();
-    if (m_purr && m_settings.purrVolume > 0) {
-        m_purrTime = 3.0f;   // Keeps purring a few seconds after the last pet
-        if (m_purr->getStatus() != sf::Sound::Status::Playing) {   // From a random spot, so each purr differs
-            const float length = m_purrBuffer.getDuration().asSeconds();
-            m_purr->play();
-            m_purr->setPlayingOffset(sf::seconds(std::uniform_real_distribution<float>(0.0f, length * 0.9f)(m_rng)));
-        }
-    }
 
     static const sf::Color PETAL_PALETTE[] = {
         sf::Color(255, 183, 197),
@@ -1570,6 +1575,13 @@ void DesktopCompanion::updateAnimation(float dt) {
         const sf::Vector2f mouse = m_window.mapPixelToCoords(sf::Mouse::getPosition(m_window));
         in.lookAt = (mouse - sf::Vector2f(Config::SIDE_PADDING, Config::TOP_PADDING)) / Config::SCALE_FACTOR;
         in.cursorActive = m_mouseMovedTimer > 0.0f;
+
+        // Purrs while the mouse is over it: on the cat itself (not the space
+        // around it), and only if no other window is on top of it there
+        if (m_settings.showCat && m_cat.isOver(*in.lookAt)) {
+            const HWND under = WindowFromPoint(POINT{mousePixel.x, mousePixel.y});
+            if (under && GetAncestor(under, GA_ROOT) == m_window.getNativeHandle()) purr(1.0f);
+        }
 
         // With the mouse idle, the cat watches the music notes: it follows one
         // for a second or two, then another, and now and then looks away

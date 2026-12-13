@@ -108,6 +108,8 @@ bool CatRig::load(const std::string& folder) {
     for (int i = 0; i < PartCount; ++i) m_drawOrder[i] = i;
     std::stable_sort(m_drawOrder.begin(), m_drawOrder.end(),
                      [this](int a, int b) { return m_parts[a].z < m_parts[b].z; });
+    for (PartDef& part : m_parts)
+        if (part.loaded && part.texture.getSize().x > 0) part.mask = part.texture.copyToImage();
 
     std::uniform_real_distribution<float> start(1.5f, 4.0f);
     m_blinkTimer = start(m_rng);
@@ -1328,4 +1330,17 @@ std::optional<sf::Vector2f> CatRig::leafTip() const {
     if (!m_builtIn || !m_pose[Umbrella].visible || m_leafGrow.value < 0.85f || m_leaves[2].mid.empty())
         return std::nullopt;
     return m_leaves[2].mid.back();
+}
+
+bool CatRig::isOver(sf::Vector2f point) const {
+    for (int part = 0; part < PartCount; ++part) {
+        const PartDef& def = m_parts[part];
+        if (part == Umbrella || !def.loaded || !m_pose[part].visible || def.mask.getSize().x == 0) continue;
+        const sf::Vector2f local = worldTransform(part).getInverse().transformPoint(point);
+        if (local.x < 0.0f || local.y < 0.0f) continue;
+        const sf::Vector2u pixel(static_cast<unsigned>(local.x), static_cast<unsigned>(local.y));
+        if (pixel.x < def.mask.getSize().x && pixel.y < def.mask.getSize().y && def.mask.getPixel(pixel).a > 128)
+            return true;
+    }
+    return false;
 }
