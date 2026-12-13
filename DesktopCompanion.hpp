@@ -208,6 +208,9 @@ private:
     std::vector<RainDrop>       m_raindrops;
     std::vector<RainSplash>     m_splashes;
     std::vector<RainRipple>     m_ripples;
+    unsigned                    m_nextNoteId  = 0;
+    unsigned                    m_watchNoteId = 0;        // Note the cat is watching, 0 = none
+    float                       m_watchTimer  = 0.0f;     // Until it watches another note
     float                       m_rainSpawn     = 0.0f;   // Drops owed to the spawner (fractional)
     float                       m_rainHeaviness = 0.8f;   // Drifts, so showers come heavier and lighter
     float                       m_rainHeavyTarget = 0.8f;

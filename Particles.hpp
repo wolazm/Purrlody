@@ -34,6 +34,7 @@ struct Sparkle {
     float tilt        = 0.0f;           // Radians, leans into its sway
     float scale       = 0.0f;           // Pops in from 0 with a springy overshoot
     float scaleVel    = 0.0f;
+    unsigned id       = 0;              // So the cat can keep watching the same note
 };
 
 // A raindrop: a thin streak falling along its velocity. Far drops (depth near

@@ -1452,6 +1452,7 @@ void DesktopCompanion::updateAnimation(float dt) {
                 note.swayFreq    = uniform(0.5f, 1.1f);
                 note.swayAmp     = uniform(12.0f, 30.0f);
                 note.kind        = (pick(0, 9) < 4) ? 0 : pick(1, 3);                     // Mostly single eighths
+                note.id          = ++m_nextNoteId;
                 note.starColor   = (pick(0, 9) == 0) ? sf::Color::White
                                                      : NOTE_PALETTE[(chord + pick(-1, 1) + PALETTE_SIZE) % PALETTE_SIZE];
                 m_sparkles.push_back(note);
@@ -1530,6 +1531,38 @@ void DesktopCompanion::updateAnimation(float dt) {
         const sf::Vector2f mouse = m_window.mapPixelToCoords(sf::Mouse::getPosition(m_window));
         in.lookAt = (mouse - sf::Vector2f(Config::SIDE_PADDING, Config::TOP_PADDING)) / Config::SCALE_FACTOR;
         in.cursorActive = m_mouseMovedTimer > 0.0f;
+
+        // With the mouse idle, the cat watches the music notes: it follows one
+        // for a second or two, then another, and now and then looks away
+        if (!in.cursorActive) {
+            auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+            auto watchable = [](const Sparkle& note) {   // Not about to twinkle out
+                return note.lifetime / note.maxLifetime > 0.3f;
+            };
+            const auto watched = std::find_if(m_sparkles.begin(), m_sparkles.end(),
+                                              [this](const Sparkle& note) { return note.id == m_watchNoteId; });
+            m_watchTimer -= dt;
+            if (m_watchTimer <= 0.0f || (m_watchNoteId != 0 && (watched == m_sparkles.end() || !watchable(*watched)))) {
+                m_watchNoteId = 0;
+                std::vector<unsigned> candidates;
+                for (const Sparkle& note : m_sparkles) if (watchable(note)) candidates.push_back(note.id);
+                if (!candidates.empty() && uniform(0.0f, 1.0f) < 0.8f) {
+                    m_watchNoteId = candidates[std::uniform_int_distribution<size_t>(0, candidates.size() - 1)(m_rng)];
+                    m_watchTimer  = uniform(1.2f, 3.0f);
+                } else {
+                    m_watchTimer = uniform(0.6f, 1.8f);   // A moment looking elsewhere
+                }
+            }
+            for (const Sparkle& note : m_sparkles) {
+                if (note.id == m_watchNoteId && m_watchNoteId != 0) {
+                    in.watchPoint = (note.position - sf::Vector2f(Config::SIDE_PADDING, Config::TOP_PADDING)) / Config::SCALE_FACTOR;
+                    break;
+                }
+            }
+        } else {
+            m_watchNoteId = 0;
+            m_watchTimer  = 0.0f;
+        }
 
         m_cat.update(dt, in);
     }

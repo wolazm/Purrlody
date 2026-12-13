@@ -551,18 +551,26 @@ void CatRig::update(float dt, const Inputs& in) {
     m_pose[Body].scale = {1.0f - 0.006f * breath - 0.7f * squash - 0.035f * stretch,
                           1.0f + (0.016f + 0.014f * sleep) * breath + squash + 0.07f * stretch};
 
-    // Where the cursor is relative to the head, -1..1 each way
+    // What holds its attention: a moving cursor first; with the cursor idle,
+    // whatever it's been given to watch (a floating music note); otherwise
+    // the cursor's last spot, while interest in it fades
+    const bool cursorNow = in.cursorActive && in.lookAt;
+    const bool watching  = !cursorNow && in.watchPoint && sleep < 0.5f;
+    const std::optional<sf::Vector2f> focus = watching ? in.watchPoint : in.lookAt;
+
+    // Where that is relative to the head, -1..1 each way
     sf::Vector2f cursorDir;
-    if (in.lookAt && m_parts[Head].loaded) {
+    if (focus && m_parts[Head].loaded) {
         const sf::Vector2f headCenter = worldTransform(Head).transformPoint(m_parts[Head].pivot);
-        cursorDir = {std::clamp((in.lookAt->x - headCenter.x) / 260.0f, -1.0f, 1.0f),
-                     std::clamp((in.lookAt->y - headCenter.y + 120.0f) / 260.0f, -1.0f, 1.0f)};
+        cursorDir = {std::clamp((focus->x - headCenter.x) / 260.0f, -1.0f, 1.0f),
+                     std::clamp((focus->y - headCenter.y + 120.0f) / 260.0f, -1.0f, 1.0f)};
     }
 
-    // Attention: a moving cursor catches its eye at once; interest fades a few
-    // seconds after it stops, and the cat goes back to looking around
-    m_attention = approach(m_attention, (in.cursorActive && in.lookAt) ? 1.0f : 0.0f,
-                           in.cursorActive ? 6.0f : 0.35f, dt);
+    // Attention: a moving cursor catches its eye at once, a note a moment
+    // later; interest fades a few seconds after, and the cat goes back to
+    // looking around
+    m_attention = approach(m_attention, (cursorNow || watching) ? 1.0f : 0.0f,
+                           cursorNow ? 6.0f : watching ? 3.0f : 0.35f, dt);
 
     // Looking around: glance somewhere, hold it a while, glance again. Now and
     // then a curious head tilt (not under the umbrella, where the ears would poke it)
@@ -875,13 +883,13 @@ void CatRig::update(float dt, const Inputs& in) {
     m_pose[EyesHalf].visible   = eyes == Half;
     m_pose[EyesClosed].visible = eyes == Closed;
 
-    // Pupils: look where the cat is glancing, or at the cursor while it holds
+    // Pupils: look where the cat is glancing, or at the cursor (or the note it's watching) while it holds
     // their attention. They move faster than the head, so the eyes lead a turn
     const sf::Vector2f glanceEyes{m_glance.x * 8.0f, m_glance.y * 6.0f};
     sf::Vector2f lookTarget = glanceEyes;
-    if (in.lookAt && m_parts[Eyes].loaded && m_attention > 0.01f) {
+    if (focus && m_parts[Eyes].loaded && m_attention > 0.01f) {
         const sf::Vector2f eyesCenter = worldTransform(Eyes).transformPoint(m_parts[Eyes].pivot);
-        const sf::Vector2f d = *in.lookAt - eyesCenter;
+        const sf::Vector2f d = *focus - eyesCenter;
         const float len = std::hypot(d.x, d.y);
         if (len > 1.0f) {
             constexpr float MAX_LOOK = 9.0f;

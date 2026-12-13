@@ -40,6 +40,7 @@ public:
         bool  sleepy      = false;          // User idle, no music
         std::optional<sf::Vector2f> lookAt; // Cursor in rig coordinates (art px)
         bool  cursorActive = false;         // The cursor moved recently (catches the cat's attention)
+        std::optional<sf::Vector2f> watchPoint; // Something to watch while the cursor is idle (a music note), rig coordinates
     };
 
     // Loads custom art from a folder's rig.ini, or draws the built-in cat when there is none.
