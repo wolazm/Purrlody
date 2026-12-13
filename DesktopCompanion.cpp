@@ -246,8 +246,8 @@ bool DesktopCompanion::initialize() {
     setupMediaControls();
     m_starShape.setPointCount(12);
 
-    // The purr, made once in code; looped while petting, faded in and out
-    if (PurrSound::make(m_purrBuffer)) {
+    // The purr: the recording, or one made in code; looped while petting, faded in and out
+    if (PurrSound::load(Config::PURR_SOUND_PATH, m_purrBuffer) || PurrSound::make(m_purrBuffer)) {
         m_purr.emplace(m_purrBuffer);
         m_purr->setLooping(true);
         m_purr->setVolume(0.0f);
@@ -1119,7 +1119,11 @@ void DesktopCompanion::triggerPetEffect(sf::Vector2f clickPos) {
     m_cat.pet();
     if (m_purr && m_settings.purrVolume > 0) {
         m_purrTime = 3.0f;   // Keeps purring a few seconds after the last pet
-        if (m_purr->getStatus() != sf::Sound::Status::Playing) m_purr->play();
+        if (m_purr->getStatus() != sf::Sound::Status::Playing) {   // From a random spot, so each purr differs
+            const float length = m_purrBuffer.getDuration().asSeconds();
+            m_purr->play();
+            m_purr->setPlayingOffset(sf::seconds(std::uniform_real_distribution<float>(0.0f, length * 0.9f)(m_rng)));
+        }
     }
 
     static const sf::Color PETAL_PALETTE[] = {

@@ -19,7 +19,7 @@ All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkl
   * A built-in **Local** player is still available for `.mp3`, `.wav`, `.ogg`, and `.flac` files in `assets/music/` or any folder you choose (see [Music Sources](#music-sources)).
   * Animated marquee text displays current track details alongside live weather conditions.
 * **Interactive Particle Systems**:
-  * **Petting Feedback**: Clicking the cat squishes it, closes its eyes happily, and spawns multi-colored blooming flower particles. It purrs while you pet it (a purr synthesized in code, in `PurrSound.cpp`), fading out a few seconds after the last pet; set `purr_volume` (0-100, 0 = silent) in settings.ini.
+  * **Petting Feedback**: Clicking the cat squishes it, closes its eyes happily, and spawns multi-colored blooming flower particles. It purrs while you pet it (the recording in `assets/sounds/purr.mp3`, looped seamlessly and started at a random spot each time; a purr synthesized in code if the file is missing), fading out a few seconds after the last pet; set `purr_volume` (0-100, 0 = silent) in settings.ini.
   * **Weather Particles**: Rain with depth: faint, thin streaks fall behind the cat and brighter ones in front, slanting with the same wind gusts that sway the leaf, in showers that come heavier and lighter. Drops splash off the leaf (or the cat's head) in little arcs, run off the leaf tip, and leave small ripples where they hit the ground.
   * **Music Sparkles**: On the beat, music notes (eighths, beamed pairs, quarters and sixteenths) spring up in a burst of matching colours from an 11-colour palette, then float up, each swaying at its own pace and leaning into it, drifting with the wind, hopping on later beats, and twinkling out as a star.
 * **Tray Icon & Settings**: A system tray icon with media controls, show/hide, "Start with Windows", and quit, plus a **Settings** window for weather, music, hotkeys, and Pomodoro options. Changes apply instantly; window positions are remembered (see [Settings](#settings-settingsini)).
@@ -36,7 +36,7 @@ Purrlody/
 ├── Config.hpp            # Build-time constants (asset paths, scale, frame rates) and enums
 ├── CatRig.hpp/.cpp       # The cat: its parts, all its motion, and optional rig.ini loading
 ├── ShapeArt.hpp/.cpp     # Built-in artwork drawn in code: shared palette, shape helpers, the clock sign
-├── PurrSound.hpp/.cpp    # The purr when petted, synthesized in code
+├── PurrSound.hpp/.cpp    # The purr when petted: the recording readied for looping, or one synthesized in code
 ├── Settings.hpp/.cpp     # User settings: load/save %APPDATA%\Purrlody\settings.ini
 ├── Tray.hpp/.cpp         # Tray icon + menu, global hotkeys, "Start with Windows"
 ├── SettingsWindow.hpp/.cpp # Native settings form (opened from the tray)
@@ -53,7 +53,9 @@ Purrlody/
 │   │   └── rig.example.ini # Template for optional custom art (see The Cat)
 │   ├── fonts/
 │   │   └── Comfortaa.ttf
-│   └── music/            # Drop your custom .mp3 / .wav audio files here
+│   ├── music/            # Drop your custom .mp3 / .wav audio files here
+│   └── sounds/
+│       └── purr.mp3      # The purr when petted ("Purring Cat", freesound_community on Pixabay, Pixabay Content License)
 └── .gitignore            # Build artifact exclusions (.exe, .o, build files)
 ```
 

@@ -11,6 +11,7 @@ namespace Config {
 
     const std::string SINGLE_AUDIO_FALLBACK   = "assets/music.mp3";
     const std::string FONT_PATH               = "assets/fonts/Comfortaa.ttf";
+    const std::string PURR_SOUND_PATH         = "assets/sounds/purr.mp3";   // Recorded purr; a synthesized one if missing
     const sf::Color CHROMA_KEY                = sf::Color(255, 0, 255); // Magenta transparency key
 
     // Fallback OpenWeatherMap key sources when settings.ini has no api_key:

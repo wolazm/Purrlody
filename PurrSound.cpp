@@ -1,10 +1,11 @@
 /**
  * @file PurrSound.cpp
- *  Synthesizes a purr. A real purr is the voice box fluttering 25-ish times a
- * second, on the in-breath and (louder) on the out-breath. Here each flutter
- * is a short burst of noise shaped by two resonances (the chest rumble and a
- * softer, higher throat tone), with a little randomness in every burst so it
- * never sounds mechanical.
+ *  The purr: a recording (assets/sounds/purr.mp3) readied for looping, or, if
+ * there is none, one synthesized in code. A real purr is the voice box
+ * fluttering 25-ish times a second, on the in-breath and (louder) on the
+ * out-breath; the synthesized one makes each flutter a short burst of noise
+ * shaped by two resonances (the chest rumble and a softer, higher throat
+ * tone), with a little randomness in every burst.
  */
 
 #include "PurrSound.hpp"
@@ -34,6 +35,58 @@ namespace {
 }
 
 namespace PurrSound {
+
+bool load(const std::string& path, sf::SoundBuffer& out) {
+    sf::SoundBuffer raw;
+    if (!raw.loadFromFile(path)) return false;
+    const std::int16_t* s = raw.getSamples();
+    const unsigned ch = raw.getChannelCount(), rate = raw.getSampleRate();
+    const size_t frames = raw.getSampleCount() / ch;
+    if (ch == 0 || frames < rate * 2) return false;
+
+    // Loudness in 0.1 s windows, to find where the purr really starts and ends
+    const size_t win = rate / 10;
+    std::vector<double> level;
+    for (size_t f = 0; f + win <= frames; f += win) {
+        double e = 0.0;
+        for (size_t i = f * ch; i < (f + win) * ch; ++i) e += double(s[i]) * s[i];
+        level.push_back(std::sqrt(e / (win * ch)));
+    }
+    std::vector<double> sorted = level;
+    std::sort(sorted.begin(), sorted.end());
+    const double quiet = sorted[sorted.size() / 2] * 0.3;   // Well under the typical level
+    size_t first = 0, last = level.size() - 1;
+    while (first < last && level[first] < quiet) ++first;
+    while (last > first && level[last] < quiet) --last;
+    const size_t start = first * win, end = (last + 1) * win;
+
+    // Crossfade the end into the start, so the loop runs on with no seam
+    const size_t fade = rate / 2;
+    if (end <= start + 3 * fade) return false;
+    const size_t length = end - start - fade;
+    std::vector<float> mix(length * ch);
+    double energy = 0.0, peak = 1.0;
+    for (size_t f = 0; f < length; ++f) {
+        const float u = (f < fade) ? static_cast<float>(f) / fade : 1.0f;
+        const float in = std::sin(0.5f * PI * u), outGain = std::cos(0.5f * PI * u);   // Equal power
+        for (unsigned c = 0; c < ch; ++c) {
+            float v = s[(start + f) * ch + c] * in;
+            if (f < fade) v += s[(start + length + f) * ch + c] * outGain;
+            mix[f * ch + c] = v;
+            energy += double(v) * v;
+            peak = std::max(peak, double(std::abs(v)));
+        }
+    }
+
+    // Even out the level: a steady, moderate loudness that never clips, so
+    // purr_volume means the same whatever recording is used
+    const double rms  = std::sqrt(energy / mix.size());
+    const double gain = std::min(0.12 * 32767.0 / std::max(rms, 1.0), 0.95 * 32767.0 / peak);
+    std::vector<std::int16_t> pcm(mix.size());
+    for (size_t i = 0; i < mix.size(); ++i)
+        pcm[i] = static_cast<std::int16_t>(std::clamp(mix[i] * gain, -32767.0, 32767.0));
+    return out.loadFromSamples(pcm.data(), pcm.size(), ch, rate, raw.getChannelMap());
+}
 
 bool make(sf::SoundBuffer& out) {
     constexpr unsigned RATE = 44100;
