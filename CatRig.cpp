@@ -434,74 +434,12 @@ void CatRig::buildBuiltInCat() {
     });
     setPart(EyesClosed, eyesAttach, eyesPivot);
 
-    // The "umbrella" of the built-in cat is a plant: a stem rooted in the
-    // ground at the cat's left, growing up past its head into one big leaf
-    // that arches over it. The texture is the whole canvas (texture px = canvas
-    // px at rest), rooted at the ground. Behind the cat, so whiskers and ears
-    // cross in front of the stem.
-    const sf::Color LEAF{118, 190, 88}, LEAF_LIGHT{156, 212, 108}, LEAF_VEIN{82, 148, 66};
-    auto bezier = [](sf::Vector2f a, sf::Vector2f c, sf::Vector2f b, float u) {
-        return a * ((1 - u) * (1 - u)) + c * (2 * u * (1 - u)) + b * (u * u);
-    };
-    // A leaf along a curved midrib from base to tip; `top` collects its upper edge
-    auto leaf = [&](sf::RenderTarget& rt, sf::Vector2f base, sf::Vector2f ctrl, sf::Vector2f tip,
-                    float width, bool veins, std::vector<sf::Vector2f>* top) {
-        constexpr int N = 48;
-        std::vector<sf::Vector2f> mid, up, down;
-        std::vector<float> half;
-        for (int i = 0; i <= N; ++i) {
-            const float u = static_cast<float>(i) / N;
-            const sf::Vector2f p = bezier(base, ctrl, tip, u);
-            const sf::Vector2f d = (ctrl - base) * (2 * (1 - u)) + (tip - ctrl) * (2 * u);
-            const float len = std::hypot(d.x, d.y);
-            const sf::Vector2f n{d.y / len, -d.x / len};   // Upward side of the midrib
-            const float w = width * std::pow(std::sin(PI * (0.06f + 0.94f * u)), 0.8f) * (1.0f - 0.3f * u);
-            mid.push_back(p);
-            up.push_back(p + n * w);
-            down.push_back(p - n * (w * 0.8f));
-            half.push_back(w);
-        }
-        auto strip = [&](const std::vector<sf::Vector2f>& a, const std::vector<sf::Vector2f>& b,
-                         float grow, sf::Color color) {
-            sf::VertexArray v(sf::PrimitiveType::TriangleStrip);
-            for (int i = 0; i <= N; ++i) {
-                const sf::Vector2f da = a[i] - mid[i], db = b[i] - mid[i];
-                const float la = std::max(std::hypot(da.x, da.y), 0.01f), lb = std::max(std::hypot(db.x, db.y), 0.01f);
-                v.append(sf::Vertex{a[i] + da / la * grow, color});
-                v.append(sf::Vertex{b[i] + db / lb * grow, color});
-            }
-            rt.draw(v);
-        };
-        const float o = LINE * 0.86f;
-        strip(up, down, o, OUTLINE);                                       // Outline, then the two halves
-        for (sf::Vector2f end : {mid.front(), mid.back()}) drawEllipse(rt, end, {o, o}, OUTLINE, 0.0f);
-        strip(mid, up, 0.0f, LEAF_LIGHT);
-        strip(mid, down, 0.0f, LEAF);
-        if (veins) {
-            drawStroke(rt, std::vector<sf::Vector2f>(mid.begin(), mid.end() - 3), 5.0f, LEAF_VEIN);   // Midrib
-            for (int i = 8; i <= 38; i += 6) {                              // Side veins, swept toward the tip
-                for (float side : {1.0f, -0.8f}) {
-                    const int j = i + 5;
-                    const sf::Vector2f n = (up[j] - mid[j]) / std::max(half[j], 0.01f);
-                    drawStroke(rt, {mid[i], mid[i + 2] + n * half[i + 2] * side * 0.35f,
-                                    mid[j] + n * half[j] * side * 0.75f}, 3.5f, LEAF_VEIN);
-                }
-            }
-        }
-        if (top) *top = up;
-    };
-    m_leafTop.clear();
-    render({520, 480}, m_parts[Umbrella].texture, [&](sf::RenderTarget& rt) {
-        const sf::Vector2f root{100, 474}, bend{70, 280}, stemTop{132, 112};
-        std::vector<sf::Vector2f> stem;
-        for (int i = 0; i <= 24; ++i) stem.push_back(bezier(root, bend, stemTop, i / 24.0f));
-        drawStroke(rt, stem, 13.0f + 2.0f * LINE * 0.86f, OUTLINE);
-        drawStroke(rt, stem, 13.0f, LEAF);
-        leaf(rt, {100, 470}, {78, 470}, {58, 432}, 13.0f, false, nullptr);    // Little leaves at the root
-        leaf(rt, {102, 470}, {128, 468}, {146, 440}, 11.0f, false, nullptr);
-        leaf(rt, stemTop, {300, 14}, {482, 176}, 76.0f, true, &m_leafTop);     // The big leaf, over the head
-    });
-    setPart(Umbrella, {-150, 0}, {100, 474});   // Rooted on the ground, 150 px left of the cat's feet
+    // The "umbrella" of the built-in cat is a plant rooted in the ground at
+    // the cat's left: a stem grows up past its head into one big leaf that
+    // arches over it. It bends and flutters, so it's drawn fresh every frame
+    // (CatRig::drawBuiltInLeaf) from the shape worked out in update().
+    // Behind the cat, so whiskers and ears cross in front of it.
+    setPart(Umbrella, {-150, 0}, {0, 0});   // Rooted on the ground, 150 px left of the cat's feet
     m_parts[Umbrella].parent = -1;
     m_parts[Umbrella].z = -1;
 }
@@ -975,20 +913,168 @@ void CatRig::update(float dt, const Inputs& in) {
         m_pose[Umbrella].rotation = m_umbrellaSway.value;
         return;
     }
-    // Leaf plant: grows up out of the ground when the rain starts (with a
-    // little springy overshoot) and sinks back when it stops. It sways
-    // gently from the root, and bobs as drops land on the leaf
-    m_leafGrow.update(in.raining ? 1.0f : 0.0f, 40.0f, 9.0f, dt);
+    updateBuiltInLeaf(dt, in.raining);
+}
+
+/**
+ *  The built-in rain plant. It grows up out of the ground when the rain
+ * starts, the leaf still folded up along the stem, then opens out over the
+ * cat; when the rain stops it folds and sinks back. While it's up:
+ *  - the wind comes in slow gusts: the stem bends lazily, and the leaf turns
+ *    where it meets the stem a moment later, with a little bounce
+ *  - drops landing on the leaf push its tip down, and it springs back
+ *  - in a gust the leaf flutters
+ */
+void CatRig::updateBuiltInLeaf(float dt, bool raining) {
+    auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+    const float t = m_time;
+
+    m_leafGrow.update(raining ? 1.0f : 0.0f, 40.0f, 9.0f, dt);
     const float grow = std::clamp(m_leafGrow.value, 0.0f, 1.04f);
-    m_leafDripTimer -= dt;
-    if (in.raining && m_leafDripTimer <= 0.0f) {
-        m_leafDripTimer = uniform(0.25f, 0.9f);
-        m_umbrellaSway.kick(uniform(4.0f, 12.0f));   // Pushed down toward the tip
+    m_pose[Umbrella].visible = grow > 0.01f;
+    if (!m_pose[Umbrella].visible) return;
+
+    m_gustTimer -= dt;
+    if (m_gustTimer <= 0.0f) {
+        m_gustTimer  = uniform(2.0f, 6.0f);
+        m_gustTarget = (uniform(0.0f, 1.0f) < 0.35f) ? 0.0f : uniform(-1.0f, 1.0f);
     }
-    m_umbrellaSway.update(1.2f * std::sin(t * 0.9f) + 0.6f * std::sin(t * 2.1f + 1.0f), 30.0f, 4.0f, dt);
-    m_pose[Umbrella].visible  = grow > 0.01f;
-    m_pose[Umbrella].rotation = std::clamp(m_umbrellaSway.value, -4.0f, 4.0f);
-    m_pose[Umbrella].scale    = {0.4f + 0.6f * grow, grow};   // Up from the root, unfurling as it rises
+    m_gust = approach(m_gust, m_gustTarget, 0.9f, dt);
+    const float wind = m_gust + 0.2f * std::sin(t * 0.7f);
+
+    m_leafDripTimer -= dt;
+    if (raining && m_leafDripTimer <= 0.0f) {
+        m_leafDripTimer = uniform(0.2f, 0.8f);
+        m_leafDroop.kick(uniform(40.0f, 120.0f));   // A drop lands: the tip dips
+        m_leafTilt.kick(uniform(4.0f, 10.0f));
+    }
+    m_umbrellaSway.update(3.0f * wind, 16.0f, 3.2f, dt);                              // Stem: slow and lazy
+    m_leafTilt.update(4.0f * wind + 0.6f * m_umbrellaSway.value, 45.0f, 3.5f, dt);  // Leaf: follows, bouncier
+    const float flutter = 1.6f * std::abs(m_gust) * std::sin(t * 9.0f) * std::sin(t * 2.3f);
+    m_leafDroop.update(3.0f + 3.0f * std::max(wind, 0.0f) + flutter, 70.0f, 5.0f, dt);
+
+    // Shape, in canvas px, scaled up out of the root as it grows. The leaf
+    // opens once the stem is most of the way up
+    const sf::Vector2f root = m_ground + m_parts[Umbrella].attach;
+    auto rotate = [](sf::Vector2f p, sf::Vector2f around, float degrees) {
+        const float a = degrees * PI / 180.0f, c = std::cos(a), s = std::sin(a);
+        const sf::Vector2f d = p - around;
+        return around + sf::Vector2f{d.x * c - d.y * s, d.x * s + d.y * c};
+    };
+    auto bezier = [](sf::Vector2f a, sf::Vector2f c, sf::Vector2f b, float u) {
+        return a * ((1 - u) * (1 - u)) + c * (2 * u * (1 - u)) + b * (u * u);
+    };
+    const float unfurl = smoothstep((grow - 0.35f) / 0.6f);
+    const float sway   = std::clamp(m_umbrellaSway.value, -4.0f, 4.0f);
+    auto place = [&](sf::Vector2f restOffset) { return root + restOffset * grow; };
+
+    const sf::Vector2f stemTop  = rotate(place({30, -314}), root, sway);
+    const sf::Vector2f stemBend = rotate(place({-30, -194}), root, sway * 0.5f);   // So the stem curves as it bends
+    m_stem.clear();
+    for (int i = 0; i <= 24; ++i) m_stem.push_back(bezier(root, stemBend, stemTop, i / 24.0f));
+
+    // The big leaf turns at the stem top: with the stem, its own tilt, and
+    // folded up along the stem until it opens
+    const float turn = sway + std::clamp(m_leafTilt.value, -8.0f, 8.0f) - 62.0f * (1.0f - unfurl);
+    const float droop = std::clamp(m_leafDroop.value, -4.0f, 16.0f) * unfurl;
+    sf::Vector2f ctrl = rotate(stemTop + sf::Vector2f{172, -116} * grow, stemTop, turn);
+    sf::Vector2f tip  = rotate(stemTop + sf::Vector2f{350, 66} * grow, stemTop, turn);
+    ctrl.y += droop * 0.35f;
+    tip.y  += droop;
+    m_leaves[2] = leafShape(stemTop, ctrl, tip, 92.0f * grow * (0.25f + 0.75f * unfurl));
+
+    const float small = std::min(grow * 2.0f, 1.0f);   // The little root leaves pop out first
+    const float nod   = 3.0f * wind;
+    m_leaves[0] = leafShape(root + sf::Vector2f{0, -4}, rotate(root + sf::Vector2f{-22, -4} * small, root, nod),
+                            rotate(root + sf::Vector2f{-42, -42} * small, root, nod), 13.0f * small);
+    m_leaves[1] = leafShape(root + sf::Vector2f{2, -4}, rotate(root + sf::Vector2f{28, -6} * small, root, nod),
+                            rotate(root + sf::Vector2f{46, -34} * small, root, nod), 11.0f * small);
+}
+
+CatRig::LeafShape CatRig::leafShape(sf::Vector2f base, sf::Vector2f ctrl, sf::Vector2f tip, float width) {
+    constexpr int N = 48;
+    LeafShape leaf;
+    for (int i = 0; i <= N; ++i) {
+        const float u = static_cast<float>(i) / N;
+        const sf::Vector2f p = base * ((1 - u) * (1 - u)) + ctrl * (2 * u * (1 - u)) + tip * (u * u);
+        const sf::Vector2f d = (ctrl - base) * (2 * (1 - u)) + (tip - ctrl) * (2 * u);
+        const float len = std::max(std::hypot(d.x, d.y), 0.001f);
+        const sf::Vector2f n{d.y / len, -d.x / len};   // Upper side of the midrib
+        // Rounded at the base, widest a third of the way, pointed at the tip
+        const float w = width * std::pow(std::sin(PI * (0.06f + 0.94f * u)), 0.8f) * (1.0f - 0.3f * u);
+        leaf.mid.push_back(p);
+        leaf.up.push_back(p + n * w);
+        leaf.down.push_back(p - n * (w * 0.8f));
+        leaf.half.push_back(w);
+    }
+    return leaf;
+}
+
+void CatRig::drawBuiltInLeaf(sf::RenderTarget& target, const sf::Transform& base) const {
+    const sf::Color LEAF{118, 190, 88}, LEAF_LIGHT{156, 212, 108}, LEAF_VEIN{82, 148, 66};
+    sf::RenderStates states;
+    states.transform = base;
+    const float o = LINE * 0.86f;
+
+    // A round-capped thick line through points
+    auto stroke = [&](const std::vector<sf::Vector2f>& pts, float width, sf::Color color) {
+        const float r = width / 2.0f;
+        sf::CircleShape dot(r, 20);
+        dot.setOrigin({r, r});
+        dot.setFillColor(color);
+        sf::VertexArray quads(sf::PrimitiveType::Triangles);
+        for (size_t i = 0; i < pts.size(); ++i) {
+            dot.setPosition(pts[i]);
+            target.draw(dot, states);
+            if (i == 0) continue;
+            const sf::Vector2f d = pts[i] - pts[i - 1];
+            const float len = std::hypot(d.x, d.y);
+            if (len < 0.01f) continue;
+            const sf::Vector2f n = sf::Vector2f{-d.y, d.x} / len * r;
+            for (sf::Vector2f v : {pts[i - 1] + n, pts[i - 1] - n, pts[i] + n, pts[i] + n, pts[i - 1] - n, pts[i] - n})
+                quads.append(sf::Vertex{v, color});
+        }
+        target.draw(quads, states);
+    };
+    // The band between two of a leaf's edge lines, `grow` px wider on each side
+    auto band = [&](const LeafShape& leaf, const std::vector<sf::Vector2f>& a,
+                    const std::vector<sf::Vector2f>& b, float grow, sf::Color color) {
+        sf::VertexArray v(sf::PrimitiveType::TriangleStrip);
+        for (size_t i = 0; i < leaf.mid.size(); ++i) {
+            const sf::Vector2f da = a[i] - leaf.mid[i], db = b[i] - leaf.mid[i];
+            const float la = std::max(std::hypot(da.x, da.y), 0.01f), lb = std::max(std::hypot(db.x, db.y), 0.01f);
+            v.append(sf::Vertex{a[i] + da / la * grow, color});
+            v.append(sf::Vertex{b[i] + db / lb * grow, color});
+        }
+        target.draw(v, states);
+    };
+
+    // All the outlines first, so the stem and leaves read as one plant
+    stroke(m_stem, 13.0f + 2.0f * o, OUTLINE);
+    for (const LeafShape& leaf : m_leaves) {
+        band(leaf, leaf.up, leaf.down, o, OUTLINE);
+        stroke({leaf.mid.front()}, 2.0f * o, OUTLINE);
+        stroke({leaf.mid.back()}, 2.0f * o, OUTLINE);
+    }
+    stroke(m_stem, 13.0f, LEAF);
+    for (const LeafShape& leaf : m_leaves) {
+        band(leaf, leaf.mid, leaf.up, 0.0f, LEAF_LIGHT);
+        band(leaf, leaf.mid, leaf.down, 0.0f, LEAF);
+    }
+
+    // Veins on the big leaf: the midrib, and side veins swept toward the tip
+    const LeafShape& big = m_leaves[2];
+    if (big.half[16] < 20.0f) return;   // Still folded
+    stroke(std::vector<sf::Vector2f>(big.mid.begin(), big.mid.end() - 3), 5.0f, LEAF_VEIN);
+    for (int i = 8; i <= 38; i += 6) {
+        for (float side : {1.0f, -0.8f}) {
+            const int j = i + 5;
+            const sf::Vector2f n = (big.up[j] - big.mid[j]) / std::max(big.half[j], 0.01f);
+            const sf::Vector2f n2 = (big.up[i + 2] - big.mid[i + 2]) / std::max(big.half[i + 2], 0.01f);
+            stroke({big.mid[i], big.mid[i + 2] + n2 * big.half[i + 2] * side * 0.35f,
+                    big.mid[j] + n * big.half[j] * side * 0.75f}, 3.5f, LEAF_VEIN);
+        }
+    }
 }
 
 // =============================================================================
@@ -1130,6 +1216,7 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
 
         // The built-in tail is drawn as one continuous tube along its joints,
         // so it has no seams or corners where the pieces meet
+        if (part == Umbrella && m_builtIn) { drawBuiltInLeaf(target, base); continue; }
         if (layered && m_builtIn) {
             if (!outlinesDrawn) { drawBuiltInTail(target, base); outlinesDrawn = detailsDrawn = true; }
             continue;
@@ -1146,11 +1233,11 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
 std::optional<float> CatRig::rainSurfaceY(float x) const {
     // The built-in leaf: its upper edge where it is right now, once it has grown
     // most of the way; where it doesn't reach, rain falls on to the head
-    if (m_builtIn && m_pose[Umbrella].visible && m_leafGrow.value > 0.6f && m_leafTop.size() > 1) {
-        const sf::Transform t = worldTransform(Umbrella);
-        sf::Vector2f prev = t.transformPoint(m_leafTop.front());
-        for (size_t i = 1; i < m_leafTop.size(); ++i) {
-            const sf::Vector2f p = t.transformPoint(m_leafTop[i]);
+    const std::vector<sf::Vector2f>& top = m_leaves[2].up;
+    if (m_builtIn && m_pose[Umbrella].visible && m_leafGrow.value > 0.75f && top.size() > 1) {
+        sf::Vector2f prev = top.front();
+        for (size_t i = 1; i < top.size(); ++i) {
+            const sf::Vector2f p = top[i];
             const float lo = std::min(prev.x, p.x), hi = std::max(prev.x, p.x);
             if (x >= lo && x <= hi && hi > lo) return prev.y + (p.y - prev.y) * (x - prev.x) / (p.x - prev.x);
             prev = p;

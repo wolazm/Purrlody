@@ -96,6 +96,15 @@ private:
     sf::FloatRect worldBounds(int part) const;
     void drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base) const;
 
+    // A leaf of the built-in rain plant, in canvas art px
+    struct LeafShape {
+        std::vector<sf::Vector2f> mid, up, down;   // Midrib, upper and lower edges, base to tip
+        std::vector<float>        half;            // Half-width along the midrib
+    };
+    static LeafShape leafShape(sf::Vector2f base, sf::Vector2f ctrl, sf::Vector2f tip, float width);
+    void updateBuiltInLeaf(float dt, bool raining);
+    void drawBuiltInLeaf(sf::RenderTarget& target, const sf::Transform& base) const;
+
     std::array<PartDef, PartCount> m_parts;
     std::array<Pose, PartCount>    m_pose;
     std::array<int, PartCount>     m_drawOrder{};
@@ -174,8 +183,15 @@ private:
     float  m_kneadPhase     = 0.0f;
     Spring m_earLeft, m_earRight;      // Degrees
     std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
-    Spring m_umbrellaSway;             // Degrees
-    Spring m_leafGrow;                 // Built-in leaf plant: 0 = under the ground, 1 = fully grown
-    float  m_leafDripTimer = 0.5f;     // Until a drop next bobs the leaf
-    std::vector<sf::Vector2f> m_leafTop;   // The leaf's upper edge, in its texture (where rain lands)
+    Spring m_umbrellaSway;             // Degrees (built-in leaf plant: how far the stem bends)
+
+    // Built-in rain plant
+    Spring m_leafGrow;                 // 0 = under the ground, 1 = fully grown
+    Spring m_leafTilt;                 // Degrees the leaf turns where it meets the stem
+    Spring m_leafDroop;                // Art px the leaf's tip hangs down
+    float  m_leafDripTimer = 0.5f;     // Until a drop next lands on the leaf
+    float  m_gust = 0.0f, m_gustTarget = 0.0f;   // Wind, -1..1 (+ = toward the right)
+    float  m_gustTimer = 3.0f;         // Until the wind changes
+    std::vector<sf::Vector2f> m_stem;  // Current shape, canvas art px: the stem, root to top...
+    std::array<LeafShape, 3>  m_leaves;   // ...two small leaves at the root, then the big leaf
 };
