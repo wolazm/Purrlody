@@ -268,17 +268,17 @@ void CatRig::buildBuiltInCat() {
     // Short pieces with small bends, so no joint shows as a corner
     const TailSegment shape[TAIL_SEGMENTS] = {
         {64.0f,  46.0f, true},
-        {17.0f,  -6.0f, false},
-        {17.0f,  -7.0f, false},
-        {17.0f,  -7.0f, true},
-        {17.0f,  -6.0f, false},
-        {17.0f,  -4.0f, false},
-        {17.0f,  -1.0f, true},
-        {17.0f,   1.0f, false},
-        {17.0f,   3.0f, false},
-        {17.0f,   4.0f, false},
-        {17.0f,   4.0f, false},   // Cream starts halfway along this piece...
-        {17.0f,   4.0f, false},   // ...and fills the tip, so the white end bends in the middle
+        {17.0f,   -8.0f, false},
+        {17.0f,  -10.0f, false},
+        {17.0f,  -10.0f, true},
+        {17.0f,   -8.0f, false},
+        {17.0f,   -4.0f, false},
+        {17.0f,    1.0f, true},
+        {17.0f,    5.0f, false},
+        {17.0f,    8.0f, false},
+        {17.0f,    9.0f, false},
+        {17.0f,    8.0f, false},   // Cream starts halfway along this piece...
+        {17.0f,    7.0f, false},   // ...and fills the tip, so the white end bends in the middle
     };
     constexpr int CREAM_START = TAIL_SEGMENTS - 2;
     constexpr float pad = TAIL_JOINT_Y, w = 70.0f, cx = w / 2.0f;   // Room for the round ends
@@ -508,11 +508,7 @@ void CatRig::update(float dt, const Inputs& in) {
         m_earLeft.kick(-70.0f);
         m_earRight.kick(70.0f);
         m_whisker[0].kick(40.0f);        // Whiskers bounce up
-        m_whisker[1].kick(-40.0f);
-        const float flick = (std::sin(t * 3.0f) > 0.0f) ? 1.0f : -1.0f;   // Tail flicks into an S
-        m_tail[TAIL_SEGMENTS - 1].kick(42.0f * flick);
-        m_tail[TAIL_SEGMENTS - 2].kick(42.0f * flick);
-        m_tail[TAIL_SEGMENTS - 6].kick(-26.0f * flick);
+        m_whisker[1].kick(-40.0f);       // (The tail keeps time with the groove below, not with kicks)
     }
 
     for (auto& pose : m_pose) pose = Pose{};
@@ -628,7 +624,8 @@ void CatRig::update(float dt, const Inputs& in) {
     const float bobPhase = halfTime ? ((m_beatCount & 1) + m_beatPhase) * 0.5f : m_beatPhase;
     const float dip      = std::pow(0.5f + 0.5f * std::cos(2.0f * PI * bobPhase), 2.5f);   // 1 on the beat
     const float grooveBob  = m_groove * (3.0f + 6.0f * energy) * dip;                                   // Art px, down
-    const float grooveSway = m_groove * (2.0f + 4.0f * energy) * std::cos(PI * ((m_beatCount & 1) + m_beatPhase));   // Degrees
+    const float groovePhase = PI * ((m_beatCount & 1) + m_beatPhase);   // Once round every two beats
+    const float grooveSway  = m_groove * (2.0f + 4.0f * energy) * std::cos(groovePhase);   // Degrees
     const float groove = grooveSway;
 
     // Dozing off: the head sinks, and now and then nods down and catches itself
@@ -738,12 +735,15 @@ void CatRig::update(float dt, const Inputs& in) {
     if (m_tipFlickTimer <= 0.0f) {
         m_tipFlickTimer = in.musicActive ? uniform(1.2f, 3.0f) : uniform(2.5f, 7.0f);
         if (sleep < 0.5f) {
-            const float dir = (uniform(0.0f, 1.0f) < 0.5f) ? -1.0f : 1.0f;
+            float bent = 0.0f;   // How far it already leans toward the head (negative)
+            for (const Spring& joint : m_tail) bent += joint.value;
+            const float dir = (bent < -12.0f || uniform(0.0f, 1.0f) < 0.5f) ? 1.0f : -1.0f;   // Never further into the head
+            const float soft = 1.0f - 0.6f * m_groove;   // Smaller while it swishes to the beat
             // Flick the end, spread over its last few joints so it curves rather than kinks...
-            const float flick = dir * uniform(75.0f, 105.0f);
+            const float flick = dir * soft * uniform(75.0f, 105.0f);
             const float spread[4] = {1.0f, 0.8f, 0.55f, 0.3f};
             for (int j = 0; j < 4; ++j) m_tail[TAIL_SEGMENTS - 1 - j].kick(flick * spread[j]);
-            m_tail[TAIL_SEGMENTS - 6].kick(-dir * uniform(50.0f, 80.0f));   // ...with a small counter-bend
+            m_tail[TAIL_SEGMENTS - 6].kick(-dir * soft * uniform(50.0f, 80.0f));   // ...with a small counter-bend
         }
     }
     const float curl = tailAmp * 2.2f * std::sin(t * 0.37f + 1.0f);          // Slow curl of the hook, per joint
@@ -752,14 +752,24 @@ void CatRig::update(float dt, const Inputs& in) {
     // give the same overall swing, just a smoother curve
     const float perJoint = 7.0f / (TAIL_SEGMENTS - 1);
     float carried = 0.0f;   // Bend of pieces a rig.ini tail doesn't have, passed on to the next
+    float towardHead = 0.0f; // Target bend so far, base out (negative = toward the head)
     for (int i = 0; i < TAIL_SEGMENTS; ++i) {
         const float k      = static_cast<float>(i) / (TAIL_SEGMENTS - 1);   // 0 at the base .. 1 at the tip
-        const float lag    = 3.85f * k + 2.94f * k * k;                     // Further out, later
+        const float lag    = 4.6f * k + 3.4f * k * k;                       // Further out, later: more bends along it
         const float amp    = (i == 0) ? 5.0f : (2.8f + 5.0f * k * k) * perJoint;
-        const float target = tailAmp * (amp * std::sin(ph - lag) + amp * 0.35f * std::sin(ph * 1.83f - lag * 1.3f + 0.7f))
+        // To music it swishes in time: side to side over two beats with the
+        // head's sway, as a wave from the base out, so the tip trails behind
+        // in an S. The lazy idle sway quietens while it grooves
+        const float swish  = ((i == 0) ? 3.5f : (1.4f + 2.4f * k) * perJoint) * (0.7f + 0.8f * energy);
+        const float target = tailAmp * (1.0f - 0.55f * m_groove)
+                               * (amp * std::sin(ph - lag) + amp * 0.35f * std::sin(ph * 1.83f - lag * 1.3f + 0.7f))
                            + curl * smoothstep((k - 0.4f) / 0.6f)       // Ramps in along the outer half
-                           + energy * ((i == 0) ? 9.0f : (3.0f + 4.0f * k) * perJoint) * std::sin(t * 6.0f - lag);
-        m_tail[i].update(target, 30.0f - 16.0f * k, 6.0f - 3.6f * k, dt);
+                           + m_groove * swish * std::cos(groovePhase - 1.7f * k);
+        // Never folding back over the head: the bend toward it, added up from
+        // the base, is held at a limit (it gently stops there instead)
+        const float held = std::max(target, -34.0f - towardHead);
+        towardHead += held;
+        m_tail[i].update(held, 30.0f - 16.0f * k, 6.0f - 3.6f * k, dt);
 
         const Part part = TAIL_PARTS[i];
         if (!m_parts[part].loaded) { carried += m_tail[i].value; continue; }
