@@ -124,32 +124,38 @@ bool DesktopCompanion::initialize() {
     std::cout << "[Info] Settings: " << m_settingsPath.u8string() << std::endl;
 
     // -------------------------------------------------------------------------
-    // 1. Load Main Cat Sprite Sheets & Chroma Key Processing
+    // 1. Load the Cat Rig (real art from assets/cat, or the placeholder cat)
     // -------------------------------------------------------------------------
-    if (!loadChromaKeyedTexture(Config::SPRITE_SHEET_PATH, m_idleTexture)) {
-        std::cerr << "[Error] Failed to load sprite sheet: " << Config::SPRITE_SHEET_PATH << std::endl;
+    if (!m_cat.load(Config::CAT_RIG_FOLDER)) {
+        std::cerr << "[Error] Failed to load the cat from " << Config::CAT_RIG_FOLDER << "/rig.ini" << std::endl;
         return false;
     }
+    if (m_cat.usingPlaceholder()) {
+        std::cout << "[Info] No " << Config::CAT_RIG_FOLDER << "/rig.ini found; using the placeholder cat" << std::endl;
+    }
 
-    // Rain variant is optional; the idle texture is used whenever it is unavailable
-    m_hasRainTexture = loadChromaKeyedTexture(Config::RAIN_SPRITE_SHEET_PATH, m_rainTexture);
+    // Keeps rotated, smoothly scaled parts from leaving semi-transparent edge
+    // pixels, which colour-key transparency would show as a pink fringe
+    if (sf::Shader::isAvailable()) {
+        static const char* EDGE_SHADER = R"(
+            uniform sampler2D texture;
+            void main() {
+                vec4 c = texture2D(texture, gl_TexCoord[0].xy);
+                if (c.a < 0.5) discard;
+                gl_FragColor = vec4(c.rgb / c.a, 1.0);
+            })";
+        m_hasEdgeShader = m_edgeShader.loadFromMemory(EDGE_SHADER, sf::Shader::Type::Fragment);
+        if (m_hasEdgeShader) m_edgeShader.setUniform("texture", sf::Shader::CurrentTexture);
+    }
 
     // Populate local playlist from audio directories
     scanPlaylist();
 
-    // Calculate individual sprite frame dimensions based on grid parameters
-    const sf::Vector2u totalSize = m_idleTexture.getSize();
-    m_frameWidth  = static_cast<int>(totalSize.x) / Config::GRID_COLS;
-    m_frameHeight = static_cast<int>(totalSize.y) / Config::GRID_ROWS;
-    m_totalFrames = Config::GRID_COLS * Config::GRID_ROWS;
-
-    const float spriteWidth  = static_cast<float>(m_frameWidth) * Config::SCALE_FACTOR;
-    const float spriteHeight = static_cast<float>(m_frameHeight) * Config::SCALE_FACTOR;
-
-    // Calculate window bounds with additional top padding for floating UI/Marquee.
-    // These are logical units; the real window is this times the display scale.
-    const float windowWidth  = spriteWidth;
-    const float windowHeight = spriteHeight + Config::TOP_PADDING;
+    // Window = the cat's canvas at display scale, plus top padding for the
+    // floating UI/Marquee. Logical units; the real window is this times the display scale.
+    const sf::Vector2f catSize = m_cat.canvasSize() * Config::SCALE_FACTOR;
+    const float windowWidth  = catSize.x;
+    const float windowHeight = catSize.y + Config::TOP_PADDING;
     m_mainLogicalSize = {windowWidth, windowHeight};
 
     // Size for the scale of the monitor it will appear on, so a saved position
@@ -165,13 +171,6 @@ bool DesktopCompanion::initialize() {
 
     // Apply Win32 WS_EX_LAYERED style to make green background transparent
     applyWin32TransparentStyle(m_window.getNativeHandle(), Config::CHROMA_KEY);
-
-    // Initialize main sprite properties and anchor origin to bottom-center
-    m_sprite.emplace(m_idleTexture);
-    m_sprite->setOrigin({static_cast<float>(m_frameWidth) / 2.0f, static_cast<float>(m_frameHeight)});
-    m_sprite->setScale({Config::SCALE_FACTOR, Config::SCALE_FACTOR});
-
-    updateTextureFrame(0);
 
     // Load font and initialize text styles for clock sign overlay
     if (m_font.openFromFile(Config::FONT_PATH)) {
@@ -207,6 +206,7 @@ bool DesktopCompanion::initialize() {
     // scale of the monitor it actually landed on
     placeWindows();
     updateDpiScales();
+    resizeCatBuffer();
     refreshClockTextStyle();
 
     // Pick random initial track if playlist is non-empty
@@ -224,8 +224,21 @@ bool DesktopCompanion::initialize() {
     // 4. Tray Icon, Hotkeys & Background Workers
     // -------------------------------------------------------------------------
     TrayController::refreshStartWithWindowsPath();
-    const bool hasTray = m_tray.start(m_idleTexture.copyToImage(),
-                                      sf::IntRect({0, 0}, {m_frameWidth, m_frameHeight}),
+
+    // Tray icon: one still frame of the cat (the tray crops to it and shrinks it)
+    sf::Image trayImage;
+    {
+        const sf::Vector2u canvas(m_cat.canvasSize());
+        sf::RenderTexture snapshot;
+        if (snapshot.resize(canvas)) {
+            m_cat.update(0.0f, {});
+            snapshot.clear(sf::Color::Transparent);
+            m_cat.draw(snapshot, sf::RenderStates::Default);
+            snapshot.display();
+            trayImage = snapshot.getTexture().copyToImage();
+        }
+    }
+    const bool hasTray = m_tray.start(trayImage, sf::IntRect({0, 0}, sf::Vector2i(trayImage.getSize())),
                                       Config::CHROMA_KEY, hotkeysFrom(m_settings), m_settingsPath);
     if (!hasTray) {
         m_settings.showCat = true; // Without a tray icon, the hidden cat couldn't be brought back
@@ -451,7 +464,7 @@ void DesktopCompanion::dragWindow(sf::RenderWindow& window, std::optional<sf::Ve
 void DesktopCompanion::updateDpiScales() {
     if (fitWindowToDpi(m_window, m_mainLogicalSize, m_mainScale)) {
         updateMarqueeText();     // Re-rasterize text at the new size
-        updateTextureFrame(m_currentFrame);
+        resizeCatBuffer();       // Re-render the cat at the new resolution
         m_mainDirty = true;
     }
     if (m_clockWindow.isOpen() && fitWindowToDpi(m_clockWindow, m_clockLogicalSize, m_clockScale)) {
@@ -584,12 +597,17 @@ void DesktopCompanion::run() {
         checkSettingsFile(dt);
         updateAnimation(dt);
 
+        // The cat is always gently moving, so it redraws every tick while shown;
+        // the tick rate drops when only calm idle motion is happening.
         // A hidden cat needs no frames; particles still advance at the idle rate
-        const bool animating = m_settings.showCat && isMainWindowAnimating();
-        render(animating || m_wasAnimating || m_mainDirty);
-        m_wasAnimating = animating;
+        const bool busy = m_settings.showCat && isMainWindowAnimating();
+        render(m_settings.showCat || m_mainDirty);
 
-        const float tickRate = static_cast<float>(animating ? Config::TARGET_FPS : Config::IDLE_TICK_HZ);
+        unsigned int fps = Config::IDLE_TICK_HZ;
+        if (busy)                               fps = Config::TARGET_FPS;
+        else if (m_settings.showCat)            fps = (m_cat.sleepAmount() > 0.95f) ? Config::CAT_SLEEP_FPS
+                                                                                     : Config::CAT_IDLE_FPS;
+        const float tickRate = static_cast<float>(fps);
         const sf::Time remaining = sf::seconds(1.0f / tickRate) - frameClock.getElapsedTime();
         if (remaining > sf::Time::Zero) sf::sleep(remaining);
         frameClock.restart();
@@ -600,7 +618,7 @@ void DesktopCompanion::run() {
  *  True while anything in the main window moves from frame to frame.
  */
 bool DesktopCompanion::isMainWindowAnimating() const {
-    return m_musicActive || m_isRaining || m_squishTimer > 0.0f ||
+    return m_musicActive || m_isRaining ||
            (m_trackText && m_sourcePlaying) ||
            !m_flowers.empty() || !m_sparkles.empty() ||
            !m_raindrops.empty() || !m_splashes.empty();
@@ -922,7 +940,7 @@ size_t DesktopCompanion::randomTrackIndex() {
  * @param clickPos Mouse click coordinate relative to window.
  */
 void DesktopCompanion::triggerPetEffect(sf::Vector2f clickPos) {
-    m_squishTimer = 0.25f;
+    m_cat.pet();
 
     static const sf::Color PETAL_PALETTE[] = {
         sf::Color(255, 183, 197),
@@ -1120,24 +1138,6 @@ void DesktopCompanion::updateAnimation(float dt) {
     updatePomodoro(dt);
     updateClockSignText();
 
-    // Swap sprite texture if rain state changes dynamically
-    if (m_isRaining != m_showingRainState) {
-        m_showingRainState = m_isRaining;
-
-        if (m_sprite) {
-            const bool useRain = m_showingRainState && m_hasRainTexture;
-            m_sprite->setTexture(useRain ? m_rainTexture : m_idleTexture);
-            updateTextureFrame(m_currentFrame);
-        }
-    }
-
-    // Step sprite sheet frame animation based on timer
-    if (m_animClock.getElapsedTime().asSeconds() >= Config::FRAME_TIME_SEC) {
-        m_currentFrame = (m_currentFrame + 1) % m_totalFrames;
-        updateTextureFrame(m_currentFrame);
-        m_animClock.restart();
-    }
-
     // Auto-advance playlist when playing track reaches end
     if (m_hasAudio && m_wasPlaying && m_music.getStatus() == sf::Music::Status::Stopped) {
         nextTrack();
@@ -1152,7 +1152,7 @@ void DesktopCompanion::updateAnimation(float dt) {
 
     const float windowWidth  = m_mainLogicalSize.x;
     const float windowHeight = m_mainLogicalSize.y;
-    const float centerX      = windowWidth / 2.0f;
+    const float catCenterX   = m_cat.groundPoint().x * Config::SCALE_FACTOR;
 
     // -------------------------------------------------------------------------
     // Raindrop Physics & Collision Detection
@@ -1175,29 +1175,12 @@ void DesktopCompanion::updateAnimation(float dt) {
         drop.position.y += drop.speed * dt;
         drop.position.x -= drop.speed * 0.12f * dt; // Slight wind slant
 
-        // Collision checking against umbrella curve (Rain mode)
-        if (m_showingRainState) {
-            constexpr float leafWidthRadius = 58.0f;
-            float distFromCenter = drop.position.x - (centerX + 5.0f);
-
-            if (std::abs(distFromCenter) <= leafWidthRadius) {
-                float normalized   = distFromCenter / leafWidthRadius;
-                float leafSurfaceY = Config::TOP_PADDING + 22.0f + normalized * normalized * 14.0f;
-
-                if (drop.position.y >= leafSurfaceY) {
-                    spawnRainSplash(drop.position, distFromCenter * 0.8f);
-                    return true;
-                }
-            }
-        }
-        // Collision checking against head curve (Idle mode)
-        else {
-            constexpr float headWidthRadius = 38.0f;
-            float distFromCenter = drop.position.x - centerX;
-
-            if (std::abs(distFromCenter) <= headWidthRadius &&
-                drop.position.y >= Config::TOP_PADDING + 42.0f) {
-                spawnRainSplash(drop.position, distFromCenter * 0.5f);
+        // Collision against the umbrella (while raining) or the cat's head,
+        // taken from where those parts are right now
+        if (const auto surface = m_cat.rainSurfaceY(drop.position.x / Config::SCALE_FACTOR)) {
+            const float surfaceY = Config::TOP_PADDING + *surface * Config::SCALE_FACTOR;
+            if (drop.position.y >= surfaceY && drop.position.y <= surfaceY + 30.0f) {
+                spawnRainSplash(drop.position, (drop.position.x - catCenterX) * (m_isRaining ? 0.8f : 0.5f));
                 return true;
             }
         }
@@ -1221,6 +1204,7 @@ void DesktopCompanion::updateAnimation(float dt) {
     // -------------------------------------------------------------------------
     // Audio RMS Beat Detection (Sparkle Spawning)
     // -------------------------------------------------------------------------
+    m_beatThisFrame = false;
     if (m_musicActive) {
         // Loopback hears every app (including our own player); fall back to the
         // local player's tap if system capture is unavailable
@@ -1231,6 +1215,7 @@ void DesktopCompanion::updateAnimation(float dt) {
         m_beatCooldown -= dt;
         if (rms > 0.04f && rms > m_audioEnergy * 1.1f && m_beatCooldown <= 0.0f) {
             m_beatCooldown = 0.28f;
+            m_beatThisFrame = true;
 
             static const sf::Color STAR_PALETTE[] = {
                 sf::Color(255, 255, 255),
@@ -1303,24 +1288,21 @@ void DesktopCompanion::updateAnimation(float dt) {
     }
 
     // -------------------------------------------------------------------------
-    // Sprite Squash/Stretch & Dynamic Music Bouncing
+    // Cat Motion (breathing, tail, blinks, grooving, looking at the cursor...)
     // -------------------------------------------------------------------------
-    if (m_sprite) {
-        if (m_squishTimer > 0.0f) {
-            m_squishTimer -= dt;
-            float wave = std::sin((m_squishTimer / 0.25f) * PI);
+    if (m_settings.showCat) {
+        CatRig::Inputs in;
+        in.musicActive = m_musicActive;
+        in.audioEnergy = m_audioEnergy;
+        in.beat        = m_beatThisFrame;
+        in.raining     = m_isRaining;
+        in.sleepy      = !m_musicActive && isUserIdle();
 
-            float squishY = Config::SCALE_FACTOR * (1.0f - 0.18f * wave);
-            float squishX = Config::SCALE_FACTOR * (1.0f + 0.15f * wave);
+        // Cursor anywhere on screen, in the cat's art coordinates
+        const sf::Vector2f mouse = m_window.mapPixelToCoords(sf::Mouse::getPosition(m_window));
+        in.lookAt = (mouse - sf::Vector2f(0.0f, Config::TOP_PADDING)) / Config::SCALE_FACTOR;
 
-            m_sprite->setScale({squishX, squishY});
-        } else if (m_musicActive) {
-            float bopScaleY = Config::SCALE_FACTOR * (1.0f - 0.12f * m_audioEnergy);
-            float bopScaleX = Config::SCALE_FACTOR * (1.0f + 0.08f * m_audioEnergy);
-            m_sprite->setScale({bopScaleX, bopScaleY});
-        } else {
-            m_sprite->setScale({Config::SCALE_FACTOR, Config::SCALE_FACTOR});
-        }
+        m_cat.update(dt, in);
     }
 
     // Flower particle lifecycle & blooming
@@ -1351,23 +1333,62 @@ void DesktopCompanion::updateAnimation(float dt) {
 // =============================================================================
 
 /**
- *  Selects active sub-rect frame from sprite sheet grid.
- * @param frameIndex Sequential frame index.
+ *  Sizes the cat's offscreen buffer to the window's physical resolution, so
+ * the cat renders at full sharpness at any display scale.
  */
-void DesktopCompanion::updateTextureFrame(int frameIndex) {
-    if (!m_sprite) return;
+void DesktopCompanion::resizeCatBuffer() {
+    const sf::Vector2f logical = m_cat.canvasSize() * Config::SCALE_FACTOR;
+    const sf::Vector2u physical = scaledSize(logical, m_mainScale);
+    if (m_catBuffer.getSize() == physical) return;
 
-    const int col = frameIndex % Config::GRID_COLS;
-    const int row = frameIndex / Config::GRID_COLS;
-
-    m_sprite->setTextureRect(sf::IntRect({col * m_frameWidth, row * m_frameHeight}, {m_frameWidth, m_frameHeight}));
-
-    const float windowWidth  = m_mainLogicalSize.x;
-    const float windowHeight = m_mainLogicalSize.y;
-
-    float yOffset = (row == 1) ? Config::BOTTOM_ROW_Y_OFFSET : 0.0f;
-    m_sprite->setPosition({windowWidth / 2.0f, windowHeight + yOffset});
+    if (!m_catBuffer.resize(physical)) {
+        std::cerr << "[Error] Couldn't create the cat's render buffer" << std::endl;
+        return;
+    }
+    m_catBuffer.setSmooth(false); // Copied 1:1 into the window
+    m_catBuffer.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, m_cat.canvasSize())));
     m_mainDirty = true;
+}
+
+/**
+ *  Draws the cat smoothly into its buffer, then into the window with hard
+ * edges (see the edge shader in initialize()).
+ */
+void DesktopCompanion::drawCat() {
+    const sf::Vector2f logical = m_cat.canvasSize() * Config::SCALE_FACTOR;
+    const sf::Vector2u bufferSize = m_catBuffer.getSize();
+
+    if (bufferSize.x == 0 || bufferSize.y == 0) {
+        // No buffer: draw straight into the window (edges may show a faint fringe)
+        sf::RenderStates states;
+        states.transform.translate({0.0f, Config::TOP_PADDING}).scale({Config::SCALE_FACTOR, Config::SCALE_FACTOR});
+        m_cat.draw(m_window, states);
+        return;
+    }
+
+    m_catBuffer.clear(sf::Color::Transparent);
+    m_cat.draw(m_catBuffer, sf::RenderStates::Default);
+    m_catBuffer.display();
+
+    sf::Sprite buffer(m_catBuffer.getTexture());
+    buffer.setPosition({0.0f, Config::TOP_PADDING});
+    buffer.setScale({logical.x / static_cast<float>(bufferSize.x), logical.y / static_cast<float>(bufferSize.y)});
+    if (m_hasEdgeShader) {
+        m_window.draw(buffer, sf::RenderStates(&m_edgeShader));
+    } else {
+        m_window.draw(buffer);
+    }
+}
+
+/**
+ *  True when there has been no keyboard or mouse input for a while (the cat dozes off).
+ */
+bool DesktopCompanion::isUserIdle() const {
+    LASTINPUTINFO info{};
+    info.cbSize = sizeof(info);
+    if (!GetLastInputInfo(&info)) return false;
+    const DWORD idleMs = GetTickCount() - info.dwTime;
+    return idleMs >= static_cast<DWORD>(Config::SLEEP_AFTER_SEC * 1000.0f);
 }
 
 /**
@@ -1614,10 +1635,8 @@ void DesktopCompanion::render(bool redrawMain) {
     m_mainDirty = false;
     m_window.clear(Config::CHROMA_KEY);
 
-    // Draw active Cat sprite
-    if (m_sprite) {
-        m_window.draw(*m_sprite);
-    }
+    // Draw the cat
+    drawCat();
 
     // Draw all raindrops in a single batched draw call (1.5px streaks tilted 7°)
     if (!m_raindrops.empty()) {

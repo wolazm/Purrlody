@@ -1,0 +1,99 @@
+#pragma once
+#include <SFML/Graphics.hpp>
+#include <array>
+#include <optional>
+#include <random>
+#include <string>
+
+// ============================================================================
+// CatRig: the cat as separate parts (body, head, ears, eyes, tail...) moved by
+// code every frame, instead of a sprite sheet of fixed poses.
+//
+// Art comes from assets/cat/rig.ini (+ one transparent PNG per part). Without
+// that file, a placeholder cat is generated from shapes so the app still runs.
+// Rig coordinates are art pixels; the rig is shown at Config::SCALE_FACTOR.
+// ============================================================================
+class CatRig {
+public:
+    enum Part {
+        Tail, TailTip, Body, Head, EarLeft, EarRight,
+        Eyes, Pupils, EyesHalf, EyesClosed, Umbrella,
+        PartCount
+    };
+
+    // What the cat reacts to, gathered by DesktopCompanion each frame
+    struct Inputs {
+        bool  musicActive = false;
+        float audioEnergy = 0.0f;           // Smoothed loudness, roughly 0..0.3
+        bool  beat        = false;          // A beat was detected this frame
+        bool  raining     = false;
+        bool  sleepy      = false;          // User idle, no music
+        std::optional<sf::Vector2f> lookAt; // Cursor in rig coordinates (art px)
+    };
+
+    // Loads the rig from a folder, or builds the placeholder when it has no rig.ini.
+    // Returns false only when a rig.ini exists but is unusable.
+    bool load(const std::string& folder);
+
+    void update(float dt, const Inputs& in);
+    void draw(sf::RenderTarget& target, sf::RenderStates states) const;
+
+    // Click reaction: squash, happy closed eyes, head tilt
+    void pet();
+
+    // 0 = wide awake, 1 = fully asleep (eases between the two)
+    float sleepAmount() const { return m_sleepAmount; }
+
+    // Canvas in art pixels; the ground point is where the body pivot stands
+    sf::Vector2f canvasSize() const { return m_canvas; }
+    sf::Vector2f groundPoint() const { return m_ground; }
+    bool usingPlaceholder() const { return m_placeholder; }
+
+    // Top surface hit by rain at canvas x (umbrella while raining, else head)
+    std::optional<float> rainSurfaceY(float x) const;
+
+private:
+    struct PartDef {
+        sf::Texture  texture;
+        bool         loaded = false;
+        int          parent = -1;      // Part index, -1 = canvas ground
+        sf::Vector2f attach;           // Point in the parent's image (or canvas offset from ground)
+        sf::Vector2f pivot;            // Point in this image placed on the attach point
+        float        restRotation = 0.0f; // Degrees; the pose the motion sways around
+        int          z = 0;            // Draw order, low first
+    };
+
+    struct Pose {                      // Animated offsets, recomputed every update
+        float        rotation = 0.0f;  // Degrees
+        sf::Vector2f scale{1.0f, 1.0f};
+        sf::Vector2f offset;           // Art px, in the parent's space
+        bool         visible = true;
+    };
+
+    bool loadFromFile(const std::string& folder);
+    void buildPlaceholder();
+    sf::Transform worldTransform(int part) const;
+    sf::FloatRect worldBounds(int part) const;
+
+    std::array<PartDef, PartCount> m_parts;
+    std::array<Pose, PartCount>    m_pose;
+    std::array<int, PartCount>     m_drawOrder{};
+
+    sf::Vector2f m_canvas{520.0f, 480.0f};
+    sf::Vector2f m_ground{260.0f, 470.0f};
+    bool         m_placeholder = false;
+
+    // Motion state
+    std::mt19937 m_rng{std::random_device{}()};
+    float m_time         = 0.0f;
+    float m_blinkTimer   = 3.0f;       // Until the next blink starts
+    float m_blinkPhase   = -1.0f;      // <0 = eyes open; else seconds into the blink
+    bool  m_doubleBlink  = false;
+    float m_earTimer     = 5.0f;
+    float m_earPhase     = -1.0f;
+    int   m_earSide      = 0;
+    float m_petTimer     = 0.0f;
+    float m_beatPulse    = 0.0f;       // Jumps to 1 on a beat, decays
+    float m_sleepAmount  = 0.0f;       // Eases 0 (awake) .. 1 (asleep)
+    sf::Vector2f m_look;               // Current pupil offset, eased toward the target
+};

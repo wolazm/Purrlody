@@ -2,29 +2,30 @@
 
 A cozy desktop cat for Windows that lives on your screen and grooves to your music. It comes with a Pomodoro clock, live weather, and media controls for whatever you're listening to. Built in C++17 with **SFML 3**, **Win32 Layered Windows**, **WinINet HTTPS networking**, and the **OpenWeatherMap API**.
 
-> **Work in progress:** the cat artwork isn't in the repo yet. See [Artwork](#artwork) for the files the app needs before it will start.
+> **Work in progress:** the final cat artwork isn't in the repo yet. Until it is, the app draws a simple placeholder cat. See [Cat Artwork](#cat-artwork).
 
 ---
 
 ## Overview & Key Features
 
 * **Dual-Window Architecture**:
-  * **Main Companion Window**: Displays the cat with dynamic animations, audio visualizer beat effects, weather interactions, and media player controls.
+  * **Main Companion Window**: Displays the cat with smooth, code-driven animation, audio visualizer beat effects, weather interactions, and media player controls.
   * **Pomodoro Clock Window**: A separate, independently draggable window that displays real-time clock output or operates as a Pomodoro focus/break timer.
-* **Live Weather Integration**: Connects asynchronously to the **OpenWeatherMap API** via native WinINet HTTPS requests to fetch local temperatures and weather conditions, auto-switching the cat between idle and rain sprite states.
+* **Live Weather Integration**: Connects asynchronously to the **OpenWeatherMap API** via native WinINet HTTPS requests to fetch local temperatures and weather conditions. When it rains, the cat holds up an umbrella.
+* **A Living Cat**: The cat is built from separate parts (body, head, ears, eyes, tail) that code animates at up to 60 fps. It breathes, sways its tail, blinks, twitches its ears, follows your cursor with its eyes, and dozes off when you've been away from the PC for 5 minutes.
 * **Reacts to Any Music on Your PC**:
-  * Listens to your PC's audio output (WASAPI loopback), so the cat bops and music notes burst on the beat whether music comes from Spotify, YouTube, or anything else.
+  * Listens to your PC's audio output (WASAPI loopback), so the cat bobs its head, flicks its ears and swishes its tail while music notes burst on the beat, whether the music comes from Spotify, YouTube, or anything else.
   * Media controls drive the app that's playing (via standard media keys), and the marquee shows the current Spotify track or YouTube tab title.
   * A built-in **Local** player is still available for `.mp3`, `.wav`, `.ogg`, and `.flac` files in `assets/music/` or any folder you choose (see [Music Sources](#music-sources)).
   * Animated marquee text displays current track details alongside live weather conditions.
 * **Interactive Particle Systems**:
-  * **Petting Feedback**: Clicking the cat triggers a squish animation and spawns multi-colored blooming flower particles.
+  * **Petting Feedback**: Clicking the cat squishes it, closes its eyes happily, and spawns multi-colored blooming flower particles.
   * **Weather Particles**: Realistic raindrops with umbrella collision dynamics and splash particle mechanics.
   * **Music Sparkles**: Music notes that float up on the beat and pop into spinning stars.
 * **Tray Icon & Settings**: A system tray icon with media controls, show/hide, "Start with Windows", and quit, plus a **Settings** window for weather, music, hotkeys, and Pomodoro options. Changes apply instantly; window positions are remembered (see [Settings](#settings-settingsini)).
 * **High-DPI Aware**: Renders sharply at any Windows display scale (125%, 150%, 200%...). Windows resize to match each monitor's scaling, including when dragged between monitors with different settings.
 * **Native Win32 Transparency & Dragging**: Uses Chroma Keying (`LWA_COLORKEY`) for borderless transparency and forwards window drag events to the OS via `WM_NCLBUTTONDOWN`.
-* **BFS Flood-Fill Filtering**: Automatically replaces image background artifacts with chroma key masks at runtime while preserving inner white outlines.
+* **Clean Edges on Moving Parts**: The cat is drawn smoothly into an offscreen buffer, then a small shader cuts it out with a hard edge, so rotating parts never leave a pink fringe from the colour-key transparency.
 
 ---
 
@@ -32,7 +33,8 @@ A cozy desktop cat for Windows that lives on your screen and grooves to your mus
 
 ```text
 Purrlody/
-├── Config.hpp            # Build-time constants (asset paths, sprite grid, frame rates) and enums
+├── Config.hpp            # Build-time constants (asset paths, scale, frame rates) and enums
+├── CatRig.hpp/.cpp       # The cat: parts, rig.ini loading, placeholder art, and all its motion
 ├── Settings.hpp/.cpp     # User settings: load/save %APPDATA%\Purrlody\settings.ini
 ├── Tray.hpp/.cpp         # Tray icon + menu, global hotkeys, "Start with Windows"
 ├── SettingsWindow.hpp/.cpp # Native settings form (opened from the tray)
@@ -45,10 +47,11 @@ Purrlody/
 ├── main.cpp              # Entry point (single-instance guard, working directory)
 ├── weather_api_key.txt   # Your OpenWeatherMap key (gitignored, create locally)
 ├── assets/
+│   ├── cat/
+│   │   ├── rig.example.ini # Template: copy to rig.ini next to the part PNGs
+│   │   └── *.png         # Cat parts (see Cat Artwork)
 │   ├── animations/
-│   │   ├── cat_idle.png  # Required (see Artwork)
-│   │   ├── cat_rain.png  # Optional
-│   │   └── clock.png     # Optional
+│   │   └── clock.png     # Optional Pomodoro clock background
 │   ├── fonts/
 │   │   └── Comfortaa.ttf
 │   └── music/            # Drop your custom .mp3 / .wav audio files here
@@ -57,17 +60,33 @@ Purrlody/
 
 ---
 
-## Artwork
+## Cat Artwork
 
-The app loads its sprites from `assets/animations/`:
+The cat is a puppet: each part is its own transparent PNG, and the code moves the parts every frame. Without art, a built-in placeholder cat (made of simple shapes) is drawn in exactly the same layout.
 
-| File | Required | What it is |
-|---|---|---|
-| `cat_idle.png` | **Yes**: the app exits without it | Sprite sheet of the cat, `GRID_COLS` × `GRID_ROWS` frames (4 × 2 by default) |
-| `cat_rain.png` | No: the idle sheet is used instead | Same layout, the cat under an umbrella for rainy weather |
-| `clock.png` | No: the clock window is skipped | Background for the Pomodoro clock |
+To add real art, put the part PNGs in `assets/cat/`, copy `rig.example.ini` to `rig.ini`, and adjust the numbers. The template's numbers match the placeholder, so the placeholder is a good guide to proportions.
 
-Draw the cat on a white or light-gray background. At runtime, light pixels connected to the image edges are flood-filled to transparent, so white details inside the cat's outline are kept. Grid size and frame timing are set in `Config.hpp`.
+| Part | Required | What to draw | What the code does with it |
+|---|---|---|---|
+| `body.png` | **Yes** | Sitting body with front paws; no head or tail | Breathes; squishes when petted and on beats |
+| `head.png` | | Head without ears or eyes | Slow idle tilt, bobs to music, droops when asleep |
+| `ear_left.png`, `ear_right.png` | | One ear each | Random twitches, flick on beats |
+| `eyes.png` | | Both eyes open: whites and outline, **no pupils** | Shown while awake |
+| `pupils.png` | | Both pupils only, same canvas as `eyes.png` | Follow your cursor |
+| `eyes_half.png` | | Half-closed eyes | Mid-blink and drowsy |
+| `eyes_closed.png` | | Closed eyes | Blinks, sleep, petting |
+| `tail.png`, `tail_tip.png` | | Tail in two halves, each drawn straight | Sway, with the tip lagging behind; swish to music |
+| `umbrella.png` | | Umbrella with the canopy spanning the image width | Held up while it rains; raindrops bounce off it |
+
+Any part except the body can be left out. Its motion is simply skipped.
+
+**Drawing tips**
+* Draw at **2× the on-screen size**. The cat is shown at 50% (`SCALE_FACTOR`), and the template's canvas is 520 × 480 art pixels.
+* Give every part a **dark outline** and a transparent background. Edges are cut out sharply on screen, and a dark outline hides any stair-stepping.
+* Where parts meet (neck, ear bases, tail joint), let the part underneath **extend past the seam**, so no gap opens up when the parts rotate.
+* Keep the outline and fill colours on separate layers in your drawing app. That makes coat variants (tabby, black, calico) a recolour rather than a redraw.
+
+**`clock.png`** (optional, in `assets/animations/`) is the Pomodoro clock background. It's scaled to 260 px wide, and the time is drawn centered at 28% of its height. Draw it on a white or light-gray background; light pixels connected to the edges are keyed out.
 
 ---
 
@@ -182,7 +201,7 @@ The cat reacts to **any** audio playing on your PC, whichever source is selected
 ## Controls & Interaction Guide
 
 * **Left Click + Drag**: Drag the cat or the clock window anywhere across your screens. Positions are remembered.
-* **Click the Cat**: Trigger squish animation and spawn blooming flower particles.
+* **Click the Cat**: It squishes, closes its eyes happily, and blooms flower particles.
 * **Hover Over the Cat**: Displays audio media controls (Play/Pause, Previous, Next).
 * **Click the Clock Sign**: Toggle Pomodoro Timer modes:
   * **Mode 1**: Real-time Digital Clock (`hh:mm AM/PM`)
@@ -238,7 +257,7 @@ If none is present, live weather is disabled and the debug hotkeys still work.
 
 ### Build-time Constants (`Config.hpp`)
 
-Things that only change with the artwork stay in `Config.hpp`: asset paths, sprite-sheet grid (`GRID_COLS`/`GRID_ROWS`), animation timing, `SCALE_FACTOR`, frame rates, and the `CHROMA_KEY` transparency color.
+Things that only change with the artwork stay in `Config.hpp`: asset paths, `SCALE_FACTOR`, frame rates (60 fps while music, rain or petting is happening, 30 fps for calm idle motion, 12 fps asleep), how long until the cat dozes off (`SLEEP_AFTER_SEC`), and the `CHROMA_KEY` transparency color. The cat's layout lives in `assets/cat/rig.ini`, and its motion is tuned in `CatRig::update`.
 
 ---
 
@@ -249,5 +268,5 @@ Things that only change with the artwork stay in `Config.hpp`: asset paths, spri
 3. **`SFML/Graphics.hpp: No such file or directory`**: SFML isn't at `D:\Libraries\SFML-3.1.0`, or `.vscode/tasks.json` points somewhere else. See [SFML Setup](#sfml-setup-kept-outside-the-repo).
 4. **Weather Temperature Stuck at 82°F**: Check that an API key is available (see [Weather API Key](#weather-api-key)); the console prints `[Info] No OpenWeatherMap API key or city set` otherwise. Newly generated OpenWeatherMap API keys take up to 30–60 minutes to activate on their servers. Check `city` in `settings.ini` (e.g. `London,GB`).
 5. **Launching opens Settings instead of a new cat**: Another copy is already running. Look for its tray icon (check the **^** overflow area).
-6. **The app closes right away**: `assets/animations/cat_idle.png` is missing. See [Artwork](#artwork). Run the debug build to see the `[Error] Failed to load sprite sheet` message.
+6. **The app closes right away**: `assets/cat/rig.ini` exists but has no usable `[body]` image. Run the debug build to see the `[Error]` and `[Warning] rig.ini` messages, or delete `rig.ini` to go back to the placeholder cat.
 7. **The cat is off-screen or lost**: Use **Reset window positions** in the tray menu, or clear `cat_position` in `settings.ini`. (Saved positions are pulled back on-screen automatically if your resolution or display scale changed.)

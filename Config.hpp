@@ -7,9 +7,8 @@
 // User-adjustable options live in Settings (settings.ini), not here.
 // ============================================================================
 namespace Config {
-    const std::string SPRITE_SHEET_PATH       = "assets/animations/cat_idle.png";
-    const std::string RAIN_SPRITE_SHEET_PATH  = "assets/animations/cat_rain.png";
-    const std::string CLOCK_SPRITE_PATH      = "assets/animations/clock.png";
+    const std::string CAT_RIG_FOLDER          = "assets/cat"; // rig.ini + part PNGs; placeholder cat if absent
+    const std::string CLOCK_SPRITE_PATH       = "assets/animations/clock.png";
 
     const std::string SINGLE_AUDIO_FALLBACK   = "assets/music.mp3";
     const std::string FONT_PATH               = "assets/fonts/Comfortaa.ttf";
@@ -19,16 +18,15 @@ namespace Config {
     // this file (gitignored, next to the exe) or the OPENWEATHER_API_KEY env var
     const std::string WEATHER_API_KEY_FILE    = "weather_api_key.txt";
 
-    constexpr int GRID_COLS                   = 4;
-    constexpr int GRID_ROWS                   = 2;
-    constexpr float FRAME_TIME_SEC            = 5.0f;
-    constexpr float SCALE_FACTOR              = 0.5f;
+    constexpr float SCALE_FACTOR              = 0.5f; // Cat art is drawn at 2x and shown at half size
     constexpr float TOP_PADDING               = 45.0f;
-    constexpr unsigned int TARGET_FPS         = 60; // While anything is animating
-    constexpr unsigned int IDLE_TICK_HZ       = 30; // Input/audio polling rate while idle (no redraws)
+    constexpr unsigned int TARGET_FPS         = 60; // Music, rain, petting, particles
+    constexpr unsigned int CAT_IDLE_FPS       = 30; // Calm idle motion (breathing, tail, blinks)
+    constexpr unsigned int CAT_SLEEP_FPS      = 12; // Asleep: only slow breathing
+    constexpr unsigned int IDLE_TICK_HZ       = 30; // Input/audio polling rate while the cat is hidden
+    constexpr float SLEEP_AFTER_SEC           = 300.0f; // No keyboard/mouse input this long -> the cat dozes off
     constexpr float SCROLL_SPEED              = 45.0f;
-    constexpr float BOTTOM_ROW_Y_OFFSET       = 16.0f;
-    constexpr float CLOCK_STANDALONE_WIDTH   = 260.0f;
+    constexpr float CLOCK_STANDALONE_WIDTH    = 260.0f;
 
     constexpr float NOW_PLAYING_POLL_SEC      = 1.0f;
     constexpr float SETTINGS_POLL_SEC         = 1.0f; // How often settings.ini is checked for edits

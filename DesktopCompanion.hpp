@@ -16,6 +16,7 @@
 #include "AudioMonitor.hpp"
 #include "Settings.hpp"
 #include "Tray.hpp"
+#include "CatRig.hpp"
 
 // Weather snapshot produced by the background worker and consumed on the main thread
 struct WeatherReport {
@@ -41,7 +42,9 @@ private:
 
     // Rendering & Physics Updates
     void updateAnimation(float dt);
-    void updateTextureFrame(int frameIndex);
+    void resizeCatBuffer();
+    void drawCat();
+    bool isUserIdle() const;
     void updateMarqueeText();
     void updatePomodoro(float dt);
     void updateClockSignText();
@@ -109,11 +112,13 @@ private:
     float                      m_clockScale = 1.0f;
 
     // Textures & Sprites
-    sf::Texture                m_idleTexture;
-    sf::Texture                m_rainTexture;
-    bool                       m_hasRainTexture   = false;
-    bool                       m_showingRainState = false;
-    std::optional<sf::Sprite>  m_sprite;
+    // The cat: parts moved by code, drawn smoothly into a buffer, then cut out
+    // with a hard edge (the window's colour-key transparency has no partial alpha)
+    CatRig                     m_cat;
+    sf::RenderTexture          m_catBuffer;
+    sf::Shader                 m_edgeShader;
+    bool                       m_hasEdgeShader = false;
+    bool                       m_beatThisFrame = false;
 
     sf::Texture                m_clockTexture;
     std::optional<sf::Sprite>  m_clockSprite;
@@ -175,12 +180,10 @@ private:
     // Tray icon + global hotkeys (own thread; queues commands for the main loop)
     TrayController                 m_tray;
 
-    sf::Clock                  m_animClock;
     sf::Music                  m_music;
     bool                       m_hasAudio    = false;
     bool                       m_wasPlaying  = false;
     bool                       m_isPlaying   = false; // Cached music status, refreshed once per frame
-    float                      m_squishTimer = 0.0f;
     float                      m_hoverTimer  = 0.0f;
 
     // Active Particle Collections
@@ -213,13 +216,6 @@ private:
     // Redraw Tracking (skip GPU work for frames where nothing visible changed)
     bool                       m_mainDirty        = true;  // One-off change needs a redraw
     bool                       m_clockDirty       = true;  // Clock sign text changed
-    bool                       m_wasAnimating     = false; // Draw one settle frame after animation stops
     bool                       m_prevHovered      = false;
     bool                       m_prevSourcePlaying = false;
-
-    // Sprite Sheet Metadata
-    int m_frameWidth   = 0;
-    int m_frameHeight  = 0;
-    int m_currentFrame = 0;
-    int m_totalFrames  = 0;
 };
