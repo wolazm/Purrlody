@@ -21,7 +21,7 @@ All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkl
 * **Interactive Particle Systems**:
   * **Petting Feedback**: Clicking the cat squishes it, closes its eyes happily, and spawns multi-colored blooming flower particles.
   * **Weather Particles**: Rain with depth: faint, thin streaks fall behind the cat and brighter ones in front, slanting with the same wind gusts that sway the leaf, in showers that come heavier and lighter. Drops splash off the leaf (or the cat's head) in little arcs, run off the leaf tip, and leave small ripples where they hit the ground.
-  * **Music Sparkles**: Music notes that float up on the beat and pop into spinning stars.
+  * **Music Sparkles**: On the beat, music notes (eighths, beamed pairs, quarters and sixteenths) spring up in a burst of matching colours from an 11-colour palette, then float up, each swaying at its own pace and leaning into it, drifting with the wind, hopping on later beats, and twinkling out as a star.
 * **Tray Icon & Settings**: A system tray icon with media controls, show/hide, "Start with Windows", and quit, plus a **Settings** window for weather, music, hotkeys, and Pomodoro options. Changes apply instantly; window positions are remembered (see [Settings](#settings-settingsini)).
 * **High-DPI Aware**: Renders sharply at any Windows display scale (125%, 150%, 200%...). Windows resize to match each monitor's scaling, including when dragged between monitors with different settings.
 * **Native Win32 Transparency & Dragging**: Uses Chroma Keying (`LWA_COLORKEY`) for borderless transparency and forwards window drag events to the OS via `WM_NCLBUTTONDOWN`.
@@ -39,7 +39,7 @@ Purrlody/
 ├── Settings.hpp/.cpp     # User settings: load/save %APPDATA%\Purrlody\settings.ini
 ├── Tray.hpp/.cpp         # Tray icon + menu, global hotkeys, "Start with Windows"
 ├── SettingsWindow.hpp/.cpp # Native settings form (opened from the tray)
-├── Particles.hpp         # Flower, Sparkle, Raindrop, and RainSplash structs
+├── Particles.hpp         # Flower, Sparkle (music note), RainDrop, RainSplash and RainRipple structs
 ├── Utils.hpp             # Win32, WinINet and JSON parsing declarations
 ├── Utils.cpp             # Utility implementations (API queries, media keys, transparency keying)
 ├── AudioMonitor.hpp/.cpp # WASAPI loopback capture of system audio for beat detection

@@ -1420,45 +1420,67 @@ void DesktopCompanion::updateAnimation(float dt) {
             m_beatCooldown = 0.28f;
             m_beatThisFrame = true;
 
-            static const sf::Color STAR_PALETTE[] = {
-                sf::Color(255, 255, 255),
-                sf::Color(255, 170, 200),
-                sf::Color(160, 245, 180),
-                sf::Color(255, 235, 120)
+            // A colour wheel of soft, bright colours. The notes of one beat
+            // take neighbouring colours, so each burst looks like a chord
+            static const sf::Color NOTE_PALETTE[] = {
+                sf::Color(255, 138, 170),   // Pink
+                sf::Color(255, 158, 120),   // Coral
+                sf::Color(255, 202, 105),   // Apricot
+                sf::Color(250, 232, 120),   // Lemon
+                sf::Color(170, 230, 130),   // Lime
+                sf::Color(120, 222, 170),   // Mint
+                sf::Color(110, 210, 225),   // Aqua
+                sf::Color(125, 180, 250),   // Sky
+                sf::Color(160, 160, 250),   // Periwinkle
+                sf::Color(200, 150, 245),   // Lavender
+                sf::Color(245, 150, 220),   // Orchid
             };
+            constexpr int PALETTE_SIZE = static_cast<int>(std::size(NOTE_PALETTE));
+            auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+            auto pick    = [this](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(m_rng); };
 
-            std::uniform_int_distribution<int> countDist(1, 3);
-            std::uniform_real_distribution<float> vxDist(-60.0f, 60.0f);
-            std::uniform_real_distribution<float> vyDist(-110.0f, -45.0f);
-            std::uniform_real_distribution<float> sizeDist(7.0f, 12.0f);
-            std::uniform_int_distribution<size_t> colorDist(0, std::size(STAR_PALETTE) - 1);
-            std::uniform_real_distribution<float> posXDist(15.0f, windowWidth - 15.0f);
-
-            int toSpawn = countDist(m_rng);
+            const int chord = pick(0, PALETTE_SIZE - 1);
+            const int toSpawn = pick(1, 3);
             for (int i = 0; i < toSpawn; ++i) {
-                Sparkle sparkle;
-                sparkle.position    = { posXDist(m_rng), windowHeight - 10.0f };
-                sparkle.velocity    = { vxDist(m_rng), vyDist(m_rng) };
-                sparkle.size        = sizeDist(m_rng);
-                sparkle.lifetime    = 1.8f;
-                sparkle.maxLifetime = 1.8f;
-                sparkle.wigglePhase = vxDist(m_rng);
-                sparkle.starColor   = STAR_PALETTE[colorDist(m_rng)];
-                m_sparkles.push_back(sparkle);
+                Sparkle note;
+                note.position    = {uniform(15.0f, windowWidth - 15.0f), windowHeight - uniform(8.0f, 30.0f)};
+                note.velocity    = {uniform(-35.0f, 35.0f), uniform(-150.0f, -95.0f)};   // A little pop up...
+                note.riseSpeed   = uniform(28.0f, 48.0f);                                 // ...then floats up
+                note.size        = uniform(7.0f, 12.0f);
+                note.maxLifetime = note.lifetime = uniform(2.3f, 3.3f);
+                note.wigglePhase = uniform(0.0f, 2.0f * PI);
+                note.swayFreq    = uniform(0.5f, 1.1f);
+                note.swayAmp     = uniform(12.0f, 30.0f);
+                note.kind        = (pick(0, 9) < 4) ? 0 : pick(1, 3);                     // Mostly single eighths
+                note.starColor   = (pick(0, 9) == 0) ? sf::Color::White
+                                                     : NOTE_PALETTE[(chord + pick(-1, 1) + PALETTE_SIZE) % PALETTE_SIZE];
+                m_sparkles.push_back(note);
+            }
+            // The notes already floating hop to the beat
+            for (Sparkle& note : m_sparkles) {
+                note.velocity.y -= 28.0f;
+                note.scaleVel   += 3.0f;
             }
         }
     } else {
         m_audioEnergy = 0.0f;
     }
 
-    // Sparkle particle physics & oscillation
-    eraseIf(m_sparkles, [dt](Sparkle& sparkle) {
-        sparkle.position    += sparkle.velocity * dt;
-        sparkle.velocity.y  += 35.0f * dt; // Slow upward float
-        sparkle.velocity.x  += std::sin(sparkle.wigglePhase * 4.0f) * 20.0f * dt;
-        sparkle.wigglePhase += dt * 5.0f;
-        sparkle.lifetime    -= dt;
-        return sparkle.lifetime <= 0.0f;
+    // Notes: the pop up eases into a gentle float upward; each sways side to
+    // side at its own pace (leaning into the sway) and drifts with the wind
+    // that blows the rain and the leaf; the size springs in with an overshoot
+    const float noteWind = m_cat.wind();
+    eraseIf(m_sparkles, [dt, noteWind](Sparkle& note) {
+        note.wigglePhase += 2.0f * PI * note.swayFreq * dt;
+        const float driftX = note.swayAmp * std::cos(note.wigglePhase) + 25.0f * noteWind;
+        note.velocity.x += (driftX - note.velocity.x) * std::min(1.0f, 2.5f * dt);
+        note.velocity.y += (-note.riseSpeed - note.velocity.y) * std::min(1.0f, 1.8f * dt);
+        note.position   += note.velocity * dt;
+        note.tilt       += (std::clamp(note.velocity.x * 0.012f, -0.45f, 0.45f) - note.tilt) * std::min(1.0f, 6.0f * dt);
+        note.scaleVel   += ((1.0f - note.scale) * 170.0f - note.scaleVel * 11.0f) * dt;
+        note.scale      += note.scaleVel * dt;
+        note.lifetime   -= dt;
+        return note.lifetime <= 0.0f;
     });
 
     // -------------------------------------------------------------------------
@@ -1609,73 +1631,123 @@ bool DesktopCompanion::isUserIdle() const {
 }
 
 /**
- *  Renders a Sparkle: a music note that floats up, then pops into a spinning star.
+ *  Draws a music note (eighth, beamed pair, quarter or sixteenth) with a darker
+ * outline, springing in, leaning into its sway, then twinkling out as a star.
  * @param sparkle Active Sparkle particle state reference.
  */
 void DesktopCompanion::drawSparkle(const Sparkle& sparkle) {
-    float lifeProgress = 1.0f - (sparkle.lifetime / sparkle.maxLifetime);
+    const float progress = 1.0f - sparkle.lifetime / sparkle.maxLifetime;
+    const sf::Color fill = sparkle.starColor;
+    const sf::Color edge(static_cast<std::uint8_t>(fill.r * 0.45f + 76 * 0.25f),
+                         static_cast<std::uint8_t>(fill.g * 0.45f + 46 * 0.25f),
+                         static_cast<std::uint8_t>(fill.b * 0.45f + 38 * 0.25f));   // Darker shade, toward the cat's outline brown
+    constexpr float EDGE = 1.3f;
 
-    // Initial phase: an eighth note that floats up and sways to the beat
-    if (lifeProgress < 0.4f) {
-        sf::Color noteColor = sparkle.starColor;
-        noteColor.a = 255;
+    // Near the end the note shrinks away as a little star twinkles out of it
+    constexpr float POP = 0.78f;
+    const float popU  = std::clamp((progress - POP) / (1.0f - POP), 0.0f, 1.0f);
+    const float scale = std::max(sparkle.scale, 0.0f) * (1.0f - popU) * (1.0f - popU);
 
-        const float sway       = std::sin(sparkle.wigglePhase + lifeProgress * 12.0f) * 0.25f;
-        const float headRadius = sparkle.size * 0.55f;
-        const float stemHeight = sparkle.size * 2.0f;
-        const float stemWidth  = std::max(1.5f, sparkle.size * 0.18f);
+    if (scale > 0.05f) {
+        sf::Transform tf;
+        tf.translate(sparkle.position).rotate(sf::radians(sparkle.tilt)).scale({scale, scale});
+        sf::RenderStates states(tf);
 
-        // Note head: a squashed, tilted oval
-        sf::CircleShape noteHead(headRadius);
-        noteHead.setOrigin({headRadius, headRadius});
-        noteHead.setScale({1.25f, 0.9f});
-        noteHead.setRotation(sf::radians(-0.35f + sway));
-        noteHead.setPosition(sparkle.position);
-        noteHead.setFillColor(noteColor);
-        m_target->draw(noteHead);
-
-        // Stem rising from the right edge of the head (origin at its bottom-right)
-        const sf::Vector2f stemBase = sparkle.position + sf::Vector2f(headRadius * 1.15f, 0.0f);
-        const float stemTilt = sway * 0.4f;
-        sf::RectangleShape stem({stemWidth, stemHeight});
-        stem.setOrigin({stemWidth, stemHeight});
-        stem.setRotation(sf::radians(stemTilt));
-        stem.setPosition(stemBase);
-        stem.setFillColor(noteColor);
-        m_target->draw(stem);
-
-        // Flag hanging from the top of the stem
-        const sf::Vector2f stemTop = stemBase + sf::Vector2f(std::sin(stemTilt), -std::cos(stemTilt)) * stemHeight;
-        sf::RectangleShape flag({sparkle.size * 0.9f, stemWidth * 1.4f});
-        flag.setRotation(sf::radians(0.9f + sway));
-        flag.setPosition(stemTop - sf::Vector2f(stemWidth, 0.0f));
-        flag.setFillColor(noteColor);
-        m_target->draw(flag);
-    }
-    // Later phase: pop into a spinning star
-    else {
-        float starScaleProgress = (lifeProgress - 0.4f) / 0.6f;
-        float starSize = sparkle.size * (1.2f * (1.0f - starScaleProgress));
-        if (starSize <= 0.5f) return;
-
-        float outerRadius = starSize * 1.15f;
-        float innerRadius = starSize * 0.78f;
-
-        const std::size_t pointCount = m_starShape.getPointCount();
-        for (std::size_t i = 0; i < pointCount; ++i) {
-            float angle = i * PI / 6.0f - PI / 2.0f;
-            float r     = (i % 2 == 0) ? outerRadius : innerRadius;
-            m_starShape.setPoint(i, {std::cos(angle) * r, std::sin(angle) * r});
+        // Pieces in the note's own space, head centre at (0, 0), stems up and to the right
+        const float s = sparkle.size;
+        const float headR = s * 0.55f, stemW = std::max(1.6f, s * 0.17f), stemH = s * 2.1f;
+        struct Head { sf::Vector2f c; };
+        struct Bar  { sf::Vector2f pos, size; float angle; };   // Rectangle from pos, rotated about pos
+        std::vector<Head> heads;
+        std::vector<Bar>  bars;
+        auto stemFor = [&](sf::Vector2f c, float extra) {
+            const sf::Vector2f base = c + sf::Vector2f(headR * 1.05f - stemW, -headR * 0.15f);
+            bars.push_back({base - sf::Vector2f(0.0f, stemH + extra), {stemW, stemH + extra}, 0.0f});
+            return base - sf::Vector2f(0.0f, stemH + extra);   // Top of the stem (left edge)
+        };
+        auto flag = [&](sf::Vector2f top, float drop) {   // A flag curling down and out, in two pieces
+            bars.push_back({top + sf::Vector2f(stemW * 0.5f, drop), {s * 0.55f, stemW * 1.3f}, 0.75f});
+            bars.push_back({top + sf::Vector2f(stemW * 0.5f + s * 0.38f, drop + s * 0.4f), {s * 0.42f, stemW * 1.2f}, 1.35f});
+        };
+        switch (sparkle.kind) {
+            case 1: {   // Two eighths joined by a slanted beam
+                const sf::Vector2f c2{s * 1.35f, -s * 0.35f};
+                heads.push_back({{0, 0}}); heads.push_back({c2});
+                const sf::Vector2f t1 = stemFor({0, 0}, 0.0f), t2 = stemFor(c2, 0.0f);
+                const sf::Vector2f d = t2 - t1;
+                bars.push_back({t1, {std::hypot(d.x, d.y) + stemW, stemW * 1.7f}, std::atan2(d.y, d.x)});
+                break;
+            }
+            case 2:     // Quarter
+                heads.push_back({{0, 0}});
+                stemFor({0, 0}, 0.0f);
+                break;
+            case 3: {   // Sixteenth: two flags
+                heads.push_back({{0, 0}});
+                const sf::Vector2f top = stemFor({0, 0}, s * 0.2f);
+                flag(top, 0.0f);
+                flag(top, s * 0.45f);
+                break;
+            }
+            default: {  // Eighth
+                heads.push_back({{0, 0}});
+                flag(stemFor({0, 0}, 0.0f), 0.0f);
+                break;
+            }
         }
 
-        sf::Color starCol = sparkle.starColor;
-        starCol.a = 255;
+        // Outline pass first, then the fills, so the pieces join cleanly
+        for (int pass = 0; pass < 2; ++pass) {
+            const float grow = (pass == 0) ? EDGE : 0.0f;
+            const sf::Color color = (pass == 0) ? edge : fill;
+            for (const Head& h : heads) {
+                sf::CircleShape oval(headR + grow, 20);
+                oval.setOrigin({headR + grow, headR + grow});
+                oval.setScale({1.25f, 0.88f});
+                oval.setRotation(sf::radians(-0.4f));
+                oval.setPosition(h.c);
+                oval.setFillColor(color);
+                m_target->draw(oval, states);
+            }
+            for (const Bar& b : bars) {
+                sf::RectangleShape rect(b.size + sf::Vector2f(2 * grow, 2 * grow));
+                rect.setOrigin({grow, grow});
+                rect.setPosition(b.pos);
+                rect.setRotation(sf::radians(b.angle));
+                rect.setFillColor(color);
+                m_target->draw(rect, states);
+            }
+        }
+        // A tiny shine on each head
+        for (const Head& h : heads) {
+            const sf::Color shine(static_cast<std::uint8_t>(std::min(255, fill.r + 60)),
+                                  static_cast<std::uint8_t>(std::min(255, fill.g + 60)),
+                                  static_cast<std::uint8_t>(std::min(255, fill.b + 60)));
+            sf::CircleShape dot(headR * 0.28f, 10);
+            dot.setOrigin({headR * 0.28f, headR * 0.28f});
+            dot.setPosition(h.c + sf::Vector2f(-headR * 0.4f, -headR * 0.3f));
+            dot.setFillColor(shine);
+            m_target->draw(dot, states);
+        }
+    }
 
+    // The star: grows quickly, twinkles, shrinks to nothing while spinning
+    if (popU > 0.0f) {
+        const float starSize = sparkle.size * 1.05f * std::sin(PI * std::pow(popU, 0.7f));
+        if (starSize <= 0.5f) return;
+        const std::size_t pointCount = m_starShape.getPointCount();
+        for (std::size_t i = 0; i < pointCount; ++i) {
+            const float angle = i * PI / 6.0f - PI / 2.0f;
+            const float r     = (i % 2 == 0) ? starSize * 1.15f : starSize * 0.55f;
+            m_starShape.setPoint(i, {std::cos(angle) * r, std::sin(angle) * r});
+        }
         m_starShape.setPosition(sparkle.position);
-        m_starShape.setFillColor(starCol);
-        m_starShape.setRotation(sf::degrees(sparkle.wigglePhase * 40.0f));
-
+        m_starShape.setRotation(sf::radians(sparkle.tilt + popU * 2.5f));
+        m_starShape.setFillColor(fill);
+        m_starShape.setOutlineColor(edge);
+        m_starShape.setOutlineThickness(EDGE);
         m_target->draw(m_starShape);
+        m_starShape.setOutlineThickness(0.0f);
     }
 }
 

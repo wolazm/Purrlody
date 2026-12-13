@@ -25,8 +25,15 @@ struct Sparkle {
     float size        = 10.0f;
     float lifetime    = 1.8f;
     float maxLifetime = 1.8f;
-    float wigglePhase = 0.0f;
+    float wigglePhase = 0.0f;           // Sway phase, radians
     sf::Color starColor{255, 255, 255};
+    int   kind        = 0;              // 0 eighth, 1 beamed pair, 2 quarter, 3 sixteenth
+    float swayFreq    = 1.0f;           // Sways per second
+    float swayAmp     = 20.0f;          // Sideways drift speed, px/s
+    float riseSpeed   = 38.0f;          // Settles to floating up at this speed, px/s
+    float tilt        = 0.0f;           // Radians, leans into its sway
+    float scale       = 0.0f;           // Pops in from 0 with a springy overshoot
+    float scaleVel    = 0.0f;
 };
 
 // A raindrop: a thin streak falling along its velocity. Far drops (depth near
