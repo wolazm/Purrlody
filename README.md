@@ -2,7 +2,7 @@
 
 A cozy desktop cat for Windows that lives on your screen and grooves to your music. It comes with a Pomodoro clock, live weather, and media controls for whatever you're listening to. Built in C++17 with **SFML 3**, **Win32 Layered Windows**, **WinINet HTTPS networking**, and the **OpenWeatherMap API**.
 
-> **Work in progress:** the final cat artwork isn't in the repo yet. Until it is, the app draws a simple placeholder cat. See [Cat Artwork](#cat-artwork).
+The cat is drawn entirely in code: a chubby orange tabby with big sparkly eyes. No image files are needed for it.
 
 ---
 
@@ -34,7 +34,7 @@ A cozy desktop cat for Windows that lives on your screen and grooves to your mus
 ```text
 Purrlody/
 ├── Config.hpp            # Build-time constants (asset paths, scale, frame rates) and enums
-├── CatRig.hpp/.cpp       # The cat: parts, rig.ini loading, placeholder art, and all its motion
+├── CatRig.hpp/.cpp       # The cat: its built-in art, all its motion, and optional rig.ini loading
 ├── Settings.hpp/.cpp     # User settings: load/save %APPDATA%\Purrlody\settings.ini
 ├── Tray.hpp/.cpp         # Tray icon + menu, global hotkeys, "Start with Windows"
 ├── SettingsWindow.hpp/.cpp # Native settings form (opened from the tray)
@@ -48,8 +48,7 @@ Purrlody/
 ├── weather_api_key.txt   # Your OpenWeatherMap key (gitignored, create locally)
 ├── assets/
 │   ├── cat/
-│   │   ├── rig.example.ini # Template: copy to rig.ini next to the part PNGs
-│   │   └── *.png         # Cat parts (see Cat Artwork)
+│   │   └── rig.example.ini # Template for optional custom art (see The Cat)
 │   ├── animations/
 │   │   └── clock.png     # Optional Pomodoro clock background
 │   ├── fonts/
@@ -60,11 +59,13 @@ Purrlody/
 
 ---
 
-## Cat Artwork
+## The Cat
 
-The cat is a puppet: each part is its own transparent PNG, and the code moves the parts every frame. Without art, a built-in placeholder cat (made of simple shapes) is drawn in exactly the same layout.
+The cat is a puppet made of separate parts (body, head, ears, eyes, pupils, a two-part tail and an umbrella), and code moves the parts every frame. Its look is drawn in code from outlined shapes once at startup, in `CatRig::buildBuiltInCat`. Its colours are constants at the top of that section (`FUR`, `STRIPE`, `BLUSH`...), so a different coat is a small code change.
 
-To add real art, put the part PNGs in `assets/cat/`, copy `rig.example.ini` to `rig.ini`, and adjust the numbers. The template's numbers match the placeholder, so the placeholder is a good guide to proportions.
+### Optional: custom art
+
+The same puppet can be skinned with image files instead, without touching the motion code. Put one transparent PNG per part in `assets/cat/`, copy `rig.example.ini` to `rig.ini`, and adjust the numbers. The template's numbers match the built-in cat, so it's a good guide to proportions. Delete `rig.ini` to go back to the built-in cat.
 
 | Part | Required | What to draw | What the code does with it |
 |---|---|---|---|
@@ -268,5 +269,5 @@ Things that only change with the artwork stay in `Config.hpp`: asset paths, `SCA
 3. **`SFML/Graphics.hpp: No such file or directory`**: SFML isn't at `D:\Libraries\SFML-3.1.0`, or `.vscode/tasks.json` points somewhere else. See [SFML Setup](#sfml-setup-kept-outside-the-repo).
 4. **Weather Temperature Stuck at 82°F**: Check that an API key is available (see [Weather API Key](#weather-api-key)); the console prints `[Info] No OpenWeatherMap API key or city set` otherwise. Newly generated OpenWeatherMap API keys take up to 30–60 minutes to activate on their servers. Check `city` in `settings.ini` (e.g. `London,GB`).
 5. **Launching opens Settings instead of a new cat**: Another copy is already running. Look for its tray icon (check the **^** overflow area).
-6. **The app closes right away**: `assets/cat/rig.ini` exists but has no usable `[body]` image. Run the debug build to see the `[Error]` and `[Warning] rig.ini` messages, or delete `rig.ini` to go back to the placeholder cat.
+6. **The app closes right away**: `assets/cat/rig.ini` exists but has no usable `[body]` image. Run the debug build to see the `[Error]` and `[Warning] rig.ini` messages, or delete `rig.ini` to go back to the built-in cat.
 7. **The cat is off-screen or lost**: Use **Reset window positions** in the tray menu, or clear `cat_position` in `settings.ini`. (Saved positions are pulled back on-screen automatically if your resolution or display scale changed.)

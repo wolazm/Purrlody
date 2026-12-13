@@ -90,7 +90,8 @@ namespace {
     }
 
     // ------------------------------------------------------------------------
-    // Placeholder art: simple outlined shapes, drawn once into textures
+    // Built-in art: the official Purrlody cat, drawn in code from outlined
+    // shapes once at startup and turned into textures
     // ------------------------------------------------------------------------
     const sf::Color FUR(250, 178, 104);
     const sf::Color FUR_LIGHT(255, 241, 222);
@@ -185,7 +186,7 @@ bool CatRig::load(const std::string& folder) {
 
     const bool ok = std::filesystem::exists(std::filesystem::path(folder) / "rig.ini")
                         ? loadFromFile(folder)
-                        : (buildPlaceholder(), true);
+                        : (buildBuiltInCat(), true);
     if (!ok) return false;
 
     for (int i = 0; i < PartCount; ++i) m_drawOrder[i] = i;
@@ -289,16 +290,16 @@ bool CatRig::loadFromFile(const std::string& folder) {
         if (p >= 0 && !m_parts[p].loaded && i != Body) p = Body;
     }
     m_parts[Body].parent = -1;
-    m_placeholder = false;
+    m_builtIn = false;
     return true;
 }
 
 /**
- *  Builds a simple shape-drawn cat (same part layout as real art would use),
- * so motion can be tried and tuned before any artwork exists.
+ *  Draws the built-in Purrlody cat from shapes (same part layout as rig.ini art),
+ * so the app needs no image files for the cat.
  */
-void CatRig::buildPlaceholder() {
-    m_placeholder = true;
+void CatRig::buildBuiltInCat() {
+    m_builtIn = true;
     m_canvas = {520.0f, 480.0f};
     m_ground = {250.0f, 474.0f};
 

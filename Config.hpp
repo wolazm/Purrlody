@@ -7,7 +7,7 @@
 // User-adjustable options live in Settings (settings.ini), not here.
 // ============================================================================
 namespace Config {
-    const std::string CAT_RIG_FOLDER          = "assets/cat"; // rig.ini + part PNGs; placeholder cat if absent
+    const std::string CAT_RIG_FOLDER          = "assets/cat"; // Optional custom art (rig.ini + part PNGs); built-in cat if absent
     const std::string CLOCK_SPRITE_PATH       = "assets/animations/clock.png";
 
     const std::string SINGLE_AUDIO_FALLBACK   = "assets/music.mp3";

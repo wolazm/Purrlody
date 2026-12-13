@@ -124,14 +124,14 @@ bool DesktopCompanion::initialize() {
     std::cout << "[Info] Settings: " << m_settingsPath.u8string() << std::endl;
 
     // -------------------------------------------------------------------------
-    // 1. Load the Cat Rig (real art from assets/cat, or the placeholder cat)
+    // 1. Load the Cat Rig (the built-in cat, or custom art from assets/cat/rig.ini)
     // -------------------------------------------------------------------------
     if (!m_cat.load(Config::CAT_RIG_FOLDER)) {
         std::cerr << "[Error] Failed to load the cat from " << Config::CAT_RIG_FOLDER << "/rig.ini" << std::endl;
         return false;
     }
-    if (m_cat.usingPlaceholder()) {
-        std::cout << "[Info] No " << Config::CAT_RIG_FOLDER << "/rig.ini found; using the placeholder cat" << std::endl;
+    if (!m_cat.usingBuiltInArt()) {
+        std::cout << "[Info] Using custom cat art from " << Config::CAT_RIG_FOLDER << "/rig.ini" << std::endl;
     }
 
     // Keeps rotated, smoothly scaled parts from leaving semi-transparent edge

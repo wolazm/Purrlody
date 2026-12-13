@@ -9,8 +9,8 @@
 // CatRig: the cat as separate parts (body, head, ears, eyes, tail...) moved by
 // code every frame, instead of a sprite sheet of fixed poses.
 //
-// Art comes from assets/cat/rig.ini (+ one transparent PNG per part). Without
-// that file, a placeholder cat is generated from shapes so the app still runs.
+// Custom art can come from assets/cat/rig.ini (+ one transparent PNG per part). Without
+// that file (the normal case), the built-in cat is drawn in code from shapes.
 // Rig coordinates are art pixels; the rig is shown at Config::SCALE_FACTOR.
 // ============================================================================
 class CatRig {
@@ -31,7 +31,7 @@ public:
         std::optional<sf::Vector2f> lookAt; // Cursor in rig coordinates (art px)
     };
 
-    // Loads the rig from a folder, or builds the placeholder when it has no rig.ini.
+    // Loads custom art from a folder's rig.ini, or draws the built-in cat when there is none.
     // Returns false only when a rig.ini exists but is unusable.
     bool load(const std::string& folder);
 
@@ -47,7 +47,7 @@ public:
     // Canvas in art pixels; the ground point is where the body pivot stands
     sf::Vector2f canvasSize() const { return m_canvas; }
     sf::Vector2f groundPoint() const { return m_ground; }
-    bool usingPlaceholder() const { return m_placeholder; }
+    bool usingBuiltInArt() const { return m_builtIn; }
 
     // Top surface hit by rain at canvas x (umbrella while raining, else head)
     std::optional<float> rainSurfaceY(float x) const;
@@ -71,7 +71,7 @@ private:
     };
 
     bool loadFromFile(const std::string& folder);
-    void buildPlaceholder();
+    void buildBuiltInCat();
     sf::Transform worldTransform(int part) const;
     sf::FloatRect worldBounds(int part) const;
 
@@ -81,7 +81,7 @@ private:
 
     sf::Vector2f m_canvas{520.0f, 480.0f};
     sf::Vector2f m_ground{260.0f, 470.0f};
-    bool         m_placeholder = false;
+    bool         m_builtIn = false;
 
     // A damped spring: chases its target with a little overshoot and settle,
     // which is what makes the motion feel soft and alive. kick() adds a push.
