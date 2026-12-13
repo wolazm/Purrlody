@@ -289,15 +289,20 @@ void CatRig::buildBuiltInCat() {
     // Ears: rounded tips and softly curved sides, leaning outward, pivot at the base
     auto ear = [](float lean) {
         return [lean](sf::RenderTarget& rt) {
-            // Soft rounded ear (outline drawn as the shape's edge), pink inside
-            drawConvex(rt, earShape({14, 98}, {84, 98}, {49 + lean, 16}, 15.0f, 5.0f), FUR, LINE);
-            drawConvex(rt, earShape({30, 98}, {68, 98}, {49 + lean * 0.8f, 36}, 10.0f, 3.0f), PINK);
+            // Soft rounded ear (outline drawn as the shape's edge), pink inside.
+            // A wide base sunk into the head, so the ear grows out of it
+            drawConvex(rt, earShape({10, 112}, {110, 112}, {60 + lean, 9}, 16.0f, 6.0f), FUR, LINE);
+            drawConvex(rt, earShape({32, 112}, {88, 112}, {60 + lean * 0.8f, 32}, 11.0f, 3.0f), PINK);
         };
     };
-    render({100, 104}, m_parts[EarLeft].texture, ear(-12.0f));
-    setPart(EarLeft, {66, 66}, {49, 92});
-    render({100, 104}, m_parts[EarRight].texture, ear(12.0f));
-    setPart(EarRight, {224, 66}, {49, 92});
+    // Tilted outward along the head's curve, so each ear's outer edge
+    // flows on from the side of the head
+    render({120, 120}, m_parts[EarLeft].texture, ear(-6.0f));
+    setPart(EarLeft, {74, 80}, {60, 100});
+    m_parts[EarLeft].restRotation = -22.0f;
+    render({120, 120}, m_parts[EarRight].texture, ear(6.0f));
+    setPart(EarRight, {216, 80}, {60, 100});
+    m_parts[EarRight].restRotation = 22.0f;
 
     // Eyes: big and sparkly. Whites, pupils (with two highlights), half and
     // closed variants share one 220x96 canvas so they line up exactly
