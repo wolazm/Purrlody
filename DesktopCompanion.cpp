@@ -618,7 +618,7 @@ void DesktopCompanion::run() {
  *  True while anything in the main window moves from frame to frame.
  */
 bool DesktopCompanion::isMainWindowAnimating() const {
-    return m_musicActive || m_isRaining ||
+    return m_musicActive || m_isRaining || m_mouseMovedTimer > 0.0f ||
            (m_trackText && m_sourcePlaying) ||
            !m_flowers.empty() || !m_sparkles.empty() ||
            !m_raindrops.empty() || !m_splashes.empty();
@@ -1299,6 +1299,9 @@ void DesktopCompanion::updateAnimation(float dt) {
         in.sleepy      = !m_musicActive && isUserIdle();
 
         // Cursor anywhere on screen, in the cat's art coordinates
+        const sf::Vector2i mousePixel = sf::Mouse::getPosition();
+        if (mousePixel != m_lastMouse) { m_lastMouse = mousePixel; m_mouseMovedTimer = 1.5f; }
+        m_mouseMovedTimer = std::max(0.0f, m_mouseMovedTimer - dt);
         const sf::Vector2f mouse = m_window.mapPixelToCoords(sf::Mouse::getPosition(m_window));
         in.lookAt = (mouse - sf::Vector2f(0.0f, Config::TOP_PADDING)) / Config::SCALE_FACTOR;
 

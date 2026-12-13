@@ -83,17 +83,33 @@ private:
     sf::Vector2f m_ground{260.0f, 470.0f};
     bool         m_placeholder = false;
 
+    // A damped spring: chases its target with a little overshoot and settle,
+    // which is what makes the motion feel soft and alive. kick() adds a push.
+    struct Spring {
+        float value    = 0.0f;
+        float velocity = 0.0f;
+        void update(float target, float stiffness, float damping, float dt);
+        void kick(float push) { velocity += push; }
+    };
+
     // Motion state
     std::mt19937 m_rng{std::random_device{}()};
-    float m_time         = 0.0f;
-    float m_blinkTimer   = 3.0f;       // Until the next blink starts
-    float m_blinkPhase   = -1.0f;      // <0 = eyes open; else seconds into the blink
-    bool  m_doubleBlink  = false;
-    float m_earTimer     = 5.0f;
-    float m_earPhase     = -1.0f;
-    int   m_earSide      = 0;
-    float m_petTimer     = 0.0f;
-    float m_beatPulse    = 0.0f;       // Jumps to 1 on a beat, decays
-    float m_sleepAmount  = 0.0f;       // Eases 0 (awake) .. 1 (asleep)
+    float m_time          = 0.0f;
+    float m_blinkTimer    = 3.0f;      // Until the next blink starts
+    float m_blinkPhase    = -1.0f;     // <0 = eyes open; else seconds into the blink
+    bool  m_doubleBlink   = false;
+    float m_slowBlinkTimer = 20.0f;    // Until the next contented slow blink
+    float m_slowBlinkPhase = -1.0f;
+    float m_earTimer      = 5.0f;
+    float m_petTimer      = 0.0f;      // Happy closed eyes after a pet
+    float m_energy        = 0.0f;      // Music energy, eased so changes blend in
+    float m_sleepAmount   = 0.0f;      // Eases 0 (awake) .. 1 (asleep)
     sf::Vector2f m_look;               // Current pupil offset, eased toward the target
+
+    Spring m_squash;                   // Body squash (-) / stretch (+)
+    Spring m_headBob;                  // Head dip, art px (+ = down)
+    Spring m_headTilt;                 // Degrees
+    Spring m_earLeft, m_earRight;      // Degrees
+    Spring m_tailBase, m_tailTip;      // Degrees
+    Spring m_umbrellaSway;             // Degrees
 };

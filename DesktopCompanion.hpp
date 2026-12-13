@@ -119,6 +119,8 @@ private:
     sf::Shader                 m_edgeShader;
     bool                       m_hasEdgeShader = false;
     bool                       m_beatThisFrame = false;
+    sf::Vector2i               m_lastMouse;            // To notice the cursor moving (smoother eye tracking)
+    float                      m_mouseMovedTimer = 0.0f;
 
     sf::Texture                m_clockTexture;
     std::optional<sf::Sprite>  m_clockSprite;

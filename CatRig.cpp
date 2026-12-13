@@ -92,33 +92,38 @@ namespace {
     // ------------------------------------------------------------------------
     // Placeholder art: simple outlined shapes, drawn once into textures
     // ------------------------------------------------------------------------
-    const sf::Color FUR(244, 170, 98);
-    const sf::Color FUR_LIGHT(255, 232, 200);
-    const sf::Color OUTLINE(58, 36, 28);
-    const sf::Color PINK(246, 160, 170);
-    constexpr float LINE = 6.0f;
+    const sf::Color FUR(250, 178, 104);
+    const sf::Color FUR_LIGHT(255, 241, 222);
+    const sf::Color STRIPE(228, 140, 72);
+    const sf::Color OUTLINE(76, 46, 38);
+    const sf::Color PINK(255, 156, 172);
+    const sf::Color BLUSH(255, 128, 148, 110);
+    const sf::Color PUPIL(48, 34, 42);
+    constexpr float LINE = 7.0f;
 
+    // Filled ellipse with an even outline: a dark ellipse, then the fill inset
+    // by the outline width (smooth on both axes, unlike a stroked shape)
     void drawEllipse(sf::RenderTarget& rt, sf::Vector2f center, sf::Vector2f radii,
                      sf::Color fill, float outline = LINE) {
-        sf::CircleShape shape(1.0f, 64);
+        sf::CircleShape shape(1.0f, 96);
         shape.setOrigin({1.0f, 1.0f});
         shape.setPosition(center);
-        shape.setScale(radii);
+        if (outline > 0.0f) {
+            shape.setScale(radii + sf::Vector2f(outline, outline) / 2.0f);
+            shape.setFillColor(OUTLINE);
+            rt.draw(shape);
+        }
+        shape.setScale(radii - sf::Vector2f(outline, outline) / 2.0f);
         shape.setFillColor(fill);
         rt.draw(shape);
-        if (outline > 0.0f) {
-            // Outline as a slightly larger dark ellipse behind would need a second
-            // pass; draw it as a ring of dots so it scales evenly on both axes
-            constexpr int DOTS = 160;
-            sf::CircleShape dot(outline / 2.0f, 12);
-            dot.setOrigin({outline / 2.0f, outline / 2.0f});
-            dot.setFillColor(OUTLINE);
-            for (int i = 0; i < DOTS; ++i) {
-                const float a = i * 2.0f * PI / DOTS;
-                dot.setPosition(center + sf::Vector2f(std::cos(a) * radii.x, std::sin(a) * radii.y));
-                rt.draw(dot);
-            }
-        }
+    }
+
+    // Clears a rectangle back to transparent (to cut shapes in half)
+    void eraseRect(sf::RenderTarget& rt, sf::Vector2f position, sf::Vector2f size) {
+        sf::RectangleShape cut(size);
+        cut.setPosition(position);
+        cut.setFillColor(sf::Color::Transparent);
+        rt.draw(cut, sf::RenderStates(sf::BlendNone));
     }
 
     // Thick polyline through points, as a chain of round dots
@@ -303,204 +308,256 @@ void CatRig::buildPlaceholder() {
         m_parts[p].loaded = true;
     };
 
-    // Body: sitting pear shape with front paws, pivot at the feet
-    renderPart({260, 220}, m_parts[Body].texture, [](sf::RenderTarget& rt) {
-        drawEllipse(rt, {130, 118}, {108, 92}, FUR);
-        drawEllipse(rt, {130, 132}, {52, 70}, FUR_LIGHT, 0.0f);             // Chest
-        drawEllipse(rt, {92, 196}, {30, 18}, FUR_LIGHT);                    // Paws
-        drawEllipse(rt, {168, 196}, {30, 18}, FUR_LIGHT);
+    // Body: small round chibi body with a cream chest and toe-bean paws
+    renderPart({230, 206}, m_parts[Body].texture, [](sf::RenderTarget& rt) {
+        drawEllipse(rt, {115, 108}, {92, 78}, FUR);
+        drawEllipse(rt, {115, 124}, {50, 58}, FUR_LIGHT, 0.0f);             // Chest
+        for (float x : {82.0f, 148.0f}) {                                   // Front paws
+            drawEllipse(rt, {x, 186}, {28, 16}, FUR_LIGHT);
+            drawStroke(rt, {{x - 8, 180}, {x - 8, 192}}, 3.5f, OUTLINE);   // Toe lines
+            drawStroke(rt, {{x + 8, 180}, {x + 8, 192}}, 3.5f, OUTLINE);
+        }
     });
-    setPart(Body, {0, 0}, {130, 212});
+    setPart(Body, {0, 0}, {115, 200});
 
     // Tail: two segments so the tip can lag behind the base. The base leans out
     // to the right and the tip curls back up. The base is drawn over the tip,
     // and its top end has fill but no outline, so the joint looks seamless.
-    renderPart({56, 160}, m_parts[Tail].texture, [](sf::RenderTarget& rt) {
-        drawStroke(rt, {{28, 150}, {28, 24}}, 40.0f, OUTLINE);
-        drawStroke(rt, {{28, 150}, {28, 6}}, 28.0f, FUR);
+    renderPart({70, 180}, m_parts[Tail].texture, [](sf::RenderTarget& rt) {
+        drawStroke(rt, {{35, 168}, {35, 26}}, 46.0f, OUTLINE);
+        drawStroke(rt, {{35, 168}, {35, 6}}, 34.0f, FUR);
+        drawStroke(rt, {{22, 118}, {48, 118}}, 9.0f, STRIPE);
+        drawStroke(rt, {{22, 66}, {48, 66}}, 9.0f, STRIPE);
     });
-    setPart(Tail, {214, 168}, {28, 150});
+    setPart(Tail, {192, 150}, {35, 160});
     m_parts[Tail].restRotation = 55.0f;
     m_parts[Tail].z = 1;
 
-    renderPart({56, 120}, m_parts[TailTip].texture, [](sf::RenderTarget& rt) {
-        drawStroke(rt, {{28, 110}, {28, 22}}, 40.0f, OUTLINE);
-        drawStroke(rt, {{28, 110}, {28, 22}}, 28.0f, FUR);
-        drawStroke(rt, {{28, 50}, {28, 22}}, 28.0f, sf::Color(120, 80, 60)); // Dark tip
+    renderPart({70, 136}, m_parts[TailTip].texture, [](sf::RenderTarget& rt) {
+        drawStroke(rt, {{35, 124}, {35, 25}}, 46.0f, OUTLINE);
+        drawStroke(rt, {{35, 124}, {35, 25}}, 34.0f, FUR);
+        drawStroke(rt, {{22, 88}, {48, 88}}, 9.0f, STRIPE);
+        drawStroke(rt, {{35, 44}, {35, 25}}, 34.0f, FUR_LIGHT);           // Cream tip
     });
-    setPart(TailTip, {28, 14}, {28, 104});
+    setPart(TailTip, {35, 14}, {35, 118});
     m_parts[TailTip].restRotation = -75.0f;
     m_parts[TailTip].z = 0;
 
-    // Head with muzzle, nose and whiskers; pivot at the chin
-    renderPart({240, 200}, m_parts[Head].texture, [](sf::RenderTarget& rt) {
-        drawEllipse(rt, {120, 106}, {104, 84}, FUR);
-        drawEllipse(rt, {120, 142}, {44, 30}, FUR_LIGHT, 0.0f);
-        drawTriangle(rt, {108, 126}, {132, 126}, {120, 140}, PINK);
-        drawStroke(rt, arc({110, 146}, {10, 8}, 0.2f, PI - 0.2f), 4.0f, OUTLINE);
-        drawStroke(rt, arc({130, 146}, {10, 8}, 0.2f, PI - 0.2f), 4.0f, OUTLINE);
-        for (float side : {-1.0f, 1.0f}) {
-            drawStroke(rt, {{120 + side * 50, 140}, {120 + side * 96, 130}}, 3.0f, OUTLINE);
-            drawStroke(rt, {{120 + side * 50, 150}, {120 + side * 96, 154}}, 3.0f, OUTLINE);
+    // Head: big and round (chibi), tabby stripes, blush, button nose, ω mouth
+    renderPart({290, 250}, m_parts[Head].texture, [](sf::RenderTarget& rt) {
+        drawEllipse(rt, {145, 132}, {124, 100}, FUR);
+        drawStroke(rt, {{131, 46}, {135, 72}}, 9.0f, STRIPE);              // Forehead stripes
+        drawStroke(rt, {{145, 42}, {145, 76}}, 9.0f, STRIPE);
+        drawStroke(rt, {{159, 46}, {155, 72}}, 9.0f, STRIPE);
+        drawEllipse(rt, {145, 174}, {44, 28}, FUR_LIGHT, 0.0f);            // Muzzle
+        drawEllipse(rt, {68, 166}, {25, 15}, BLUSH, 0.0f);                 // Blush
+        drawEllipse(rt, {222, 166}, {25, 15}, BLUSH, 0.0f);
+        drawEllipse(rt, {145, 161}, {12, 8}, PINK, 3.0f);                  // Nose
+        drawStroke(rt, arc({135, 175}, {10, 8}, 0.1f, PI - 0.1f), 4.5f, OUTLINE); // ω mouth
+        drawStroke(rt, arc({155, 175}, {10, 8}, 0.1f, PI - 0.1f), 4.5f, OUTLINE);
+        for (float side : {-1.0f, 1.0f}) {                                  // Whiskers
+            drawStroke(rt, {{145 + side * 72, 166}, {145 + side * 118, 156}}, 3.5f, OUTLINE);
+            drawStroke(rt, {{145 + side * 72, 178}, {145 + side * 118, 184}}, 3.5f, OUTLINE);
         }
     });
-    setPart(Head, {130, 40}, {120, 186});
+    setPart(Head, {115, 44}, {145, 228});
 
-    // Ears: outlined triangles leaning outward, pivot at the base
+    // Ears: soft outlined triangles leaning outward, pink inside, pivot at the base
     auto ear = [](float lean) {
         return [lean](sf::RenderTarget& rt) {
-            const sf::Vector2f base1{10, 86}, base2{78, 86}, tip{44 + lean, 6};
-            drawTriangle(rt, base1 + sf::Vector2f(-5, 3), base2 + sf::Vector2f(5, 3), tip + sf::Vector2f(0, -7), OUTLINE);
+            const sf::Vector2f base1{12, 96}, base2{86, 96}, tip{49 + lean, 10};
+            drawTriangle(rt, base1 + sf::Vector2f(-6, 3), base2 + sf::Vector2f(6, 3), tip + sf::Vector2f(lean * 0.06f, -8), OUTLINE);
             drawTriangle(rt, base1, base2, tip, FUR);
-            drawTriangle(rt, {24, 84}, {64, 84}, {44 + lean * 0.8f, 26}, PINK);
+            drawTriangle(rt, {28, 96}, {70, 96}, {49 + lean * 0.8f, 32}, PINK);
         };
     };
-    renderPart({88, 92}, m_parts[EarLeft].texture, ear(-14.0f));
-    setPart(EarLeft, {52, 52}, {44, 84});
-    renderPart({88, 92}, m_parts[EarRight].texture, ear(14.0f));
-    setPart(EarRight, {188, 52}, {44, 84});
+    renderPart({100, 104}, m_parts[EarLeft].texture, ear(-12.0f));
+    setPart(EarLeft, {66, 66}, {49, 92});
+    renderPart({100, 104}, m_parts[EarRight].texture, ear(12.0f));
+    setPart(EarRight, {224, 66}, {49, 92});
 
-    // Eyes (whites), pupils, half-closed and closed variants: all 180x70, pivot at center
-    const sf::Vector2f eyesPivot{90, 35};
-    const sf::Vector2f eyeL{48, 35}, eyeR{132, 35};
-    renderPart({180, 70}, m_parts[Eyes].texture, [&](sf::RenderTarget& rt) {
-        drawEllipse(rt, eyeL, {24, 27}, sf::Color::White, 5.0f);
-        drawEllipse(rt, eyeR, {24, 27}, sf::Color::White, 5.0f);
+    // Eyes: big and sparkly. Whites, pupils (with two highlights), half and
+    // closed variants share one 220x96 canvas so they line up exactly
+    const sf::Vector2u eyesSize{220, 96};
+    const sf::Vector2f eyesPivot{110, 48}, eyesAttach{145, 124};
+    const sf::Vector2f eyeL{58, 48}, eyeR{162, 48};
+
+    renderPart(eyesSize, m_parts[Eyes].texture, [&](sf::RenderTarget& rt) {
+        for (sf::Vector2f c : {eyeL, eyeR}) drawEllipse(rt, c, {31, 36}, sf::Color::White, 5.5f);
     });
-    setPart(Eyes, {120, 92}, eyesPivot);
+    setPart(Eyes, eyesAttach, eyesPivot);
 
-    renderPart({180, 70}, m_parts[Pupils].texture, [&](sf::RenderTarget& rt) {
+    renderPart(eyesSize, m_parts[Pupils].texture, [&](sf::RenderTarget& rt) {
         for (sf::Vector2f c : {eyeL, eyeR}) {
-            drawEllipse(rt, c + sf::Vector2f(0, 3), {13, 17}, sf::Color(40, 30, 30), 0.0f);
-            drawEllipse(rt, c + sf::Vector2f(-4, -4), {4, 4}, sf::Color::White, 0.0f);
+            drawEllipse(rt, c + sf::Vector2f(0, 4), {19, 24}, PUPIL, 0.0f);
+            drawEllipse(rt, c + sf::Vector2f(-7, -6), {7.5f, 7.5f}, sf::Color::White, 0.0f);
+            drawEllipse(rt, c + sf::Vector2f(8, 10), {3.5f, 3.5f}, sf::Color::White, 0.0f);
         }
     });
     setPart(Pupils, eyesPivot, eyesPivot);
 
-    renderPart({180, 70}, m_parts[EyesHalf].texture, [&](sf::RenderTarget& rt) {
+    renderPart(eyesSize, m_parts[EyesHalf].texture, [&](sf::RenderTarget& rt) {
         for (sf::Vector2f c : {eyeL, eyeR}) {
-            drawEllipse(rt, c + sf::Vector2f(0, 8), {24, 16}, sf::Color::White, 5.0f);
-            drawEllipse(rt, c + sf::Vector2f(0, 10), {12, 9}, sf::Color(40, 30, 30), 0.0f);
-            drawStroke(rt, {c + sf::Vector2f(-26, 4), c + sf::Vector2f(26, 4)}, 6.0f, OUTLINE);
+            drawEllipse(rt, c + sf::Vector2f(0, 6), {31, 28}, sf::Color::White, 5.5f);
+            drawEllipse(rt, c + sf::Vector2f(0, 12), {18, 18}, PUPIL, 0.0f);
+            drawEllipse(rt, c + sf::Vector2f(-6, 8), {5, 5}, sf::Color::White, 0.0f);
+        }
+        eraseRect(rt, {0, 0}, {220, 50});                                    // Upper lids
+        for (sf::Vector2f c : {eyeL, eyeR}) {
+            drawStroke(rt, {c + sf::Vector2f(-33, 3), c + sf::Vector2f(33, 3)}, 6.0f, OUTLINE);
         }
     });
-    setPart(EyesHalf, {120, 92}, eyesPivot);
+    setPart(EyesHalf, eyesAttach, eyesPivot);
 
-    renderPart({180, 70}, m_parts[EyesClosed].texture, [&](sf::RenderTarget& rt) {
+    renderPart(eyesSize, m_parts[EyesClosed].texture, [&](sf::RenderTarget& rt) {
         for (sf::Vector2f c : {eyeL, eyeR}) {
-            drawStroke(rt, arc(c + sf::Vector2f(0, -4), {20, 14}, 0.15f, PI - 0.15f), 6.0f, OUTLINE);
+            drawStroke(rt, arc(c + sf::Vector2f(0, -2), {24, 16}, 0.15f, PI - 0.15f), 6.5f, OUTLINE);
         }
     });
-    setPart(EyesClosed, {120, 92}, eyesPivot);
+    setPart(EyesClosed, eyesAttach, eyesPivot);
 
     // Umbrella held at the body's right edge, clear of the face. The canopy
     // spans the image width (rain hits are worked out from the image bounds)
-    // and sits off-center over the handle so it still covers the head.
-    renderPart({320, 400}, m_parts[Umbrella].texture, [](sf::RenderTarget& rt) {
-        drawStroke(rt, arc({212, 384}, {18, 14}, 0.0f, PI), 12.0f, OUTLINE);  // Hook
-        sf::CircleShape canopy(1.0f, 64);
-        canopy.setOrigin({1.0f, 1.0f});
-        canopy.setPosition({160, 110});
-        canopy.setScale({152, 100});
-        canopy.setFillColor(OUTLINE);
-        rt.draw(canopy);
-        canopy.setScale({144, 92});
-        canopy.setFillColor(sf::Color(140, 200, 235));
-        rt.draw(canopy);
-        sf::RectangleShape cut({320, 140});
-        cut.setPosition({0, 112});
-        cut.setFillColor(sf::Color::Transparent);
-        rt.draw(cut, sf::RenderStates(sf::BlendNone));                    // Keep the top half only
-        drawStroke(rt, {{10, 110}, {310, 110}}, 8.0f, OUTLINE);
-        drawStroke(rt, {{230, 384}, {230, 106}}, 12.0f, OUTLINE);           // Handle
+    // and sits off-center over the handle so it still covers the big head.
+    renderPart({360, 400}, m_parts[Umbrella].texture, [](sf::RenderTarget& rt) {
+        drawStroke(rt, arc({244, 384}, {18, 14}, 0.0f, PI), 12.0f, OUTLINE);   // Hook
+        drawEllipse(rt, {180, 110}, {170, 102}, sf::Color(150, 205, 240), 8.0f);
+        drawEllipse(rt, {180, 110}, {56, 98}, sf::Color(205, 232, 250), 0.0f); // Middle panel
+        eraseRect(rt, {0, 112}, {360, 150});                                  // Keep the top half
+        drawStroke(rt, {{8, 110}, {352, 110}}, 8.0f, OUTLINE);
+        drawStroke(rt, {{262, 384}, {262, 106}}, 12.0f, OUTLINE);             // Handle
     });
-    setPart(Umbrella, {252, 120}, {230, 384});
+    setPart(Umbrella, {251, 120}, {262, 384});
 }
 
 // =============================================================================
 // Animation
 // =============================================================================
 
+void CatRig::Spring::update(float target, float stiffness, float damping, float dt) {
+    // Small fixed substeps keep stiff springs stable at low frame rates
+    const int steps = std::max(1, static_cast<int>(std::ceil(dt * 240.0f)));
+    const float h = dt / steps;
+    for (int i = 0; i < steps; ++i) {
+        velocity += (stiffness * (target - value) - damping * velocity) * h;
+        value    += velocity * h;
+    }
+}
+
 void CatRig::pet() {
-    m_petTimer = 0.7f;
+    m_petTimer = 0.9f;
+    m_squash.kick(-4.5f);     // Squish down, then spring back up past rest
+    m_headBob.kick(90.0f);
+    m_headTilt.kick(60.0f);
+    m_earLeft.kick(-220.0f);  // Ears flatten happily
+    m_earRight.kick(220.0f);
 }
 
 void CatRig::update(float dt, const Inputs& in) {
     m_time += dt;
     const float t = m_time;
+    auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
 
     m_sleepAmount = approach(m_sleepAmount, in.sleepy ? 1.0f : 0.0f, 0.6f, dt);
-    const float sleep  = m_sleepAmount;
-    const float awake  = 1.0f - sleep;
-    const float energy = in.musicActive ? std::clamp(in.audioEnergy / 0.15f, 0.0f, 1.0f) : 0.0f;
-
-    if (in.beat) m_beatPulse = 1.0f;
-    m_beatPulse = std::max(0.0f, m_beatPulse - dt * 5.0f);
-    const float pulse = m_beatPulse * m_beatPulse;
+    const float sleep = m_sleepAmount;
+    const float awake = 1.0f - sleep;
+    m_energy = approach(m_energy, in.musicActive ? std::clamp(in.audioEnergy / 0.15f, 0.0f, 1.0f) : 0.0f, 3.0f, dt);
+    const float energy = m_energy;
 
     m_petTimer = std::max(0.0f, m_petTimer - dt);
-    const float petProgress = 1.0f - m_petTimer / 0.7f;
-    const float squash = (m_petTimer > 0.0f && petProgress < 0.5f) ? std::sin(petProgress * 2.0f * PI) : 0.0f;
+
+    // Beats: a little hop through the whole cat (springs turn kicks into bounces)
+    if (in.beat) {
+        m_squash.kick(-1.4f);
+        m_headBob.kick(45.0f);
+        m_earLeft.kick(-70.0f);
+        m_earRight.kick(70.0f);
+        m_tailTip.kick(120.0f * (std::sin(t * 3.0f) > 0.0f ? 1.0f : -1.0f));
+    }
 
     for (auto& pose : m_pose) pose = Pose{};
 
-    // Breathing: slower and deeper while asleep
-    const float breathPeriod = 3.4f + 1.8f * sleep;
-    const float breath = std::sin(t * 2.0f * PI / breathPeriod);
-    Pose& body = m_pose[Body];
-    body.scale = {1.0f - 0.006f * breath, 1.0f + (0.016f + 0.014f * sleep) * breath};
-    body.scale.x *= 1.0f + 0.12f * squash + 0.03f * pulse;
-    body.scale.y *= 1.0f - 0.15f * squash - 0.05f * pulse;
+    // Body: breathing (slower and deeper asleep) plus springy squash & stretch
+    const float breath = std::sin(t * 2.0f * PI / (3.4f + 1.8f * sleep));
+    m_squash.update(0.0f, 170.0f, 7.5f, dt);
+    const float squash = std::clamp(m_squash.value, -0.25f, 0.25f);
+    m_pose[Body].scale = {1.0f - 0.006f * breath - 0.7f * squash,
+                          1.0f + (0.016f + 0.014f * sleep) * breath + squash};
 
-    // Head: lazy idle tilt, grooves to music, droops when asleep, tilts when petted
-    Pose& head = m_pose[Head];
-    head.rotation = awake * 2.5f * std::sin(t * 0.9f)
-                  + energy * 6.0f * std::sin(t * 5.5f)
-                  + sleep * 7.0f
-                  + (m_petTimer > 0.0f ? 9.0f * std::sin(std::min(1.0f, petProgress * 3.0f) * PI * 0.5f) * (m_petTimer / 0.7f) : 0.0f);
-    head.offset = {0.0f, 6.0f * pulse + 10.0f * sleep};
+    // Where the cursor is relative to the head: for a curious tilt and the eyes
+    float lookSide = 0.0f;
+    if (in.lookAt && m_parts[Head].loaded) {
+        const sf::Vector2f headCenter = worldTransform(Head).transformPoint(m_parts[Head].pivot);
+        lookSide = std::clamp((in.lookAt->x - headCenter.x) / 260.0f, -1.0f, 1.0f);
+    }
 
-    // Tail: two-segment sway with the tip lagging; swishes harder with music
-    const float tailAmp = (1.0f - 0.8f * sleep);
-    m_pose[Tail].rotation    = tailAmp * (9.0f * std::sin(t * 1.6f) + 3.0f * std::sin(t * 2.9f))
-                             + energy * 12.0f * std::sin(t * 6.5f);
-    m_pose[TailTip].rotation = tailAmp * (16.0f * std::sin(t * 1.6f - 0.9f) + 5.0f * std::sin(t * 3.3f - 0.5f))
-                             + energy * 18.0f * std::sin(t * 6.5f - 1.1f);
+    // Head: lazy idle tilt, leans toward the cursor, grooves, droops asleep
+    const float tiltTarget = awake * (2.5f * std::sin(t * 0.9f) + 7.0f * lookSide)
+                           + energy * 7.0f * std::sin(t * 5.5f)
+                           + sleep * 8.0f
+                           + (m_petTimer > 0.0f ? 6.0f : 0.0f);
+    m_headTilt.update(tiltTarget, 45.0f, 7.0f, dt);
+    m_headBob.update(12.0f * sleep, 160.0f, 10.0f, dt);
+    m_pose[Head].rotation = m_headTilt.value;
+    m_pose[Head].offset   = {0.0f, std::clamp(m_headBob.value, -12.0f, 22.0f)};
 
-    // Ears: random single-ear twitch, flick on beats, droop when asleep
+    // Tail: two springs chasing a lazy sway, the tip floppier so it trails behind
+    const float tailAmp = 1.0f - 0.8f * sleep;
+    m_tailBase.update(tailAmp * (9.0f * std::sin(t * 1.5f) + 3.0f * std::sin(t * 2.7f))
+                          + energy * 12.0f * std::sin(t * 6.0f),
+                      30.0f, 6.0f, dt);
+    m_tailTip.update(tailAmp * (14.0f * std::sin(t * 1.5f - 0.8f) + 4.0f * std::sin(t * 3.1f))
+                         + energy * 16.0f * std::sin(t * 6.0f - 1.0f),
+                     20.0f, 3.2f, dt);
+    m_pose[Tail].rotation    = m_tailBase.value;
+    m_pose[TailTip].rotation = m_tailTip.value;
+
+    // Ears: occasional twitch that wobbles back; perk up to music, droop asleep
     m_earTimer -= dt;
-    if (m_earPhase < 0.0f && m_earTimer <= 0.0f && sleep < 0.5f) {
-        m_earPhase = 0.0f;
-        m_earSide  = std::uniform_int_distribution<int>(0, 1)(m_rng);
-        m_earTimer = std::uniform_real_distribution<float>(3.0f, 9.0f)(m_rng);
+    if (m_earTimer <= 0.0f) {
+        m_earTimer = uniform(3.0f, 9.0f);
+        if (sleep < 0.5f) {
+            const bool left = uniform(0.0f, 1.0f) < 0.5f;
+            (left ? m_earLeft : m_earRight).kick(left ? -420.0f : 420.0f);
+        }
     }
-    float twitch = 0.0f;
-    if (m_earPhase >= 0.0f) {
-        m_earPhase += dt;
-        constexpr float TWITCH = 0.28f;
-        twitch = 16.0f * std::sin(std::min(1.0f, m_earPhase / TWITCH) * PI);
-        if (m_earPhase >= TWITCH) m_earPhase = -1.0f;
-    }
-    m_pose[EarLeft].rotation  = -(m_earSide == 0 ? twitch : 0.0f) - 5.0f * pulse - 10.0f * sleep;
-    m_pose[EarRight].rotation =  (m_earSide == 1 ? twitch : 0.0f) + 5.0f * pulse + 10.0f * sleep;
+    const float earRest = 12.0f * sleep - 4.0f * energy;
+    m_earLeft.update(-earRest, 260.0f, 9.0f, dt);
+    m_earRight.update(earRest, 260.0f, 9.0f, dt);
+    m_pose[EarLeft].rotation  = std::clamp(m_earLeft.value, -35.0f, 35.0f);
+    m_pose[EarRight].rotation = std::clamp(m_earRight.value, -35.0f, 35.0f);
 
-    // Blinks: random, sometimes double; skipped while asleep or happy
+    // Eyes: quick blinks (sometimes double), and now and then the slow,
+    // contented "cat kiss" blink. Closed while asleep or just petted.
     enum { Open, Half, Closed } eyes = Open;
     m_blinkTimer -= dt;
     if (m_blinkPhase < 0.0f && m_blinkTimer <= 0.0f) {
         m_blinkPhase  = 0.0f;
-        m_doubleBlink = std::uniform_real_distribution<float>(0.0f, 1.0f)(m_rng) < 0.2f;
-        m_blinkTimer  = std::uniform_real_distribution<float>(2.5f, 6.5f)(m_rng);
+        m_doubleBlink = uniform(0.0f, 1.0f) < 0.2f;
+        m_blinkTimer  = uniform(2.5f, 6.5f);
     }
     if (m_blinkPhase >= 0.0f) {
         m_blinkPhase += dt;
         const float p = m_blinkPhase;
-        eyes = (p < 0.04f || (p >= 0.11f && p < 0.16f)) ? Half : (p < 0.11f ? Closed : Open);
-        if (p >= 0.16f) {
-            if (m_doubleBlink) { m_doubleBlink = false; m_blinkPhase = -1.0f; m_blinkTimer = 0.12f; }
-            else m_blinkPhase = -1.0f;
+        eyes = (p < 0.045f || (p >= 0.12f && p < 0.18f)) ? Half : (p < 0.12f ? Closed : Open);
+        if (p >= 0.18f) {
+            m_blinkPhase = -1.0f;
+            if (m_doubleBlink) { m_doubleBlink = false; m_blinkTimer = 0.12f; }
         }
     }
+
+    m_slowBlinkTimer -= dt;
+    if (m_slowBlinkPhase < 0.0f && m_slowBlinkTimer <= 0.0f) {
+        m_slowBlinkTimer = uniform(18.0f, 40.0f);
+        if (sleep < 0.1f && energy < 0.1f) m_slowBlinkPhase = 0.0f;
+    }
+    if (m_slowBlinkPhase >= 0.0f) {
+        m_slowBlinkPhase += dt;
+        const float p = m_slowBlinkPhase;
+        eyes = (p < 0.35f || (p >= 1.1f && p < 1.45f)) ? Half : (p < 1.1f ? Closed : eyes);
+        if (p >= 1.45f) m_slowBlinkPhase = -1.0f;
+    }
+
     if (sleep > 0.65f || m_petTimer > 0.0f) eyes = Closed;
     else if (sleep > 0.3f) eyes = Half;
     if (eyes == Half && !m_parts[EyesHalf].loaded) eyes = Closed;
@@ -523,12 +580,14 @@ void CatRig::update(float dt, const Inputs& in) {
             lookTarget = {d.x / len * reach, d.y / len * reach * 0.6f};
         }
     }
-    m_look.x = approach(m_look.x, lookTarget.x, 8.0f, dt);
-    m_look.y = approach(m_look.y, lookTarget.y, 8.0f, dt);
+    m_look.x = approach(m_look.x, lookTarget.x, 10.0f, dt);
+    m_look.y = approach(m_look.y, lookTarget.y, 10.0f, dt);
     m_pose[Pupils].offset = m_look;
 
+    // Umbrella: gentle sway in the wind
     m_pose[Umbrella].visible = in.raining;
-    m_pose[Umbrella].rotation = -2.0f + 1.5f * std::sin(t * 1.1f);
+    m_umbrellaSway.update(-5.0f + 2.0f * std::sin(t * 1.1f) + 1.0f * std::sin(t * 2.3f), 25.0f, 5.0f, dt);
+    m_pose[Umbrella].rotation = m_umbrellaSway.value;
 }
 
 // =============================================================================
