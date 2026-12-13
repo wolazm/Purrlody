@@ -565,18 +565,43 @@ void CatRig::update(float dt, const Inputs& in) {
         carried = 0.0f;
     }
 
-    // Ears: occasional twitch that wobbles back; perk up to music, droop asleep
+    // Ears. "Outward" is negative rotation for the left ear, positive for the right.
+    //  - Each ear listens on its own: swivels to a new angle, holds, swivels back
+    //  - Twitches, often a quick flick-flick; a sleeping cat still twitches now and then
+    //  - Watching the cursor: both perk up and turn toward it
+    //  - They lag a little behind quick head turns, then catch up
+    //  - Perk up to music, turn out a little in the rain, droop asleep
+    Spring* ears[2] = {&m_earLeft, &m_earRight};
+    const float outward[2] = {-1.0f, 1.0f};
+
     m_earTimer -= dt;
     if (m_earTimer <= 0.0f) {
         m_earTimer = uniform(3.0f, 9.0f);
-        if (sleep < 0.5f) {
-            const bool left = uniform(0.0f, 1.0f) < 0.5f;
-            (left ? m_earLeft : m_earRight).kick(left ? -420.0f : 420.0f);
+        if (sleep < 0.5f || uniform(0.0f, 1.0f) < 0.3f) {
+            const int e = (uniform(0.0f, 1.0f) < 0.5f) ? 0 : 1;
+            const float strength = (sleep < 0.5f) ? 1.0f : 0.6f;
+            ears[e]->kick(outward[e] * 420.0f * strength);
+            if (uniform(0.0f, 1.0f) < 0.45f) m_earSecondFlick[e] = 0.13f;
         }
     }
-    const float earRest = 12.0f * sleep - 4.0f * energy;
-    m_earLeft.update(-earRest, 260.0f, 9.0f, dt);
-    m_earRight.update(earRest, 260.0f, 9.0f, dt);
+
+    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention);
+    const float headDrag = -0.05f * m_headTilt.velocity;   // Ears trail quick head turns
+    for (int e = 0; e < 2; ++e) {
+        m_earListenTimer[e] -= dt;
+        if (m_earListenTimer[e] <= 0.0f) {
+            m_earListenTimer[e] = uniform(1.5f, 7.0f);
+            m_earListen[e] = (uniform(0.0f, 1.0f) < 0.35f) ? 0.0f : uniform(-6.0f, 9.0f);
+        }
+        if (m_earSecondFlick[e] >= 0.0f) {
+            m_earSecondFlick[e] -= dt;
+            if (m_earSecondFlick[e] < 0.0f) ears[e]->kick(outward[e] * 280.0f);
+        }
+        const float target = outward[e] * (earBase + awake * (1.0f - m_attention) * m_earListen[e])
+                           + awake * 5.0f * look.x * m_attention
+                           + std::clamp(headDrag, -6.0f, 6.0f);
+        ears[e]->update(target, 260.0f, 9.0f, dt);
+    }
     m_pose[EarLeft].rotation  = std::clamp(m_earLeft.value, -35.0f, 35.0f);
     m_pose[EarRight].rotation = std::clamp(m_earRight.value, -35.0f, 35.0f);
 

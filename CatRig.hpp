@@ -113,7 +113,10 @@ private:
     bool  m_doubleBlink   = false;
     float m_slowBlinkTimer = 20.0f;    // Until the next contented slow blink
     float m_slowBlinkPhase = -1.0f;
-    float m_earTimer      = 5.0f;
+    float m_earTimer      = 5.0f;      // Until the next ear twitch
+    float m_earListen[2]      = {0.0f, 0.0f};   // Degrees each ear has swivelled outward to listen
+    float m_earListenTimer[2] = {2.0f, 4.5f};   // Until each ear swivels again
+    float m_earSecondFlick[2] = {-1.0f, -1.0f}; // Seconds until a double twitch's second flick, <0 = none
     float m_tailPhase     = 0.0f;      // Sway phase; advances at a drifting speed
     float m_attention     = 0.0f;      // 1 = watching the cursor, 0 = looking around on its own
     sf::Vector2f m_glance;             // Where it's looking on its own, -1..1 each way
