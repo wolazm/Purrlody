@@ -1406,6 +1406,7 @@ void DesktopCompanion::updateAnimation(float dt) {
         m_mouseMovedTimer = std::max(0.0f, m_mouseMovedTimer - dt);
         const sf::Vector2f mouse = m_window.mapPixelToCoords(sf::Mouse::getPosition(m_window));
         in.lookAt = (mouse - sf::Vector2f(0.0f, Config::TOP_PADDING)) / Config::SCALE_FACTOR;
+        in.cursorActive = m_mouseMovedTimer > 0.0f;
 
         m_cat.update(dt, in);
     }

@@ -426,22 +426,57 @@ void CatRig::update(float dt, const Inputs& in) {
     m_pose[Body].scale = {1.0f - 0.006f * breath - 0.7f * squash,
                           1.0f + (0.016f + 0.014f * sleep) * breath + squash};
 
-    // Where the cursor is relative to the head: for a curious tilt and the eyes
-    float lookSide = 0.0f;
+    // Where the cursor is relative to the head, -1..1 each way
+    sf::Vector2f cursorDir;
     if (in.lookAt && m_parts[Head].loaded) {
         const sf::Vector2f headCenter = worldTransform(Head).transformPoint(m_parts[Head].pivot);
-        lookSide = std::clamp((in.lookAt->x - headCenter.x) / 260.0f, -1.0f, 1.0f);
+        cursorDir = {std::clamp((in.lookAt->x - headCenter.x) / 260.0f, -1.0f, 1.0f),
+                     std::clamp((in.lookAt->y - headCenter.y + 120.0f) / 260.0f, -1.0f, 1.0f)};
     }
 
-    // Head: lazy idle tilt, leans toward the cursor, grooves, droops asleep
-    const float tiltTarget = awake * (2.5f * std::sin(t * 0.9f) + 7.0f * lookSide)
-                           + energy * 7.0f * std::sin(t * 5.5f)
+    // Attention: a moving cursor catches its eye at once; interest fades a few
+    // seconds after it stops, and the cat goes back to looking around
+    m_attention = approach(m_attention, (in.cursorActive && in.lookAt) ? 1.0f : 0.0f,
+                           in.cursorActive ? 6.0f : 0.35f, dt);
+
+    // Looking around: glance somewhere, hold it a while, glance again. Now and
+    // then a curious head tilt (not under the umbrella, where the ears would poke it)
+    m_glanceTimer -= dt;
+    if (m_glanceTimer <= 0.0f) {
+        m_glanceTimer = uniform(1.5f, 5.0f);
+        const float pick = uniform(0.0f, 1.0f);
+        m_glance = (pick < 0.3f) ? sf::Vector2f{uniform(-0.15f, 0.15f), uniform(-0.1f, 0.1f)}   // Back to front
+                                 : sf::Vector2f{uniform(-1.0f, 1.0f), uniform(-0.6f, 0.5f)};
+        m_curiousTilt = (!in.raining && uniform(0.0f, 1.0f) < 0.2f)
+                            ? ((uniform(0.0f, 1.0f) < 0.5f) ? -1.0f : 1.0f) * uniform(9.0f, 13.0f)
+                            : uniform(-2.5f, 2.5f);
+    }
+    const sf::Vector2f look = m_glance + (cursorDir - m_glance) * m_attention;
+    const float curious = m_curiousTilt * (1.0f - m_attention);
+
+    // Music: sway to alternate sides on the beat
+    if (in.beat) m_grooveSide = -m_grooveSide;
+    const float groove = in.musicActive ? m_grooveSide * (2.0f + 5.0f * energy) : 0.0f;
+
+    // Dozing off: the head sinks, and now and then nods down and catches itself
+    m_nodTimer -= dt;
+    if (m_nodTimer <= 0.0f) {
+        m_nodTimer = uniform(4.0f, 9.0f);
+        if (sleep > 0.15f && sleep < 0.9f) m_headBob.kick(110.0f);
+    }
+
+    // Head: turns toward where it looks (tilt plus a little lean), dips to look
+    // down and lifts to look up, rides the breath. Slightly springy, so turns
+    // ease in and settle like a real head instead of sliding
+    const float tiltTarget = awake * (6.0f * look.x + curious)
+                           + groove
                            + sleep * 8.0f
                            + (m_petTimer > 0.0f ? 6.0f : 0.0f);
-    m_headTilt.update(tiltTarget, 45.0f, 7.0f, dt);
-    m_headBob.update(12.0f * sleep, 160.0f, 10.0f, dt);
+    m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
+    m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
+    m_headBob.update(12.0f * sleep + awake * 6.0f * look.y + 1.2f * breath, 160.0f, 10.0f, dt);
     m_pose[Head].rotation = m_headTilt.value;
-    m_pose[Head].offset   = {0.0f, std::clamp(m_headBob.value, -12.0f, 22.0f)};
+    m_pose[Head].offset   = {m_headSide.value, std::clamp(m_headBob.value, -12.0f, 22.0f)};
 
     // Tail: a wave rolls from base to tip, so it swishes in an S. What makes it
     // feel alive rather than mechanical:
@@ -538,20 +573,23 @@ void CatRig::update(float dt, const Inputs& in) {
     m_pose[EyesHalf].visible   = eyes == Half;
     m_pose[EyesClosed].visible = eyes == Closed;
 
-    // Pupils follow the cursor (or wander slowly when there is none)
-    sf::Vector2f lookTarget{3.0f * std::sin(t * 0.37f), 1.5f * std::sin(t * 0.23f)};
-    if (in.lookAt && m_parts[Eyes].loaded) {
+    // Pupils: look where the cat is glancing, or at the cursor while it holds
+    // their attention. They move faster than the head, so the eyes lead a turn
+    const sf::Vector2f glanceEyes{m_glance.x * 8.0f, m_glance.y * 6.0f};
+    sf::Vector2f lookTarget = glanceEyes;
+    if (in.lookAt && m_parts[Eyes].loaded && m_attention > 0.01f) {
         const sf::Vector2f eyesCenter = worldTransform(Eyes).transformPoint(m_parts[Eyes].pivot);
         const sf::Vector2f d = *in.lookAt - eyesCenter;
         const float len = std::hypot(d.x, d.y);
         if (len > 1.0f) {
             constexpr float MAX_LOOK = 9.0f;
             const float reach = std::min(1.0f, len / 60.0f) * MAX_LOOK;
-            lookTarget = {d.x / len * reach, d.y / len * reach * 0.6f};
+            const sf::Vector2f cursorEyes{d.x / len * reach, d.y / len * reach * 0.6f};
+            lookTarget = glanceEyes + (cursorEyes - glanceEyes) * m_attention;
         }
     }
-    m_look.x = approach(m_look.x, lookTarget.x, 10.0f, dt);
-    m_look.y = approach(m_look.y, lookTarget.y, 10.0f, dt);
+    m_look.x = approach(m_look.x, lookTarget.x, 14.0f, dt);
+    m_look.y = approach(m_look.y, lookTarget.y, 14.0f, dt);
     m_pose[Pupils].offset = m_look;
 
     // Umbrella: gentle sway in the wind

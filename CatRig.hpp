@@ -35,6 +35,7 @@ public:
         bool  raining     = false;
         bool  sleepy      = false;          // User idle, no music
         std::optional<sf::Vector2f> lookAt; // Cursor in rig coordinates (art px)
+        bool  cursorActive = false;         // The cursor moved recently (catches the cat's attention)
     };
 
     // Loads custom art from a folder's rig.ini, or draws the built-in cat when there is none.
@@ -114,6 +115,12 @@ private:
     float m_slowBlinkPhase = -1.0f;
     float m_earTimer      = 5.0f;
     float m_tailPhase     = 0.0f;      // Sway phase; advances at a drifting speed
+    float m_attention     = 0.0f;      // 1 = watching the cursor, 0 = looking around on its own
+    sf::Vector2f m_glance;             // Where it's looking on its own, -1..1 each way
+    float m_glanceTimer   = 2.0f;      // Until it glances somewhere new
+    float m_curiousTilt   = 0.0f;      // Degrees; the occasional cute head tilt
+    float m_grooveSide    = 1.0f;      // Head sways to alternate sides on beats
+    float m_nodTimer      = 6.0f;      // Until the next nod while dozing off
     float m_tipFlickTimer = 4.0f;      // Until the tail tip's next little flick
     float m_petTimer      = 0.0f;      // Happy closed eyes after a pet
     float m_energy        = 0.0f;      // Music energy, eased so changes blend in
@@ -123,6 +130,7 @@ private:
     Spring m_squash;                   // Body squash (-) / stretch (+)
     Spring m_headBob;                  // Head dip, art px (+ = down)
     Spring m_headTilt;                 // Degrees
+    Spring m_headSide;                 // Sideways lean toward where it looks, art px
     Spring m_earLeft, m_earRight;      // Degrees
     std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
     Spring m_umbrellaSway;             // Degrees
