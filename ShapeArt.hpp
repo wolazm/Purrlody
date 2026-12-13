@@ -32,6 +32,15 @@ namespace ShapeArt {
 
     void drawTriangle(sf::RenderTarget& rt, sf::Vector2f a, sf::Vector2f b, sf::Vector2f c, sf::Color fill);
 
+    // Filled convex polygon, with an OUTLINE-coloured edge when outline > 0
+    void drawConvex(sf::RenderTarget& rt, const std::vector<sf::Vector2f>& points,
+                    sf::Color fill, float outline = 0.0f);
+
+    // A soft cat ear: gently bulging sides that meet in a round tip.
+    // tip is the top of the ear; bulge pushes the sides outward (art px)
+    std::vector<sf::Vector2f> earShape(sf::Vector2f baseLeft, sf::Vector2f baseRight,
+                                       sf::Vector2f tip, float tipRadius, float bulge);
+
     // Points along an ellipse arc from angle a0 to a1 (radians)
     std::vector<sf::Vector2f> arc(sf::Vector2f center, sf::Vector2f radii, float a0, float a1, int n = 16);
 

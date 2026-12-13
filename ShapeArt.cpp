@@ -124,6 +124,47 @@ void drawTriangle(sf::RenderTarget& rt, sf::Vector2f a, sf::Vector2f b, sf::Vect
     rt.draw(tri);
 }
 
+void drawConvex(sf::RenderTarget& rt, const std::vector<sf::Vector2f>& points, sf::Color fill, float outline) {
+    sf::ConvexShape shape(points.size());
+    for (std::size_t i = 0; i < points.size(); ++i) shape.setPoint(i, points[i]);
+    shape.setFillColor(fill);
+    if (outline > 0.0f) {
+        shape.setOutlineColor(OUTLINE);
+        shape.setOutlineThickness(outline);
+    }
+    rt.draw(shape);
+}
+
+std::vector<sf::Vector2f> earShape(sf::Vector2f baseLeft, sf::Vector2f baseRight,
+                                   sf::Vector2f tip, float tipRadius, float bulge) {
+    auto normalize = [](sf::Vector2f v) { return v / std::max(0.001f, std::hypot(v.x, v.y)); };
+    const sf::Vector2f center = tip + sf::Vector2f(0.0f, tipRadius);   // Round tip
+
+    // Where each side meets the tip circle (outward normals of the sides)
+    const sf::Vector2f dl = normalize(center - baseLeft), dr = normalize(center - baseRight);
+    const sf::Vector2f nl{dl.y, -dl.x}, nr{-dr.y, dr.x};
+    const sf::Vector2f tl = center + nl * tipRadius, tr = center + nr * tipRadius;
+
+    // Quadratic curve from a to b, bowed outward along n
+    std::vector<sf::Vector2f> pts;
+    auto side = [&pts, bulge](sf::Vector2f a, sf::Vector2f b, sf::Vector2f n) {
+        const sf::Vector2f control = (a + b) * 0.5f + n * bulge;
+        constexpr int steps = 14;
+        for (int i = 0; i < steps; ++i) {
+            const float t = static_cast<float>(i) / steps, u = 1.0f - t;
+            pts.push_back(a * (u * u) + control * (2.0f * u * t) + b * (t * t));
+        }
+    };
+
+    side(baseLeft, tl, nl);
+    const float a0 = std::atan2(tl.y - center.y, tl.x - center.x);
+    const float a1 = std::atan2(tr.y - center.y, tr.x - center.x);
+    for (const sf::Vector2f& p : arc(center, {tipRadius, tipRadius}, a0, a1, 16)) pts.push_back(p);
+    side(tr, baseRight, nr);
+    pts.push_back(baseRight);
+    return pts;
+}
+
 std::vector<sf::Vector2f> arc(sf::Vector2f center, sf::Vector2f radii, float a0, float a1, int n) {
     std::vector<sf::Vector2f> pts;
     for (int i = 0; i <= n; ++i) {

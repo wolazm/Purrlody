@@ -251,13 +251,12 @@ void CatRig::buildBuiltInCat() {
     });
     setPart(Head, {115, 44}, {145, 228});
 
-    // Ears: soft outlined triangles leaning outward, pink inside, pivot at the base
+    // Ears: rounded tips and softly curved sides, leaning outward, pivot at the base
     auto ear = [](float lean) {
         return [lean](sf::RenderTarget& rt) {
-            const sf::Vector2f base1{12, 96}, base2{86, 96}, tip{49 + lean, 10};
-            drawTriangle(rt, base1 + sf::Vector2f(-6, 3), base2 + sf::Vector2f(6, 3), tip + sf::Vector2f(lean * 0.06f, -8), OUTLINE);
-            drawTriangle(rt, base1, base2, tip, FUR);
-            drawTriangle(rt, {28, 96}, {70, 96}, {49 + lean * 0.8f, 32}, PINK);
+            // Soft rounded ear (outline drawn as the shape's edge), pink inside
+            drawConvex(rt, earShape({14, 98}, {84, 98}, {49 + lean, 16}, 15.0f, 5.0f), FUR, LINE);
+            drawConvex(rt, earShape({30, 98}, {68, 98}, {49 + lean * 0.8f, 36}, 10.0f, 3.0f), PINK);
         };
     };
     render({100, 104}, m_parts[EarLeft].texture, ear(-12.0f));
