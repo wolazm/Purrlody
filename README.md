@@ -55,7 +55,7 @@ Purrlody/
 │   │   └── Comfortaa.ttf
 │   ├── music/            # Drop your custom .mp3 / .wav audio files here
 │   └── sounds/
-│       └── purr.mp3      # The purr when petted ("Purring Cat", freesound_community on Pixabay, Pixabay Content License)
+│       └── purr.mp3      # The purr when petted: "purring-cat_01" by freesound_community on Pixabay (#63402)
 └── .gitignore            # Build artifact exclusions (.exe, .o, build files)
 ```
 
