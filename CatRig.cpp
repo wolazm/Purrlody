@@ -43,12 +43,20 @@ namespace {
         {"ear_right",   CatRig::Head,  3},
         {"whiskers_left",  CatRig::Head, 5},   // Optional; the built-in cat's whiskers twitch on their own
         {"whiskers_right", CatRig::Head, 5},
+        {"mouth",       CatRig::Head,  6},   // Optional: the closed mouth line (the built-in cat's ω)
+        {"mouth_open",  CatRig::Head,  5},   // Optional: the opening, stretched open downward from its top
+        {"tongue",      CatRig::Head,  5},   // Optional: a tongue tip that pokes out below the mouth
         {"eyes",        CatRig::Head,  5},
         {"pupils",      CatRig::Eyes,  6},
         {"eyes_half",   CatRig::Head,  5},
         {"eyes_closed", CatRig::Head,  5},
         {"umbrella",    CatRig::Body,  7},
     };
+
+    float smoothstep(float x) {
+        x = std::clamp(x, 0.0f, 1.0f);
+        return x * x * (3.0f - 2.0f * x);
+    }
 
     float approach(float current, float target, float rate, float dt) {
         return current + (target - current) * std::min(1.0f, rate * dt);
@@ -307,10 +315,29 @@ void CatRig::buildBuiltInCat() {
         drawEllipse(rt, {68, 166}, {25, 15}, BLUSH, 0.0f);                 // Blush
         drawEllipse(rt, {222, 166}, {25, 15}, BLUSH, 0.0f);
         drawEllipse(rt, {145, 161}, {12, 8}, PINK, 3.0f);                  // Nose
-        drawStroke(rt, arc({135, 175}, {10, 8}, 0.1f, PI - 0.1f), 4.5f, OUTLINE); // ω mouth
-        drawStroke(rt, arc({155, 175}, {10, 8}, 0.1f, PI - 0.1f), 4.5f, OUTLINE);
     });
     setPart(Head, {115, 44}, {145, 228});
+
+    // Mouth, in three pieces so it can move: the ω line on top; under it the
+    // opening, stretched downward from its top edge to open the mouth any
+    // amount (yawns, meows); and a tongue tip that pokes out below the ω
+    render({60, 30}, m_parts[Mouth].texture, [](sf::RenderTarget& rt) {
+        drawStroke(rt, arc({20, 8}, {10, 8}, 0.1f, PI - 0.1f), 4.5f, OUTLINE);
+        drawStroke(rt, arc({40, 8}, {10, 8}, 0.1f, PI - 0.1f), 4.5f, OUTLINE);
+    });
+    setPart(Mouth, {145, 175}, {30, 8});
+
+    render({40, 40}, m_parts[MouthOpen].texture, [](sf::RenderTarget& rt) {
+        drawEllipse(rt, {20, 17}, {12, 15}, sf::Color(122, 44, 58), 4.0f);   // Inside of the mouth
+        drawEllipse(rt, {20, 25}, {7.5f, 6}, PINK, 0.0f);                    // Tongue resting inside
+    });
+    setPart(MouthOpen, {145, 178}, {20, 2});
+
+    render({30, 26}, m_parts[Tongue].texture, [](sf::RenderTarget& rt) {
+        drawEllipse(rt, {15, 9}, {7.5f, 8.5f}, PINK, 3.5f);
+        drawStroke(rt, {{15, 7}, {15, 12}}, 2.0f, sf::Color(226, 120, 140));   // Little centre crease
+    });
+    setPart(Tongue, {145, 179}, {15, 1});
 
     // Whiskers: their own pieces, pivoting at the cheek so they can twitch.
     // Two gently curved whiskers per side, reaching a little past the face
@@ -430,6 +457,7 @@ void CatRig::pet() {
     m_earRight.kick(220.0f);
     m_whisker[0].kick(150.0f);   // Whiskers spread up
     m_whisker[1].kick(-150.0f);
+    m_mouth.kick(20.0f);         // A little meow
 }
 
 void CatRig::update(float dt, const Inputs& in) {
@@ -444,6 +472,23 @@ void CatRig::update(float dt, const Inputs& in) {
     const float energy = m_energy;
 
     m_petTimer = std::max(0.0f, m_petTimer - dt);
+
+    // Yawns: now and then while dozing off, and on waking (with the stretch).
+    // Open wide, hold, close; eyes shut, head lifts, ears go back a little
+    m_yawnTimer -= dt;
+    if (m_yawnTimer <= 0.0f) {
+        m_yawnTimer = uniform(7.0f, 14.0f);
+        if (sleep > 0.2f && sleep < 0.85f && m_yawnTime < 0.0f) m_yawnTime = 0.0f;
+    }
+    float yawn = 0.0f;
+    if (m_yawnTime >= 0.0f) {
+        m_yawnTime += dt;
+        const float y = m_yawnTime;
+        if (y < 0.9f)      yawn = smoothstep(y / 0.9f);
+        else if (y < 1.7f) yawn = 1.0f;
+        else if (y < 2.4f) yawn = 1.0f - smoothstep((y - 1.7f) / 0.7f);
+        else               m_yawnTime = -1.0f;
+    }
 
     // Beats: a little hop through the whole cat (springs turn kicks into bounces)
     if (in.beat) {
@@ -481,7 +526,7 @@ void CatRig::update(float dt, const Inputs& in) {
 
     // Waking up from a nap: one big stretch, up tall and back down
     if (sleep > 0.8f) m_wasAsleep = true;
-    if (m_wasAsleep && sleep < 0.4f) { m_wasAsleep = false; m_stretchTime = 0.0f; }
+    if (m_wasAsleep && sleep < 0.4f) { m_wasAsleep = false; m_stretchTime = 0.0f; m_yawnTime = 0.0f; }
     float stretch = 0.0f;
     if (m_stretchTime >= 0.0f) {
         m_stretchTime += dt;
@@ -549,7 +594,7 @@ void CatRig::update(float dt, const Inputs& in) {
                            + (m_petTimer > 0.0f ? 6.0f : 0.0f);
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
-    m_headBob.update(12.0f * sleep + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch, 160.0f, 10.0f, dt);
+    m_headBob.update(12.0f * sleep + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn, 160.0f, 10.0f, dt);
     m_pose[Head].rotation = m_headTilt.value;
     m_pose[Head].offset   = {m_headSide.value, std::clamp(m_headBob.value, -12.0f, 22.0f)};
 
@@ -632,7 +677,7 @@ void CatRig::update(float dt, const Inputs& in) {
         }
     }
 
-    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention);
+    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention) + 6.0f * yawn;
     const float headDrag = -0.05f * m_headTilt.velocity;   // Ears trail quick head turns
     for (int e = 0; e < 2; ++e) {
         m_earListenTimer[e] -= dt;
@@ -666,7 +711,10 @@ void CatRig::update(float dt, const Inputs& in) {
     if (m_sniffTime >= 0.0f) {
         m_sniffTime += dt;
         constexpr float SNIFF_SECONDS = 0.6f;
-        if (m_sniffTime >= SNIFF_SECONDS) m_sniffTime = -1.0f;
+        if (m_sniffTime >= SNIFF_SECONDS) {
+            m_sniffTime = -1.0f;
+            if (uniform(0.0f, 1.0f) < 0.35f) m_lickTime = 0.0f;   // Sometimes a quick lick after
+        }
         else sniff = 7.0f * std::sin(m_sniffTime * 2.0f * PI * 7.0f) * std::sin(PI * m_sniffTime / SNIFF_SECONDS);
     }
     m_whiskerTwitchTimer -= dt;
@@ -683,6 +731,41 @@ void CatRig::update(float dt, const Inputs& in) {
     }
     m_pose[WhiskersLeft].rotation  = std::clamp(m_whisker[0].value, -20.0f, 20.0f);
     m_pose[WhiskersRight].rotation = std::clamp(m_whisker[1].value, -20.0f, 20.0f);
+
+    // Mouth: yawns open it wide; a pet gets a little meow; some beats a little
+    // "singing" open; now and then a blep (the tongue tip poking out for a
+    // moment), and sometimes a quick lick after a sniff
+    if (in.beat && energy > 0.25f && uniform(0.0f, 1.0f) < 0.35f) m_mouth.kick(7.0f);
+    m_blepTimer -= dt;
+    if (m_blepTimer <= 0.0f) {
+        m_blepTimer = uniform(25.0f, 70.0f);
+        if (sleep < 0.2f && m_attention < 0.3f && !in.musicActive) m_blepTime = uniform(1.2f, 2.5f);
+    }
+    float tongueTarget = 0.0f;
+    if (m_blepTime >= 0.0f) {
+        m_blepTime -= dt;
+        tongueTarget = 1.0f;
+        if (m_blepTime < 0.0f) m_blepTime = -1.0f;
+    }
+    float lickOpen = 0.0f;
+    if (m_lickTime >= 0.0f) {
+        m_lickTime += dt;
+        constexpr float LICK_SECONDS = 0.45f;
+        if (m_lickTime >= LICK_SECONDS) m_lickTime = -1.0f;
+        else {
+            const float s = std::sin(PI * m_lickTime / LICK_SECONDS);
+            tongueTarget = std::max(tongueTarget, s);
+            lickOpen = 0.15f * s;
+        }
+    }
+    m_mouth.update(yawn + lickOpen, 200.0f, 18.0f, dt);
+    m_tongue.update(tongueTarget, 260.0f, 22.0f, dt);
+    const float open   = std::clamp(m_mouth.value, 0.0f, 1.1f);
+    const float tongue = std::clamp(m_tongue.value, 0.0f, 1.1f);
+    m_pose[MouthOpen].visible = open > 0.04f;
+    m_pose[MouthOpen].scale   = {0.8f + 0.2f * open, std::max(open, 0.04f)};
+    m_pose[Tongue].visible    = tongue > 0.05f && open < 0.3f;
+    m_pose[Tongue].scale      = {1.0f, tongue};
 
     // Eyes: quick blinks (sometimes double), and now and then the slow,
     // contented "cat kiss" blink. Closed while asleep or just petted.
@@ -715,7 +798,7 @@ void CatRig::update(float dt, const Inputs& in) {
         if (p >= 1.45f) m_slowBlinkPhase = -1.0f;
     }
 
-    if (sleep > 0.65f || m_petTimer > 0.0f) eyes = Closed;
+    if (sleep > 0.65f || m_petTimer > 0.0f || yawn > 0.4f) eyes = Closed;
     else if (sleep > 0.3f) eyes = Half;
     if (eyes == Half && !m_parts[EyesHalf].loaded) eyes = Closed;
     if (eyes == Closed && !m_parts[EyesClosed].loaded) eyes = Open;

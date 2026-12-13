@@ -12,7 +12,7 @@ All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkl
   * **Main Companion Window**: Displays the cat with smooth, code-driven animation, audio visualizer beat effects, weather interactions, and media player controls.
   * **Pomodoro Clock Window**: A cat-face chalkboard sign that shows the time, or works as a Pomodoro focus/break timer. It rides along when you drag the cat, and can also be dragged on its own.
 * **Live Weather Integration**: Connects asynchronously to the **OpenWeatherMap API** via native WinINet HTTPS requests to fetch local temperatures and weather conditions. When it rains, the cat holds up an umbrella.
-* **A Living Cat**: The cat is built from separate parts (body, head, ears, eyes, tail) that code animates at up to 60 fps. Its motion runs on springs, so everything eases, bounces and settles softly. It breathes (with the odd deep sigh), shifts its weight now and then, sways its tail, blinks (and now and then gives a slow, contented cat blink), swivels each ear on its own to listen, sniffs and twitches its whiskers, and twitches them (sometimes a quick double flick, even in its sleep), and looks around on its own: its eyes dart to a new spot (often with a blink) and hold it with tiny flicks, the head follows, and now and then tilts its head curiously. Move the mouse and it turns to watch your cursor, eyes first, then the head; when you stop, it loses interest after a few seconds. It sways its head to the beat, and nods off before dozing when you've been away from the PC for 5 minutes, then wakes with a big stretch.
+* **A Living Cat**: The cat is built from separate parts (body, head, ears, eyes, tail) that code animates at up to 60 fps. Its motion runs on springs, so everything eases, bounces and settles softly. It breathes (with the odd deep sigh), shifts its weight now and then, sways its tail, blinks (and now and then gives a slow, contented cat blink), swivels each ear on its own to listen, sniffs and twitches its whiskers, now and then sticks out the tip of its tongue (a "blep") or licks its lips, meows when petted, mouths along to the beat, yawns when drowsy, and twitches them (sometimes a quick double flick, even in its sleep), and looks around on its own: its eyes dart to a new spot (often with a blink) and hold it with tiny flicks, the head follows, and now and then tilts its head curiously. Move the mouse and it turns to watch your cursor, eyes first, then the head; when you stop, it loses interest after a few seconds. It sways its head to the beat, and nods off before dozing when you've been away from the PC for 5 minutes, then wakes with a big stretch.
 * **Reacts to Any Music on Your PC**:
   * Listens to your PC's audio output (WASAPI loopback), so the cat bobs its head, flicks its ears and swishes its tail while music notes burst on the beat, whether the music comes from Spotify, YouTube, or anything else.
   * Media controls drive the app that's playing (via standard media keys), and the marquee shows the current song from the Spotify app, the Spotify web player (open.spotify.com in Chrome, Edge, Brave, Firefox...) or a YouTube tab.
@@ -60,7 +60,7 @@ Purrlody/
 
 ## The Cat
 
-The cat is a puppet made of separate parts (body, head, ears, whiskers, eyes, pupils, a twelve-part tail and an umbrella), and code moves the parts every frame. Its look is drawn in code from outlined shapes once at startup, in `CatRig::buildBuiltInCat`. The colours are shared constants in `ShapeArt.hpp` (`FUR`, `STRIPE`, `BLUSH`...), so a different coat is a small code change. The Pomodoro clock sign is drawn the same way, in `ShapeArt::drawClockSign`.
+The cat is a puppet made of separate parts (body, head, ears, whiskers, eyes, pupils, mouth, tongue, a twelve-part tail and an umbrella), and code moves the parts every frame. Its look is drawn in code from outlined shapes once at startup, in `CatRig::buildBuiltInCat`. The colours are shared constants in `ShapeArt.hpp` (`FUR`, `STRIPE`, `BLUSH`...), so a different coat is a small code change. The Pomodoro clock sign is drawn the same way, in `ShapeArt::drawClockSign`.
 
 ### Optional: custom art
 
@@ -72,6 +72,7 @@ The same puppet can be skinned with image files instead, without touching the mo
 | `head.png` | | Head without ears or eyes | Slow idle tilt, bobs to music, droops when asleep |
 | `ear_left.png`, `ear_right.png` | | One ear each | Random twitches, flick on beats |
 | `whiskers_left.png`, `whiskers_right.png` | | Each side's whiskers, pivot at the cheek (leave them off the head image) | Sniffs, twitches, perk up when curious, droop sleepy |
+| `mouth.png`, `mouth_open.png`, `tongue.png` | | The closed mouth line; the open mouth (stretched downward from its top edge); a tongue tip (pokes out downward from its top). Leave the mouth off the head image | Yawns, meows, mouths to the beat, bleps and licks |
 | `eyes.png` | | Both eyes open: whites and outline, **no pupils** | Shown while awake |
 | `pupils.png` | | Both pupils only, same canvas as `eyes.png` | Follow your cursor |
 | `eyes_half.png` | | Half-closed eyes | Mid-blink and drowsy |

@@ -19,6 +19,7 @@ public:
         Tail, TailMid, TailMid2, TailMid3, TailMid4, TailMid5, TailMid6,
         TailMid7, TailMid8, TailMid9, TailMid10, TailTip,
         Body, Head, EarLeft, EarRight, WhiskersLeft, WhiskersRight,
+        Mouth, MouthOpen, Tongue,
         Eyes, Pupils, EyesHalf, EyesClosed, Umbrella,
         PartCount
     };
@@ -152,6 +153,13 @@ private:
     float  m_whiskerTwitchTimer = 3.0f;
     float  m_sniffTimer = 5.0f;        // Until the next sniff
     float  m_sniffTime  = -1.0f;       // Seconds into a sniff, -1 = none
+    Spring m_mouth;                    // How open the mouth is, 0..1
+    Spring m_tongue;                   // How far the tongue is out, 0..1
+    float  m_yawnTimer  = 8.0f;        // Until the next yawn while drowsy
+    float  m_yawnTime   = -1.0f;       // Seconds into a yawn, -1 = none
+    float  m_blepTimer  = 40.0f;       // Until the tongue next pokes out
+    float  m_blepTime   = -1.0f;       // Seconds left with the tongue out, -1 = none
+    float  m_lickTime   = -1.0f;       // Seconds into a quick lick, -1 = none
     Spring m_bodyLean;                 // Degrees, around the feet
     Spring m_earLeft, m_earRight;      // Degrees
     std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
