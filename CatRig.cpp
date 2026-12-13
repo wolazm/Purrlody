@@ -504,7 +504,7 @@ void CatRig::update(float dt, const Inputs& in) {
     // Beats: a little hop through the whole cat (springs turn kicks into bounces)
     if (in.beat) {
         m_squash.kick(-1.4f);
-        m_headBob.kick(45.0f);
+        m_headBob.kick(12.0f);           // Just a touch of punch; the bob itself keeps time below
         m_earLeft.kick(-70.0f);
         m_earRight.kick(70.0f);
         m_whisker[0].kick(40.0f);        // Whiskers bounce up
@@ -593,9 +593,43 @@ void CatRig::update(float dt, const Inputs& in) {
     const sf::Vector2f look = m_glance + (cursorDir - m_glance) * m_attention;
     const float curious = m_curiousTilt * (1.0f - m_attention);
 
-    // Music: sway to alternate sides on the beat
-    if (in.beat) m_grooveSide = -m_grooveSide;
-    const float groove = in.musicActive ? m_grooveSide * (2.0f + 5.0f * energy) : 0.0f;
+    // Music: it keeps time. Detected beats come unevenly (some missed, some
+    // extra), so instead of jolting on each one it picks up the tempo from
+    // them and runs its own steady pulse, nudged into line by every beat.
+    // The head dips on the beat and eases back up (every other beat when the
+    // song is fast, like a relaxed listener), and sways side to side over two
+    // beats. It grooves in as it locks on, and fades out when the beat stops
+    m_sinceBeat += dt;
+    m_beatPhase += dt / m_beatPeriod;
+    while (m_beatPhase >= 1.0f) { m_beatPhase -= 1.0f; ++m_beatCount; }
+    if (in.beat) {
+        float interval = m_sinceBeat;
+        m_sinceBeat = 0.0f;
+        while (interval > m_beatPeriod * 1.5f && interval > 0.7f) interval *= 0.5f;   // Missed beats in between
+        if (interval >= 0.3f && interval <= 1.1f) {
+            m_beatIntervals[m_beatIntervalCount % m_beatIntervals.size()] = interval;
+            ++m_beatIntervalCount;
+            const int n = std::min<int>(m_beatIntervalCount, static_cast<int>(m_beatIntervals.size()));
+            std::array<float, 8> sorted = m_beatIntervals;
+            std::sort(sorted.begin(), sorted.begin() + n);
+            const float tempo = sorted[n / 2];                       // Median: ignores the odd stray beat
+            m_beatPeriod += (tempo - m_beatPeriod) * 0.3f;
+        }
+        // Pull the pulse toward the beat it just heard, softly
+        const float error = (m_beatPhase > 0.5f) ? m_beatPhase - 1.0f : m_beatPhase;   // -0.5..0.5 beats
+        m_beatPhase -= error * 0.35f;
+        if (m_beatPhase < 0.0f) { m_beatPhase += 1.0f; --m_beatCount; }
+        m_beatLock = std::min(1.0f, m_beatLock + 0.2f);
+    }
+    if (m_sinceBeat > 2.5f * m_beatPeriod) m_beatLock = std::max(0.0f, m_beatLock - 0.6f * dt);
+    m_groove = approach(m_groove, (in.musicActive && sleep < 0.5f) ? m_beatLock : 0.0f, 1.5f, dt);
+
+    const bool halfTime  = m_beatPeriod < 0.42f;
+    const float bobPhase = halfTime ? ((m_beatCount & 1) + m_beatPhase) * 0.5f : m_beatPhase;
+    const float dip      = std::pow(0.5f + 0.5f * std::cos(2.0f * PI * bobPhase), 2.5f);   // 1 on the beat
+    const float grooveBob  = m_groove * (3.0f + 6.0f * energy) * dip;                                   // Art px, down
+    const float grooveSway = m_groove * (2.0f + 4.0f * energy) * std::cos(PI * ((m_beatCount & 1) + m_beatPhase));   // Degrees
+    const float groove = grooveSway;
 
     // Dozing off: the head sinks, and now and then nods down and catches itself
     m_nodTimer -= dt;
@@ -608,14 +642,15 @@ void CatRig::update(float dt, const Inputs& in) {
     // down and lifts to look up, rides the breath. Slightly springy, so turns
     // ease in and settle like a real head instead of sliding
     const float tiltTarget = awake * (6.0f * look.x + curious)
-                           + groove
                            + sleep * 8.0f
                            + (m_petTimer > 0.0f ? 6.0f : 0.0f);
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
     m_headBob.update(12.0f * sleep + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn, 160.0f, 10.0f, dt);
-    m_pose[Head].rotation = m_headTilt.value;
-    m_pose[Head].offset   = {m_headSide.value, std::clamp(m_headBob.value, -12.0f, 22.0f)};
+    // The groove goes on top, in time (not through the springs, which would lag it)
+    m_pose[Head].rotation = m_headTilt.value + grooveSway;
+    m_pose[Head].offset   = {m_headSide.value + 0.6f * grooveSway,
+                             std::clamp(m_headBob.value + grooveBob, -12.0f, 22.0f)};
 
     // Body lean, around the feet: now and then it shifts its weight and settles
     // with a little wiggle; it turns a touch after the head toward where it

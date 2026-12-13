@@ -145,7 +145,15 @@ private:
     sf::Vector2f m_glance;             // Where it's looking on its own, -1..1 each way
     float m_glanceTimer   = 2.0f;      // Until it glances somewhere new
     float m_curiousTilt   = 0.0f;      // Degrees; the occasional cute head tilt
-    float m_grooveSide    = 1.0f;      // Head sways to alternate sides on beats
+    // Keeping time: a steady pulse locked to the detected beats
+    float m_beatPeriod    = 0.55f;     // Seconds per beat (the tempo it has picked up)
+    float m_beatPhase     = 0.0f;      // 0..1 through the current beat, 0 = on the beat
+    int   m_beatCount     = 0;         // Beats counted (for the two-beat sway and half-time bob)
+    float m_sinceBeat     = 10.0f;     // Seconds since the last detected beat
+    float m_beatLock      = 0.0f;      // 0..1 how sure it is of the beat
+    float m_groove        = 0.0f;      // 0..1 how much it is grooving (eases in and out)
+    std::array<float, 8> m_beatIntervals{};
+    int   m_beatIntervalCount = 0;
     float m_nodTimer      = 6.0f;      // Until the next nod while dozing off
     float m_breathPhase   = 0.0f;      // 0..1 through the current breath
     bool  m_sighBreath    = false;     // This breath is a deep sigh
