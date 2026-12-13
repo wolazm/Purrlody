@@ -41,6 +41,3 @@ sf::IntRect getWorkAreaAt(sf::Vector2i screenPoint);
 
 // Win32 API window styling to enable borderless layered transparency
 void applyWin32TransparentStyle(sf::WindowHandle handle, sf::Color keyColor);
-
-// Image flood fill algorithm to convert background colors to Chroma Key
-void replaceBackgroundWithChromaKey(sf::Image& image, sf::Color fillKey);

@@ -9,6 +9,7 @@
 
 #include "DesktopCompanion.hpp"
 #include "Utils.hpp"
+#include "ShapeArt.hpp"
 #include <windows.h>
 #include <iostream>
 #include <cmath>
@@ -22,6 +23,7 @@ namespace fs = std::filesystem;
 
 namespace {
     constexpr float PI = 3.14159265f;
+    constexpr unsigned int CLOCK_TEXT_SIZE = 24; // Chalk lettering on the clock sign
 
     TrayController::Hotkeys hotkeysFrom(const Settings& settings) {
         TrayController::Hotkeys keys;
@@ -56,14 +58,6 @@ namespace {
         std::transform(ext.begin(), ext.end(), ext.begin(),
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         return ext == ".mp3" || ext == ".wav" || ext == ".ogg" || ext == ".flac";
-    }
-
-    // Loads an image, keys out its background, and uploads it as a texture
-    bool loadChromaKeyedTexture(const std::string& path, sf::Texture& texture) {
-        sf::Image image;
-        if (!image.loadFromFile(path)) return false;
-        replaceBackgroundWithChromaKey(image, Config::CHROMA_KEY);
-        return texture.loadFromImage(image);
     }
 
     void styleButtonBg(sf::CircleShape& bg, float radius, float outline, sf::Vector2f pos) {
@@ -172,22 +166,24 @@ bool DesktopCompanion::initialize() {
     // Apply Win32 WS_EX_LAYERED style to make green background transparent
     applyWin32TransparentStyle(m_window.getNativeHandle(), Config::CHROMA_KEY);
 
-    // Load font and initialize text styles for clock sign overlay
+    // Load font and initialize text styles for the clock's chalkboard
     if (m_font.openFromFile(Config::FONT_PATH)) {
         m_hasFont = true;
-        m_clockText.emplace(m_font, "", 16);
-        m_clockText->setFillColor(sf::Color(255, 235, 170));
-        m_clockText->setOutlineColor(sf::Color(20, 10, 5));
+        m_clockText.emplace(m_font, "", CLOCK_TEXT_SIZE);
+        m_clockText->setFillColor(sf::Color(246, 244, 232));   // Chalk
+        m_clockText->setOutlineColor(sf::Color(34, 52, 46));   // Darker board
     }
 
     // -------------------------------------------------------------------------
-    // 2. Initialize Standalone Clock Window
+    // 2. Initialize Standalone Clock Window (a cat-shaped sign drawn in code)
     // -------------------------------------------------------------------------
-    if (loadChromaKeyedTexture(Config::CLOCK_SPRITE_PATH, m_clockTexture)) {
+    sf::FloatRect signTextArea;
+    if (ShapeArt::drawClockSign(m_clockTexture, signTextArea)) {
         const sf::Vector2u clockSize = m_clockTexture.getSize();
         float clockScale  = Config::CLOCK_STANDALONE_WIDTH / static_cast<float>(clockSize.x);
         float clockHeight = static_cast<float>(clockSize.y) * clockScale;
 
+        m_clockTextArea    = sf::FloatRect(signTextArea.position * clockScale, signTextArea.size * clockScale);
         m_clockLogicalSize = {Config::CLOCK_STANDALONE_WIDTH, clockHeight};
         m_clockScale = getDpiForPoint(m_settings.clockPosition.value_or(
                            sf::Vector2i{primaryWork.position.x + primaryWork.size.x - 1, primaryWork.position.y})) / 96.0f;
@@ -207,6 +203,7 @@ bool DesktopCompanion::initialize() {
     placeWindows();
     updateDpiScales();
     resizeSceneBuffer();
+    resizeClockBuffer();
     refreshClockTextStyle();
 
     // Pick random initial track if playlist is non-empty
@@ -468,6 +465,7 @@ void DesktopCompanion::updateDpiScales() {
         m_mainDirty = true;
     }
     if (m_clockWindow.isOpen() && fitWindowToDpi(m_clockWindow, m_clockLogicalSize, m_clockScale)) {
+        resizeClockBuffer();
         refreshClockTextStyle();
     }
 }
@@ -522,7 +520,7 @@ void DesktopCompanion::styleTextForScale(sf::Text& text, unsigned int baseSize, 
 
 void DesktopCompanion::refreshClockTextStyle() {
     if (!m_clockText) return;
-    styleTextForScale(*m_clockText, 16, 1.5f, m_clockScale);
+    styleTextForScale(*m_clockText, CLOCK_TEXT_SIZE, 1.5f, m_clockScale);
     m_clockSignString.clear(); // Force a re-layout on the next update
     m_clockDirty = true;
 }
@@ -689,13 +687,15 @@ void DesktopCompanion::updateClockSignText() {
 
     m_clockText->setString(sf::String::fromUtf8(displayText.begin(), displayText.end()));
 
-    // Center text origin within the clock sign box
-    sf::FloatRect textBounds = m_clockText->getLocalBounds();
-    m_clockText->setOrigin({textBounds.size.x / 2.0f, textBounds.size.y / 2.0f});
+    // Center the visible glyphs on the chalkboard (local bounds start below
+    // the line top, so include their offset)
+    const sf::FloatRect textBounds = m_clockText->getLocalBounds();
+    m_clockText->setOrigin(textBounds.position + textBounds.size / 2.0f);
 
-    const float winWidth  = m_clockLogicalSize.x;
-    const float winHeight = m_clockLogicalSize.y;
-    m_clockText->setPosition({winWidth / 2.0f, winHeight * 0.28f});
+    const sf::Vector2f center = m_clockTextArea.position + m_clockTextArea.size / 2.0f;
+    // Snap to whole physical pixels so the chalk lettering stays crisp
+    m_clockText->setPosition({std::round(center.x * m_clockScale) / m_clockScale,
+                              std::round(center.y * m_clockScale) / m_clockScale});
 }
 
 // =============================================================================
@@ -1340,16 +1340,48 @@ void DesktopCompanion::updateAnimation(float dt) {
  * the same logical-unit view as the window, so drawing code works on either.
  */
 void DesktopCompanion::resizeSceneBuffer() {
-    const sf::Vector2u physical = scaledSize(m_mainLogicalSize, m_mainScale);
-    if (m_sceneBuffer.getSize() == physical) return;
+    if (resizeBuffer(m_sceneBuffer, m_mainLogicalSize, m_mainScale)) m_mainDirty = true;
+}
 
-    if (!m_sceneBuffer.resize(physical)) {
-        std::cerr << "[Error] Couldn't create the render buffer; edges may show a pink fringe" << std::endl;
-        return;
+void DesktopCompanion::resizeClockBuffer() {
+    if (!m_clockWindow.isOpen()) return;
+    if (resizeBuffer(m_clockBuffer, m_clockLogicalSize, m_clockScale)) m_clockDirty = true;
+}
+
+/**
+ *  Sizes an offscreen buffer to a window's physical resolution, with the same
+ * logical-unit view as the window. Returns true if it changed.
+ */
+bool DesktopCompanion::resizeBuffer(sf::RenderTexture& buffer, sf::Vector2f logicalSize, float scale) {
+    const sf::Vector2u physical = scaledSize(logicalSize, scale);
+    if (buffer.getSize() == physical) return false;
+
+    if (!buffer.resize(physical)) {
+        std::cerr << "[Error] Couldn't create a render buffer; edges may show a pink fringe" << std::endl;
+        return false;
     }
-    m_sceneBuffer.setSmooth(false); // Copied 1:1 into the window
-    m_sceneBuffer.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, m_mainLogicalSize)));
-    m_mainDirty = true;
+    buffer.setSmooth(false); // Copied 1:1 into the window
+    buffer.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, logicalSize)));
+    return true;
+}
+
+/**
+ *  Copies a finished buffer into its window through the edge shader: every
+ * pixel ends up either fully opaque or exactly the transparency key, so soft
+ * edges can't tint pink. The caller still calls window.display().
+ */
+void DesktopCompanion::presentBuffer(sf::RenderTexture& buffer, sf::RenderWindow& window, sf::Vector2f logicalSize) {
+    buffer.display();
+    window.clear(Config::CHROMA_KEY);
+
+    const sf::Vector2u size = buffer.getSize();
+    sf::Sprite frame(buffer.getTexture());
+    frame.setScale({logicalSize.x / static_cast<float>(size.x), logicalSize.y / static_cast<float>(size.y)});
+    if (m_hasEdgeShader) {
+        window.draw(frame, sf::RenderStates(&m_edgeShader));
+    } else {
+        window.draw(frame);
+    }
 }
 
 /**
@@ -1475,14 +1507,8 @@ void DesktopCompanion::processEvents() {
                     // Event positions are physical pixels; the scene is laid out in logical units
                     const sf::Vector2f clickPos = m_clockWindow.mapPixelToCoords(mousePressed->position);
 
-                    const float winWidth  = m_clockLogicalSize.x;
-                    const float winHeight = m_clockLogicalSize.y;
-
-                    sf::FloatRect boardBounds({winWidth * 0.18f, winHeight * 0.10f},
-                                              {winWidth * 0.64f, winHeight * 0.35f});
-
-                    // Cycle Pomodoro state on sign board click
-                    if (boardBounds.contains(clickPos)) {
+                    // Cycle Pomodoro state on a click on the chalkboard
+                    if (m_clockTextArea.contains(clickPos)) {
                         cyclePomodoro();
                     }
 
@@ -1599,12 +1625,19 @@ void DesktopCompanion::render(bool redrawMain) {
     // -------------------------------------------------------------------------
     if (m_clockWindow.isOpen() && m_settings.showClock && m_clockDirty) {
         m_clockDirty = false;
-        m_clockWindow.clear(Config::CHROMA_KEY);
+
+        // Same clean-edge path as the main window (see below)
+        const bool buffered = m_clockBuffer.getSize().x > 0 && m_clockBuffer.getSize().y > 0;
+        sf::RenderTarget& target = buffered ? static_cast<sf::RenderTarget&>(m_clockBuffer) : m_clockWindow;
+        target.clear(buffered ? sf::Color::Transparent : Config::CHROMA_KEY);
         if (m_clockSprite) {
-            m_clockWindow.draw(*m_clockSprite);
+            target.draw(*m_clockSprite);
         }
         if (m_clockText) {
-            m_clockWindow.draw(*m_clockText);
+            target.draw(*m_clockText);
+        }
+        if (buffered) {
+            presentBuffer(m_clockBuffer, m_clockWindow, m_clockLogicalSize);
         }
         m_clockWindow.display();
     }
@@ -1695,18 +1728,7 @@ void DesktopCompanion::render(bool redrawMain) {
     }
 
     if (buffered) {
-        m_sceneBuffer.display();
-        m_window.clear(Config::CHROMA_KEY);
-
-        const sf::Vector2u size = m_sceneBuffer.getSize();
-        sf::Sprite scene(m_sceneBuffer.getTexture());
-        scene.setScale({m_mainLogicalSize.x / static_cast<float>(size.x),
-                        m_mainLogicalSize.y / static_cast<float>(size.y)});
-        if (m_hasEdgeShader) {
-            m_window.draw(scene, sf::RenderStates(&m_edgeShader));
-        } else {
-            m_window.draw(scene);
-        }
+        presentBuffer(m_sceneBuffer, m_window, m_mainLogicalSize);
         m_target = &m_window;
     }
     m_window.display();

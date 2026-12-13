@@ -5,6 +5,7 @@
  */
 
 #include "CatRig.hpp"
+#include "ShapeArt.hpp"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -57,122 +58,9 @@ namespace {
         out = {x, y};
         return true;
     }
-
-    // Copies each opaque pixel's color into the transparent pixels around it.
-    // Smooth scaling/rotation then blends edges toward the outline color
-    // instead of toward black or white.
-    void bleedEdgeColors(sf::Image& image) {
-        const sf::Vector2u size = image.getSize();
-        const sf::Image source = image;
-        for (unsigned int y = 0; y < size.y; ++y) {
-            for (unsigned int x = 0; x < size.x; ++x) {
-                if (source.getPixel({x, y}).a != 0) continue;
-                for (int dy = -1; dy <= 1; ++dy) {
-                    for (int dx = -1; dx <= 1; ++dx) {
-                        const int nx = static_cast<int>(x) + dx;
-                        const int ny = static_cast<int>(y) + dy;
-                        if (nx < 0 || ny < 0 || nx >= static_cast<int>(size.x) || ny >= static_cast<int>(size.y)) continue;
-                        const sf::Color n = source.getPixel({static_cast<unsigned int>(nx), static_cast<unsigned int>(ny)});
-                        if (n.a == 0) continue;
-                        image.setPixel({x, y}, sf::Color(n.r, n.g, n.b, 0));
-                        dx = dy = 2; // Done with this pixel
-                    }
-                }
-            }
-        }
-    }
-
-    bool textureFromImage(sf::Image image, sf::Texture& texture) {
-        bleedEdgeColors(image);
-        if (!texture.loadFromImage(image)) return false;
-        texture.setSmooth(true);
-        return true;
-    }
-
-    // ------------------------------------------------------------------------
-    // Built-in art: the official Purrlody cat, drawn in code from outlined
-    // shapes once at startup and turned into textures
-    // ------------------------------------------------------------------------
-    const sf::Color FUR(250, 178, 104);
-    const sf::Color FUR_LIGHT(255, 241, 222);
-    const sf::Color STRIPE(228, 140, 72);
-    const sf::Color OUTLINE(76, 46, 38);
-    const sf::Color PINK(255, 156, 172);
-    const sf::Color BLUSH(255, 128, 148, 110);
-    const sf::Color PUPIL(48, 34, 42);
-    constexpr float LINE = 7.0f;
-
-    // Filled ellipse with an even outline: a dark ellipse, then the fill inset
-    // by the outline width (smooth on both axes, unlike a stroked shape)
-    void drawEllipse(sf::RenderTarget& rt, sf::Vector2f center, sf::Vector2f radii,
-                     sf::Color fill, float outline = LINE) {
-        sf::CircleShape shape(1.0f, 96);
-        shape.setOrigin({1.0f, 1.0f});
-        shape.setPosition(center);
-        if (outline > 0.0f) {
-            shape.setScale(radii + sf::Vector2f(outline, outline) / 2.0f);
-            shape.setFillColor(OUTLINE);
-            rt.draw(shape);
-        }
-        shape.setScale(radii - sf::Vector2f(outline, outline) / 2.0f);
-        shape.setFillColor(fill);
-        rt.draw(shape);
-    }
-
-    // Clears a rectangle back to transparent (to cut shapes in half)
-    void eraseRect(sf::RenderTarget& rt, sf::Vector2f position, sf::Vector2f size) {
-        sf::RectangleShape cut(size);
-        cut.setPosition(position);
-        cut.setFillColor(sf::Color::Transparent);
-        rt.draw(cut, sf::RenderStates(sf::BlendNone));
-    }
-
-    // Thick polyline through points, as a chain of round dots
-    void drawStroke(sf::RenderTarget& rt, const std::vector<sf::Vector2f>& points,
-                    float width, sf::Color color) {
-        sf::CircleShape dot(width / 2.0f, 12);
-        dot.setOrigin({width / 2.0f, width / 2.0f});
-        dot.setFillColor(color);
-        for (std::size_t i = 0; i + 1 < points.size(); ++i) {
-            const sf::Vector2f a = points[i], b = points[i + 1];
-            const float len = std::hypot(b.x - a.x, b.y - a.y);
-            const int steps = std::max(1, static_cast<int>(len / std::max(1.0f, width * 0.08f)));
-            for (int s = 0; s <= steps; ++s) {
-                dot.setPosition(a + (b - a) * (static_cast<float>(s) / steps));
-                rt.draw(dot);
-            }
-        }
-    }
-
-    void drawTriangle(sf::RenderTarget& rt, sf::Vector2f a, sf::Vector2f b, sf::Vector2f c, sf::Color fill) {
-        sf::ConvexShape tri(3);
-        tri.setPoint(0, a);
-        tri.setPoint(1, b);
-        tri.setPoint(2, c);
-        tri.setFillColor(fill);
-        rt.draw(tri);
-    }
-
-    // Arc of an ellipse from angle a0 to a1 (radians), as points
-    std::vector<sf::Vector2f> arc(sf::Vector2f center, sf::Vector2f radii, float a0, float a1, int n = 16) {
-        std::vector<sf::Vector2f> pts;
-        for (int i = 0; i <= n; ++i) {
-            const float a = a0 + (a1 - a0) * i / n;
-            pts.push_back(center + sf::Vector2f(std::cos(a) * radii.x, std::sin(a) * radii.y));
-        }
-        return pts;
-    }
-
-    template <typename DrawFn>
-    bool renderPart(sf::Vector2u size, sf::Texture& out, DrawFn draw) {
-        sf::RenderTexture rt;
-        if (!rt.resize(size)) return false;
-        rt.clear(sf::Color::Transparent);
-        draw(rt);
-        rt.display();
-        return textureFromImage(rt.getTexture().copyToImage(), out);
-    }
 }
+
+using namespace ShapeArt;
 
 // =============================================================================
 // Loading
@@ -310,7 +198,7 @@ void CatRig::buildBuiltInCat() {
     };
 
     // Body: small round chibi body with a cream chest and toe-bean paws
-    renderPart({230, 206}, m_parts[Body].texture, [](sf::RenderTarget& rt) {
+    render({230, 206}, m_parts[Body].texture, [](sf::RenderTarget& rt) {
         drawEllipse(rt, {115, 108}, {92, 78}, FUR);
         drawEllipse(rt, {115, 124}, {50, 58}, FUR_LIGHT, 0.0f);             // Chest
         for (float x : {82.0f, 148.0f}) {                                   // Front paws
@@ -324,7 +212,7 @@ void CatRig::buildBuiltInCat() {
     // Tail: two segments so the tip can lag behind the base. The base leans out
     // to the right and the tip curls back up. The base is drawn over the tip,
     // and its top end has fill but no outline, so the joint looks seamless.
-    renderPart({70, 180}, m_parts[Tail].texture, [](sf::RenderTarget& rt) {
+    render({70, 180}, m_parts[Tail].texture, [](sf::RenderTarget& rt) {
         drawStroke(rt, {{35, 168}, {35, 26}}, 46.0f, OUTLINE);
         drawStroke(rt, {{35, 168}, {35, 6}}, 34.0f, FUR);
         drawStroke(rt, {{22, 118}, {48, 118}}, 9.0f, STRIPE);
@@ -334,7 +222,7 @@ void CatRig::buildBuiltInCat() {
     m_parts[Tail].restRotation = 55.0f;
     m_parts[Tail].z = 1;
 
-    renderPart({70, 136}, m_parts[TailTip].texture, [](sf::RenderTarget& rt) {
+    render({70, 136}, m_parts[TailTip].texture, [](sf::RenderTarget& rt) {
         drawStroke(rt, {{35, 124}, {35, 25}}, 46.0f, OUTLINE);
         drawStroke(rt, {{35, 124}, {35, 25}}, 34.0f, FUR);
         drawStroke(rt, {{22, 88}, {48, 88}}, 9.0f, STRIPE);
@@ -345,7 +233,7 @@ void CatRig::buildBuiltInCat() {
     m_parts[TailTip].z = 0;
 
     // Head: big and round (chibi), tabby stripes, blush, button nose, ω mouth
-    renderPart({290, 250}, m_parts[Head].texture, [](sf::RenderTarget& rt) {
+    render({290, 250}, m_parts[Head].texture, [](sf::RenderTarget& rt) {
         drawEllipse(rt, {145, 132}, {124, 100}, FUR);
         drawStroke(rt, {{131, 46}, {135, 72}}, 9.0f, STRIPE);              // Forehead stripes
         drawStroke(rt, {{145, 42}, {145, 76}}, 9.0f, STRIPE);
@@ -372,9 +260,9 @@ void CatRig::buildBuiltInCat() {
             drawTriangle(rt, {28, 96}, {70, 96}, {49 + lean * 0.8f, 32}, PINK);
         };
     };
-    renderPart({100, 104}, m_parts[EarLeft].texture, ear(-12.0f));
+    render({100, 104}, m_parts[EarLeft].texture, ear(-12.0f));
     setPart(EarLeft, {66, 66}, {49, 92});
-    renderPart({100, 104}, m_parts[EarRight].texture, ear(12.0f));
+    render({100, 104}, m_parts[EarRight].texture, ear(12.0f));
     setPart(EarRight, {224, 66}, {49, 92});
 
     // Eyes: big and sparkly. Whites, pupils (with two highlights), half and
@@ -383,12 +271,12 @@ void CatRig::buildBuiltInCat() {
     const sf::Vector2f eyesPivot{110, 48}, eyesAttach{145, 124};
     const sf::Vector2f eyeL{58, 48}, eyeR{162, 48};
 
-    renderPart(eyesSize, m_parts[Eyes].texture, [&](sf::RenderTarget& rt) {
+    render(eyesSize, m_parts[Eyes].texture, [&](sf::RenderTarget& rt) {
         for (sf::Vector2f c : {eyeL, eyeR}) drawEllipse(rt, c, {31, 36}, sf::Color::White, 5.5f);
     });
     setPart(Eyes, eyesAttach, eyesPivot);
 
-    renderPart(eyesSize, m_parts[Pupils].texture, [&](sf::RenderTarget& rt) {
+    render(eyesSize, m_parts[Pupils].texture, [&](sf::RenderTarget& rt) {
         for (sf::Vector2f c : {eyeL, eyeR}) {
             drawEllipse(rt, c + sf::Vector2f(0, 4), {19, 24}, PUPIL, 0.0f);
             drawEllipse(rt, c + sf::Vector2f(-7, -6), {7.5f, 7.5f}, sf::Color::White, 0.0f);
@@ -397,7 +285,7 @@ void CatRig::buildBuiltInCat() {
     });
     setPart(Pupils, eyesPivot, eyesPivot);
 
-    renderPart(eyesSize, m_parts[EyesHalf].texture, [&](sf::RenderTarget& rt) {
+    render(eyesSize, m_parts[EyesHalf].texture, [&](sf::RenderTarget& rt) {
         for (sf::Vector2f c : {eyeL, eyeR}) {
             drawEllipse(rt, c + sf::Vector2f(0, 6), {31, 28}, sf::Color::White, 5.5f);
             drawEllipse(rt, c + sf::Vector2f(0, 12), {18, 18}, PUPIL, 0.0f);
@@ -410,7 +298,7 @@ void CatRig::buildBuiltInCat() {
     });
     setPart(EyesHalf, eyesAttach, eyesPivot);
 
-    renderPart(eyesSize, m_parts[EyesClosed].texture, [&](sf::RenderTarget& rt) {
+    render(eyesSize, m_parts[EyesClosed].texture, [&](sf::RenderTarget& rt) {
         for (sf::Vector2f c : {eyeL, eyeR}) {
             drawStroke(rt, arc(c + sf::Vector2f(0, -2), {24, 16}, 0.15f, PI - 0.15f), 6.5f, OUTLINE);
         }
@@ -420,7 +308,7 @@ void CatRig::buildBuiltInCat() {
     // Umbrella held at the body's right edge, clear of the face. The canopy
     // spans the image width (rain hits are worked out from the image bounds)
     // and sits off-center over the handle so it still covers the big head.
-    renderPart({360, 400}, m_parts[Umbrella].texture, [](sf::RenderTarget& rt) {
+    render({360, 400}, m_parts[Umbrella].texture, [](sf::RenderTarget& rt) {
         drawStroke(rt, arc({244, 384}, {18, 14}, 0.0f, PI), 12.0f, OUTLINE);   // Hook
         drawEllipse(rt, {180, 110}, {170, 102}, sf::Color(150, 205, 240), 8.0f);
         drawEllipse(rt, {180, 110}, {56, 98}, sf::Color(205, 232, 250), 0.0f); // Middle panel

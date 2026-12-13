@@ -8,7 +8,6 @@
 // ============================================================================
 namespace Config {
     const std::string CAT_RIG_FOLDER          = "assets/cat"; // Optional custom art (rig.ini + part PNGs); built-in cat if absent
-    const std::string CLOCK_SPRITE_PATH       = "assets/animations/clock.png";
 
     const std::string SINGLE_AUDIO_FALLBACK   = "assets/music.mp3";
     const std::string FONT_PATH               = "assets/fonts/Comfortaa.ttf";

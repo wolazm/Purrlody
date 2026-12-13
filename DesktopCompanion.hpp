@@ -43,6 +43,9 @@ private:
     // Rendering & Physics Updates
     void updateAnimation(float dt);
     void resizeSceneBuffer();
+    void resizeClockBuffer();
+    bool resizeBuffer(sf::RenderTexture& buffer, sf::Vector2f logicalSize, float scale);
+    void presentBuffer(sf::RenderTexture& buffer, sf::RenderWindow& window, sf::Vector2f logicalSize);
     void drawCat();
     bool isUserIdle() const;
     void updateMarqueeText();
@@ -127,6 +130,8 @@ private:
     sf::Texture                m_clockTexture;
     std::optional<sf::Sprite>  m_clockSprite;
     std::optional<sf::Text>    m_clockText;
+    sf::FloatRect              m_clockTextArea;   // Chalkboard on the sign, logical units
+    sf::RenderTexture          m_clockBuffer;     // Clean-edge drawing, like m_sceneBuffer
     std::string                m_clockSignString; // Cached to skip redundant text re-layout
 
     // User Settings (settings.ini, reloaded automatically when edited)

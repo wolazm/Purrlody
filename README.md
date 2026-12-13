@@ -2,7 +2,7 @@
 
 A cozy desktop cat for Windows that lives on your screen and grooves to your music. It comes with a Pomodoro clock, live weather, and media controls for whatever you're listening to. Built in C++17 with **SFML 3**, **Win32 Layered Windows**, **WinINet HTTPS networking**, and the **OpenWeatherMap API**.
 
-The cat is drawn entirely in code: a chubby orange tabby with big sparkly eyes. No image files are needed for it.
+All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkly eyes, and its cat-face clock sign), so the app needs no image files.
 
 ---
 
@@ -10,7 +10,7 @@ The cat is drawn entirely in code: a chubby orange tabby with big sparkly eyes. 
 
 * **Dual-Window Architecture**:
   * **Main Companion Window**: Displays the cat with smooth, code-driven animation, audio visualizer beat effects, weather interactions, and media player controls.
-  * **Pomodoro Clock Window**: A separate, independently draggable window that displays real-time clock output or operates as a Pomodoro focus/break timer.
+  * **Pomodoro Clock Window**: A separate, independently draggable cat-face chalkboard sign that shows the time, or works as a Pomodoro focus/break timer.
 * **Live Weather Integration**: Connects asynchronously to the **OpenWeatherMap API** via native WinINet HTTPS requests to fetch local temperatures and weather conditions. When it rains, the cat holds up an umbrella.
 * **A Living Cat**: The cat is built from separate parts (body, head, ears, eyes, tail) that code animates at up to 60 fps. Its motion runs on springs, so everything eases, bounces and settles softly. It breathes, sways its tail, blinks (and now and then gives a slow, contented cat blink), twitches its ears, tilts its head toward your cursor and follows it with its eyes, and dozes off when you've been away from the PC for 5 minutes.
 * **Reacts to Any Music on Your PC**:
@@ -34,12 +34,13 @@ The cat is drawn entirely in code: a chubby orange tabby with big sparkly eyes. 
 ```text
 Purrlody/
 ├── Config.hpp            # Build-time constants (asset paths, scale, frame rates) and enums
-├── CatRig.hpp/.cpp       # The cat: its built-in art, all its motion, and optional rig.ini loading
+├── CatRig.hpp/.cpp       # The cat: its parts, all its motion, and optional rig.ini loading
+├── ShapeArt.hpp/.cpp     # Built-in artwork drawn in code: shared palette, shape helpers, the clock sign
 ├── Settings.hpp/.cpp     # User settings: load/save %APPDATA%\Purrlody\settings.ini
 ├── Tray.hpp/.cpp         # Tray icon + menu, global hotkeys, "Start with Windows"
 ├── SettingsWindow.hpp/.cpp # Native settings form (opened from the tray)
 ├── Particles.hpp         # Flower, Sparkle, Raindrop, and RainSplash structs
-├── Utils.hpp             # Win32, WinINet, JSON parsing, and flood-fill declarations
+├── Utils.hpp             # Win32, WinINet and JSON parsing declarations
 ├── Utils.cpp             # Utility implementations (API queries, media keys, transparency keying)
 ├── AudioMonitor.hpp/.cpp # WASAPI loopback capture of system audio for beat detection
 ├── DesktopCompanion.hpp  # Main application class declaration and state management
@@ -49,8 +50,6 @@ Purrlody/
 ├── assets/
 │   ├── cat/
 │   │   └── rig.example.ini # Template for optional custom art (see The Cat)
-│   ├── animations/
-│   │   └── clock.png     # Optional Pomodoro clock background
 │   ├── fonts/
 │   │   └── Comfortaa.ttf
 │   └── music/            # Drop your custom .mp3 / .wav audio files here
@@ -61,7 +60,7 @@ Purrlody/
 
 ## The Cat
 
-The cat is a puppet made of separate parts (body, head, ears, eyes, pupils, a two-part tail and an umbrella), and code moves the parts every frame. Its look is drawn in code from outlined shapes once at startup, in `CatRig::buildBuiltInCat`. Its colours are constants at the top of that section (`FUR`, `STRIPE`, `BLUSH`...), so a different coat is a small code change.
+The cat is a puppet made of separate parts (body, head, ears, eyes, pupils, a two-part tail and an umbrella), and code moves the parts every frame. Its look is drawn in code from outlined shapes once at startup, in `CatRig::buildBuiltInCat`. The colours are shared constants in `ShapeArt.hpp` (`FUR`, `STRIPE`, `BLUSH`...), so a different coat is a small code change. The Pomodoro clock sign is drawn the same way, in `ShapeArt::drawClockSign`.
 
 ### Optional: custom art
 
@@ -86,8 +85,6 @@ Any part except the body can be left out. Its motion is simply skipped.
 * Give every part a **dark outline** and a transparent background. Edges are cut out sharply on screen, and a dark outline hides any stair-stepping.
 * Where parts meet (neck, ear bases, tail joint), let the part underneath **extend past the seam**, so no gap opens up when the parts rotate.
 * Keep the outline and fill colours on separate layers in your drawing app. That makes coat variants (tabby, black, calico) a recolour rather than a redraw.
-
-**`clock.png`** (optional, in `assets/animations/`) is the Pomodoro clock background. It's scaled to 260 px wide, and the time is drawn centered at 28% of its height. Draw it on a white or light-gray background; light pixels connected to the edges are keyed out.
 
 ---
 
@@ -204,7 +201,7 @@ The cat reacts to **any** audio playing on your PC, whichever source is selected
 * **Left Click + Drag**: Drag the cat or the clock window anywhere across your screens. Positions are remembered.
 * **Click the Cat**: It squishes, closes its eyes happily, and blooms flower particles.
 * **Hover Over the Cat**: Displays audio media controls (Play/Pause, Previous, Next).
-* **Click the Clock Sign**: Toggle Pomodoro Timer modes:
+* **Click the Clock's Chalkboard**: Toggle Pomodoro Timer modes:
   * **Mode 1**: Real-time Digital Clock (`hh:mm AM/PM`)
   * **Mode 2**: Focus Timer (`FOCUS 25:00`, length set by `focus_minutes`)
   * **Mode 3**: Break Timer (`REST 05:00`, length set by `break_minutes`)
