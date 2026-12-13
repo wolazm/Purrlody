@@ -472,8 +472,14 @@ void CatRig::update(float dt, const Inputs& in) {
     if (m_glanceTimer <= 0.0f) {
         m_glanceTimer = uniform(1.5f, 5.0f);
         const float pick = uniform(0.0f, 1.0f);
+        const sf::Vector2f previous = m_glance;
         m_glance = (pick < 0.3f) ? sf::Vector2f{uniform(-0.15f, 0.15f), uniform(-0.1f, 0.1f)}   // Back to front
                                  : sf::Vector2f{uniform(-1.0f, 1.0f), uniform(-0.6f, 0.5f)};
+
+        // A big change of gaze often comes with a blink, as in real animals
+        const sf::Vector2f shift = m_glance - previous;
+        if (std::hypot(shift.x, shift.y) > 0.8f && m_attention < 0.5f && uniform(0.0f, 1.0f) < 0.55f)
+            m_blinkTimer = 0.0f;
         m_curiousTilt = (!in.raining && uniform(0.0f, 1.0f) < 0.2f)
                             ? ((uniform(0.0f, 1.0f) < 0.5f) ? -1.0f : 1.0f) * uniform(9.0f, 13.0f)
                             : uniform(-2.5f, 2.5f);
@@ -630,9 +636,21 @@ void CatRig::update(float dt, const Inputs& in) {
             lookTarget = glanceEyes + (cursorEyes - glanceEyes) * m_attention;
         }
     }
-    m_look.x = approach(m_look.x, lookTarget.x, 14.0f, dt);
-    m_look.y = approach(m_look.y, lookTarget.y, 14.0f, dt);
-    m_pose[Pupils].offset = m_look;
+    // Tiny flicks while holding a look keep the eyes alive (not while dozing)
+    m_microTimer -= dt;
+    if (m_microTimer <= 0.0f) {
+        m_microTimer = uniform(0.25f, 0.9f);
+        m_microFlick = sf::Vector2f{uniform(-0.8f, 0.8f), uniform(-0.5f, 0.5f)} * awake;
+    }
+    lookTarget += m_microFlick;
+
+    // A stiff, slightly bouncy spring: a new look is reached in one quick jump
+    // with a hint of overshoot, then the eyes hold still, the way real eyes
+    // move. A moving cursor is followed smoothly, with a quick catch-up when
+    // it gets ahead
+    m_eyeX.update(lookTarget.x, 900.0f, 37.0f, dt);
+    m_eyeY.update(lookTarget.y, 900.0f, 37.0f, dt);
+    m_pose[Pupils].offset = {std::clamp(m_eyeX.value, -11.0f, 11.0f), std::clamp(m_eyeY.value, -7.0f, 7.0f)};
 
     // Umbrella: gentle sway in the wind
     m_pose[Umbrella].visible = in.raining;

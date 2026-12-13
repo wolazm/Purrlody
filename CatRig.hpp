@@ -132,12 +132,14 @@ private:
     float m_petTimer      = 0.0f;      // Happy closed eyes after a pet
     float m_energy        = 0.0f;      // Music energy, eased so changes blend in
     float m_sleepAmount   = 0.0f;      // Eases 0 (awake) .. 1 (asleep)
-    sf::Vector2f m_look;               // Current pupil offset, eased toward the target
+    sf::Vector2f m_microFlick;         // Tiny gaze offset while holding a look, art px
+    float m_microTimer    = 0.5f;      // Until the next tiny flick
 
     Spring m_squash;                   // Body squash (-) / stretch (+)
     Spring m_headBob;                  // Head dip, art px (+ = down)
     Spring m_headTilt;                 // Degrees
     Spring m_headSide;                 // Sideways lean toward where it looks, art px
+    Spring m_eyeX, m_eyeY;             // Pupil offset, art px: quick jumps that settle
     Spring m_bodyLean;                 // Degrees, around the feet
     Spring m_earLeft, m_earRight;      // Degrees
     std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
