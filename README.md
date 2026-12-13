@@ -25,7 +25,7 @@ A cozy desktop cat for Windows that lives on your screen and grooves to your mus
 * **Tray Icon & Settings**: A system tray icon with media controls, show/hide, "Start with Windows", and quit, plus a **Settings** window for weather, music, hotkeys, and Pomodoro options. Changes apply instantly; window positions are remembered (see [Settings](#settings-settingsini)).
 * **High-DPI Aware**: Renders sharply at any Windows display scale (125%, 150%, 200%...). Windows resize to match each monitor's scaling, including when dragged between monitors with different settings.
 * **Native Win32 Transparency & Dragging**: Uses Chroma Keying (`LWA_COLORKEY`) for borderless transparency and forwards window drag events to the OS via `WM_NCLBUTTONDOWN`.
-* **Clean Edges on Moving Parts**: The cat is drawn smoothly into an offscreen buffer, then a small shader cuts it out with a hard edge, so rotating parts never leave a pink fringe from the colour-key transparency.
+* **Clean Edges**: The whole window (cat, text, buttons, particles) is drawn smoothly into an offscreen buffer, then a small shader cuts it out with a hard edge, so nothing gets a pink fringe from the colour-key transparency.
 
 ---
 

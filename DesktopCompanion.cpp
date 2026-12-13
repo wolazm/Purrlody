@@ -206,7 +206,7 @@ bool DesktopCompanion::initialize() {
     // scale of the monitor it actually landed on
     placeWindows();
     updateDpiScales();
-    resizeCatBuffer();
+    resizeSceneBuffer();
     refreshClockTextStyle();
 
     // Pick random initial track if playlist is non-empty
@@ -464,7 +464,7 @@ void DesktopCompanion::dragWindow(sf::RenderWindow& window, std::optional<sf::Ve
 void DesktopCompanion::updateDpiScales() {
     if (fitWindowToDpi(m_window, m_mainLogicalSize, m_mainScale)) {
         updateMarqueeText();     // Re-rasterize text at the new size
-        resizeCatBuffer();       // Re-render the cat at the new resolution
+        resizeSceneBuffer();       // Re-render the scene at the new resolution
         m_mainDirty = true;
     }
     if (m_clockWindow.isOpen() && fitWindowToDpi(m_clockWindow, m_clockLogicalSize, m_clockScale)) {
@@ -710,7 +710,7 @@ void DesktopCompanion::drawCircle(sf::Vector2f center, float radius, sf::Color c
     m_circleBrush.setOrigin({radius, radius});
     m_circleBrush.setPosition(center);
     m_circleBrush.setFillColor(color);
-    m_window.draw(m_circleBrush);
+    m_target->draw(m_circleBrush);
 }
 
 /**
@@ -1317,9 +1317,8 @@ void DesktopCompanion::updateAnimation(float dt) {
         flower.position.y -= 28.0f * dt;
         flower.rotation   += 35.0f * dt;
 
-        if (progress > 0.4f) {
-            flower.alpha = 255.0f * (1.0f - (progress - 0.4f) / 0.6f);
-        }
+        // No alpha fade: the window has no partial transparency, so the flower
+        // shrinks away instead (the sine scale above reaches zero at the end)
         return flower.lifetime <= 0.0f;
     });
 
@@ -1336,51 +1335,30 @@ void DesktopCompanion::updateAnimation(float dt) {
 // =============================================================================
 
 /**
- *  Sizes the cat's offscreen buffer to the window's physical resolution, so
- * the cat renders at full sharpness at any display scale.
+ *  Sizes the main window's offscreen buffer to its physical resolution, so
+ * everything renders at full sharpness at any display scale. The buffer uses
+ * the same logical-unit view as the window, so drawing code works on either.
  */
-void DesktopCompanion::resizeCatBuffer() {
-    const sf::Vector2f logical = m_cat.canvasSize() * Config::SCALE_FACTOR;
-    const sf::Vector2u physical = scaledSize(logical, m_mainScale);
-    if (m_catBuffer.getSize() == physical) return;
+void DesktopCompanion::resizeSceneBuffer() {
+    const sf::Vector2u physical = scaledSize(m_mainLogicalSize, m_mainScale);
+    if (m_sceneBuffer.getSize() == physical) return;
 
-    if (!m_catBuffer.resize(physical)) {
-        std::cerr << "[Error] Couldn't create the cat's render buffer" << std::endl;
+    if (!m_sceneBuffer.resize(physical)) {
+        std::cerr << "[Error] Couldn't create the render buffer; edges may show a pink fringe" << std::endl;
         return;
     }
-    m_catBuffer.setSmooth(false); // Copied 1:1 into the window
-    m_catBuffer.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, m_cat.canvasSize())));
+    m_sceneBuffer.setSmooth(false); // Copied 1:1 into the window
+    m_sceneBuffer.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, m_mainLogicalSize)));
     m_mainDirty = true;
 }
 
 /**
- *  Draws the cat smoothly into its buffer, then into the window with hard
- * edges (see the edge shader in initialize()).
+ *  Draws the cat (art pixels at SCALE_FACTOR, below the top padding).
  */
 void DesktopCompanion::drawCat() {
-    const sf::Vector2f logical = m_cat.canvasSize() * Config::SCALE_FACTOR;
-    const sf::Vector2u bufferSize = m_catBuffer.getSize();
-
-    if (bufferSize.x == 0 || bufferSize.y == 0) {
-        // No buffer: draw straight into the window (edges may show a faint fringe)
-        sf::RenderStates states;
-        states.transform.translate({0.0f, Config::TOP_PADDING}).scale({Config::SCALE_FACTOR, Config::SCALE_FACTOR});
-        m_cat.draw(m_window, states);
-        return;
-    }
-
-    m_catBuffer.clear(sf::Color::Transparent);
-    m_cat.draw(m_catBuffer, sf::RenderStates::Default);
-    m_catBuffer.display();
-
-    sf::Sprite buffer(m_catBuffer.getTexture());
-    buffer.setPosition({0.0f, Config::TOP_PADDING});
-    buffer.setScale({logical.x / static_cast<float>(bufferSize.x), logical.y / static_cast<float>(bufferSize.y)});
-    if (m_hasEdgeShader) {
-        m_window.draw(buffer, sf::RenderStates(&m_edgeShader));
-    } else {
-        m_window.draw(buffer);
-    }
+    sf::RenderStates states;
+    states.transform.translate({0.0f, Config::TOP_PADDING}).scale({Config::SCALE_FACTOR, Config::SCALE_FACTOR});
+    m_cat.draw(*m_target, states);
 }
 
 /**
@@ -1418,7 +1396,7 @@ void DesktopCompanion::drawSparkle(const Sparkle& sparkle) {
         noteHead.setRotation(sf::radians(-0.35f + sway));
         noteHead.setPosition(sparkle.position);
         noteHead.setFillColor(noteColor);
-        m_window.draw(noteHead);
+        m_target->draw(noteHead);
 
         // Stem rising from the right edge of the head (origin at its bottom-right)
         const sf::Vector2f stemBase = sparkle.position + sf::Vector2f(headRadius * 1.15f, 0.0f);
@@ -1428,7 +1406,7 @@ void DesktopCompanion::drawSparkle(const Sparkle& sparkle) {
         stem.setRotation(sf::radians(stemTilt));
         stem.setPosition(stemBase);
         stem.setFillColor(noteColor);
-        m_window.draw(stem);
+        m_target->draw(stem);
 
         // Flag hanging from the top of the stem
         const sf::Vector2f stemTop = stemBase + sf::Vector2f(std::sin(stemTilt), -std::cos(stemTilt)) * stemHeight;
@@ -1436,7 +1414,7 @@ void DesktopCompanion::drawSparkle(const Sparkle& sparkle) {
         flag.setRotation(sf::radians(0.9f + sway));
         flag.setPosition(stemTop - sf::Vector2f(stemWidth, 0.0f));
         flag.setFillColor(noteColor);
-        m_window.draw(flag);
+        m_target->draw(flag);
     }
     // Later phase: pop into a spinning star
     else {
@@ -1461,7 +1439,7 @@ void DesktopCompanion::drawSparkle(const Sparkle& sparkle) {
         m_starShape.setFillColor(starCol);
         m_starShape.setRotation(sf::degrees(sparkle.wigglePhase * 40.0f));
 
-        m_window.draw(m_starShape);
+        m_target->draw(m_starShape);
     }
 }
 
@@ -1636,7 +1614,18 @@ void DesktopCompanion::render(bool redrawMain) {
     // -------------------------------------------------------------------------
     if (!redrawMain || !m_settings.showCat) return;
     m_mainDirty = false;
-    m_window.clear(Config::CHROMA_KEY);
+
+    // Everything is drawn smoothly into the scene buffer, then copied into the
+    // window through the edge shader: every pixel ends up either fully opaque
+    // or exactly the transparency key, so soft edges can't tint pink
+    const bool buffered = m_sceneBuffer.getSize().x > 0 && m_sceneBuffer.getSize().y > 0;
+    if (buffered) {
+        m_target = &m_sceneBuffer;
+        m_sceneBuffer.clear(sf::Color::Transparent);
+    } else {
+        m_target = &m_window;
+        m_window.clear(Config::CHROMA_KEY);
+    }
 
     // Draw the cat
     drawCat();
@@ -1663,7 +1652,7 @@ void DesktopCompanion::render(bool redrawMain) {
                 ++v;
             }
         }
-        m_window.draw(m_rainVertices);
+        m_target->draw(m_rainVertices);
     }
 
     // Draw rain splash droplets
@@ -1678,7 +1667,7 @@ void DesktopCompanion::render(bool redrawMain) {
 
     // Draw marquee music/weather ticker text
     if (m_trackText && m_sourcePlaying) {
-        m_window.draw(*m_trackText);
+        m_target->draw(*m_trackText);
     }
 
     // Draw pet blooming flower particles
@@ -1688,22 +1677,37 @@ void DesktopCompanion::render(bool redrawMain) {
 
     // Draw hovering media controls UI on mouse-over
     if (m_isHovered) {
-        m_window.draw(m_prevBg);
-        m_window.draw(m_prevTriangle);
-        m_window.draw(m_prevBar);
+        m_target->draw(m_prevBg);
+        m_target->draw(m_prevTriangle);
+        m_target->draw(m_prevBar);
 
-        m_window.draw(m_playBg);
+        m_target->draw(m_playBg);
         if (m_sourcePlaying) {
-            m_window.draw(m_pauseBar1);
-            m_window.draw(m_pauseBar2);
+            m_target->draw(m_pauseBar1);
+            m_target->draw(m_pauseBar2);
         } else {
-            m_window.draw(m_playIcon);
+            m_target->draw(m_playIcon);
         }
 
-        m_window.draw(m_nextBg);
-        m_window.draw(m_nextTriangle);
-        m_window.draw(m_nextBar);
+        m_target->draw(m_nextBg);
+        m_target->draw(m_nextTriangle);
+        m_target->draw(m_nextBar);
     }
 
+    if (buffered) {
+        m_sceneBuffer.display();
+        m_window.clear(Config::CHROMA_KEY);
+
+        const sf::Vector2u size = m_sceneBuffer.getSize();
+        sf::Sprite scene(m_sceneBuffer.getTexture());
+        scene.setScale({m_mainLogicalSize.x / static_cast<float>(size.x),
+                        m_mainLogicalSize.y / static_cast<float>(size.y)});
+        if (m_hasEdgeShader) {
+            m_window.draw(scene, sf::RenderStates(&m_edgeShader));
+        } else {
+            m_window.draw(scene);
+        }
+        m_target = &m_window;
+    }
     m_window.display();
 }

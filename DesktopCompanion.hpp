@@ -42,7 +42,7 @@ private:
 
     // Rendering & Physics Updates
     void updateAnimation(float dt);
-    void resizeCatBuffer();
+    void resizeSceneBuffer();
     void drawCat();
     bool isUserIdle() const;
     void updateMarqueeText();
@@ -112,10 +112,12 @@ private:
     float                      m_clockScale = 1.0f;
 
     // Textures & Sprites
-    // The cat: parts moved by code, drawn smoothly into a buffer, then cut out
-    // with a hard edge (the window's colour-key transparency has no partial alpha)
+    // The cat: parts moved by code. The whole main window is drawn smoothly into
+    // a buffer, then cut out with a hard edge, because the window's colour-key
+    // transparency has no partial alpha (soft edges would show as a pink fringe)
     CatRig                     m_cat;
-    sf::RenderTexture          m_catBuffer;
+    sf::RenderTexture          m_sceneBuffer;
+    sf::RenderTarget*          m_target = &m_window;  // Where drawing goes this frame (the buffer, or the window as a fallback)
     sf::Shader                 m_edgeShader;
     bool                       m_hasEdgeShader = false;
     bool                       m_beatThisFrame = false;
