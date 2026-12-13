@@ -113,6 +113,8 @@ private:
     float m_slowBlinkTimer = 20.0f;    // Until the next contented slow blink
     float m_slowBlinkPhase = -1.0f;
     float m_earTimer      = 5.0f;
+    float m_tailPhase     = 0.0f;      // Sway phase; advances at a drifting speed
+    float m_tipFlickTimer = 4.0f;      // Until the tail tip's next little flick
     float m_petTimer      = 0.0f;      // Happy closed eyes after a pet
     float m_energy        = 0.0f;      // Music energy, eased so changes blend in
     float m_sleepAmount   = 0.0f;      // Eases 0 (awake) .. 1 (asleep)

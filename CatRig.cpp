@@ -238,7 +238,7 @@ void CatRig::buildBuiltInCat() {
     // Resting S: the base leans out, the middle curves up, the tip hooks back out
     struct TailSegment { float length, restRotation; bool stripe; };
     const TailSegment shape[TAIL_SEGMENTS] = {
-        {64.0f,  48.0f, true},
+        {64.0f,  46.0f, true},
         {26.0f, -11.0f, false},
         {26.0f, -13.0f, true},
         {26.0f, -11.0f, false},
@@ -273,7 +273,7 @@ void CatRig::buildBuiltInCat() {
         });
 
         // The base hangs off the body; each next segment sits on the previous one's top joint
-        setPart(seg.part, (i == 0) ? sf::Vector2f{182, 150} : sf::Vector2f{cx, pad}, {cx, pivotY});
+        setPart(seg.part, (i == 0) ? sf::Vector2f{176, 150} : sf::Vector2f{cx, pad}, {cx, pivotY});
         m_parts[seg.part].restRotation = seg.restRotation;
         m_parts[seg.part].z = 1;
         if (i > 0) m_parts[seg.part].parent = TAIL_PARTS[i - 1];
@@ -443,18 +443,38 @@ void CatRig::update(float dt, const Inputs& in) {
     m_pose[Head].rotation = m_headTilt.value;
     m_pose[Head].offset   = {0.0f, std::clamp(m_headBob.value, -12.0f, 22.0f)};
 
-    // Tail: a wave rolls from base to tip. Each joint bends the same lazy way a
-    // little later than the one before, so at any moment the bends alternate
-    // along the tail and it swishes in an S instead of swinging as one piece.
-    // Joints further out are looser, so the tip flicks.
+    // Tail: a wave rolls from base to tip, so it swishes in an S. What makes it
+    // feel alive rather than mechanical:
+    //  - the sway speed drifts, so the rhythm is never quite regular
+    //  - the base moves lazily and little; each joint further out lags more and
+    //    swings more, so the end trails behind and whips
+    //  - joints further out are softer, bouncier springs (follow-through)
+    //  - the tip has a life of its own: its hook slowly curls and uncurls, and
+    //    now and then it gives a quick flick (more often to music)
     const float tailAmp = 1.0f - 0.8f * sleep;
+    m_tailPhase += dt * (1.35f + 0.35f * std::sin(t * 0.23f) + 0.15f * std::sin(t * 0.61f)) * (1.0f - 0.5f * sleep);
+    const float ph = m_tailPhase;
+
+    m_tipFlickTimer -= dt;
+    if (m_tipFlickTimer <= 0.0f) {
+        m_tipFlickTimer = in.musicActive ? uniform(1.2f, 3.0f) : uniform(2.5f, 7.0f);
+        if (sleep < 0.5f) {
+            const float dir = (uniform(0.0f, 1.0f) < 0.5f) ? -1.0f : 1.0f;
+            m_tail[TAIL_SEGMENTS - 1].kick(dir * uniform(180.0f, 260.0f));   // Flick the end...
+            m_tail[TAIL_SEGMENTS - 2].kick(-dir * uniform(60.0f, 100.0f));   // ...with a small counter-bend
+        }
+    }
+    const float curl = tailAmp * 5.0f * std::sin(t * 0.37f + 1.0f);          // Slow curl of the hook
+
     float carried = 0.0f;   // Bend of pieces a rig.ini tail doesn't have, passed on to the next
     for (int i = 0; i < TAIL_SEGMENTS; ++i) {
-        const float lag    = 0.75f * i;
-        const float amp    = (i == 0) ? 7.0f : 4.0f + 0.35f * i;
-        const float target = tailAmp * (amp * std::sin(t * 1.6f - lag) + amp * 0.3f * std::sin(t * 2.9f - lag * 1.2f))
-                           + energy * ((i == 0) ? 10.0f : 5.0f) * std::sin(t * 6.0f - lag);
-        m_tail[i].update(target, 30.0f - 1.5f * i, 6.0f - 0.4f * i, dt);
+        const float k      = static_cast<float>(i) / (TAIL_SEGMENTS - 1);   // 0 at the base .. 1 at the tip
+        const float lag    = 0.55f * i + 0.06f * i * i;
+        const float amp    = (i == 0) ? 5.0f : 2.8f + 5.0f * k * k;
+        const float target = tailAmp * (amp * std::sin(ph - lag) + amp * 0.35f * std::sin(ph * 1.83f - lag * 1.3f + 0.7f))
+                           + ((i >= TAIL_SEGMENTS - 3) ? curl : 0.0f)
+                           + energy * ((i == 0) ? 9.0f : 3.0f + 4.0f * k) * std::sin(t * 6.0f - lag);
+        m_tail[i].update(target, 30.0f - 16.0f * k, 6.0f - 3.6f * k, dt);
 
         const Part part = TAIL_PARTS[i];
         if (!m_parts[part].loaded) { carried += m_tail[i].value; continue; }
