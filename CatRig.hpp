@@ -16,10 +16,16 @@
 class CatRig {
 public:
     enum Part {
-        Tail, TailMid, TailMid2, TailTip, Body, Head, EarLeft, EarRight,
+        Tail, TailMid, TailMid2, TailMid3, TailMid4, TailMid5, TailMid6, TailTip,
+        Body, Head, EarLeft, EarRight,
         Eyes, Pupils, EyesHalf, EyesClosed, Umbrella,
         PartCount
     };
+
+    // The tail's pieces from base to tip (a rig.ini tail may use just tail and tail_tip)
+    static constexpr int  TAIL_SEGMENTS = 8;
+    static constexpr Part TAIL_PARTS[TAIL_SEGMENTS] = {
+        Tail, TailMid, TailMid2, TailMid3, TailMid4, TailMid5, TailMid6, TailTip};
 
     // What the cat reacts to, gathered by DesktopCompanion each frame
     struct Inputs {
@@ -116,6 +122,6 @@ private:
     Spring m_headBob;                  // Head dip, art px (+ = down)
     Spring m_headTilt;                 // Degrees
     Spring m_earLeft, m_earRight;      // Degrees
-    Spring m_tailBase, m_tailMid, m_tailMid2, m_tailTip;   // Degrees
+    std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
     Spring m_umbrellaSway;             // Degrees
 };

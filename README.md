@@ -60,7 +60,7 @@ Purrlody/
 
 ## The Cat
 
-The cat is a puppet made of separate parts (body, head, ears, eyes, pupils, a four-part tail and an umbrella), and code moves the parts every frame. Its look is drawn in code from outlined shapes once at startup, in `CatRig::buildBuiltInCat`. The colours are shared constants in `ShapeArt.hpp` (`FUR`, `STRIPE`, `BLUSH`...), so a different coat is a small code change. The Pomodoro clock sign is drawn the same way, in `ShapeArt::drawClockSign`.
+The cat is a puppet made of separate parts (body, head, ears, eyes, pupils, an eight-part tail and an umbrella), and code moves the parts every frame. Its look is drawn in code from outlined shapes once at startup, in `CatRig::buildBuiltInCat`. The colours are shared constants in `ShapeArt.hpp` (`FUR`, `STRIPE`, `BLUSH`...), so a different coat is a small code change. The Pomodoro clock sign is drawn the same way, in `ShapeArt::drawClockSign`.
 
 ### Optional: custom art
 
@@ -75,7 +75,7 @@ The same puppet can be skinned with image files instead, without touching the mo
 | `pupils.png` | | Both pupils only, same canvas as `eyes.png` | Follow your cursor |
 | `eyes_half.png` | | Half-closed eyes | Mid-blink and drowsy |
 | `eyes_closed.png` | | Closed eyes | Blinks, sleep, petting |
-| `tail.png`, `tail_tip.png` (+ optional `tail_mid.png`, `tail_mid2.png`) | | Tail in two (or four) pieces, each drawn straight | Sway, each piece lagging behind the one before; swish to music |
+| `tail.png`, `tail_tip.png` (+ optional `tail_mid.png` ... `tail_mid6.png`) | | Tail in two (or up to eight) pieces, each drawn straight | Sways in an S: each piece lags behind the one before; swishes to music |
 | `umbrella.png` | | Umbrella with the canopy spanning the image width | Held up while it rains; raindrops bounce off it |
 
 Any part except the body can be left out. Its motion is simply skipped.
