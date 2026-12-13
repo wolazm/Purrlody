@@ -141,6 +141,7 @@ Settings Settings::load(const fs::path& path) {
         }
         else if (key == "folder")                 { if (!value.empty()) s.musicFolder = value; }
         else if (key == "audio_threshold")        parseFloat(key, value, 0.0005f, 0.5f, s.audioThreshold);
+        else if (key == "purr_volume")            parseInt(key, value, 0, 100, s.purrVolume);
         else if (key == "play_pause")             parseHotkey(key, value, s.hotkeyPlayPause);
         else if (key == "next")                   parseHotkey(key, value, s.hotkeyNext);
         else if (key == "previous")               parseHotkey(key, value, s.hotkeyPrevious);
@@ -182,6 +183,10 @@ bool Settings::save(const fs::path& path) const {
            "folder = " << musicFolder << "\n"
            "# Raise if background noise counts as music, lower if quiet music isn't detected\n"
            "audio_threshold = " << audioThreshold << "\n"
+           "\n"
+           "[cat]\n"
+           "# How loud the cat purrs when you pet it, 0-100 (0 = silent)\n"
+           "purr_volume = " << purrVolume << "\n"
            "\n"
            "[hotkeys]\n"
            "# Ctrl+Alt+<key>, works from any app. A letter or digit, or none to disable.\n"

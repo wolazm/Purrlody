@@ -10,6 +10,7 @@
 #include "DesktopCompanion.hpp"
 #include "Utils.hpp"
 #include "ShapeArt.hpp"
+#include "PurrSound.hpp"
 #include <windows.h>
 #include <iostream>
 #include <cmath>
@@ -244,6 +245,13 @@ bool DesktopCompanion::initialize() {
     // -------------------------------------------------------------------------
     setupMediaControls();
     m_starShape.setPointCount(12);
+
+    // The purr, made once in code; looped while petting, faded in and out
+    if (PurrSound::make(m_purrBuffer)) {
+        m_purr.emplace(m_purrBuffer);
+        m_purr->setLooping(true);
+        m_purr->setVolume(0.0f);
+    }
 
     // -------------------------------------------------------------------------
     // 4. Tray Icon, Hotkeys & Background Workers
@@ -720,7 +728,8 @@ bool DesktopCompanion::isMainWindowAnimating() const {
     return m_musicActive || m_isRaining || m_mouseMovedTimer > 0.0f ||
            (m_trackText && m_sourcePlaying) ||
            !m_flowers.empty() || !m_sparkles.empty() ||
-           !m_raindrops.empty() || !m_splashes.empty() || !m_ripples.empty();
+           !m_raindrops.empty() || !m_splashes.empty() || !m_ripples.empty() ||
+           m_purrTime > 0.0f || m_purrLevel > 0.0f;
 }
 
 // =============================================================================
@@ -1108,6 +1117,10 @@ size_t DesktopCompanion::randomTrackIndex() {
  */
 void DesktopCompanion::triggerPetEffect(sf::Vector2f clickPos) {
     m_cat.pet();
+    if (m_purr && m_settings.purrVolume > 0) {
+        m_purrTime = 3.0f;   // Keeps purring a few seconds after the last pet
+        if (m_purr->getStatus() != sf::Sound::Status::Playing) m_purr->play();
+    }
 
     static const sf::Color PETAL_PALETTE[] = {
         sf::Color(255, 183, 197),
@@ -1270,6 +1283,28 @@ std::string DesktopCompanion::currentTrackLabel() const {
  * @param dt Delta time in seconds since last frame.
  */
 void DesktopCompanion::updateSystemAudio(float dt) {
+    // The purr: fades in quickly when petted, keeps going a few seconds after
+    // the last pet, then fades out and stops
+    if (m_purr) {
+        m_purrTime = std::max(0.0f, m_purrTime - dt);
+        const bool purring = m_purrTime > 0.0f && m_settings.purrVolume > 0;
+        m_purrLevel += ((purring ? 1.0f : 0.0f) - m_purrLevel) * std::min(1.0f, (purring ? 8.0f : 1.8f) * dt);
+        const bool playing = m_purr->getStatus() == sf::Sound::Status::Playing;
+        if (!purring && m_purrLevel < 0.01f) {
+            m_purrLevel = 0.0f;
+            if (playing) m_purr->stop();
+        }
+        m_purr->setVolume(m_purrLevel * static_cast<float>(m_settings.purrVolume));
+        if (playing) m_purrQuiet = 0.6f;   // Covers the tail end still in the loopback
+        else         m_purrQuiet = std::max(0.0f, m_purrQuiet - dt);
+    }
+    // The loopback hears everything played, our purr too: while it plays,
+    // hold the music detection where it was, so a purr isn't taken for music
+    if (m_purrQuiet > 0.0f) {
+        m_systemAudioActive = m_systemSoundTime > 0.4f;
+        return;
+    }
+
     if (m_systemAudio.rms() > m_settings.audioThreshold) {
         m_systemSoundTime  += dt;
         m_systemSilenceTime = 0.0f;

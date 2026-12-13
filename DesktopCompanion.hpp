@@ -197,6 +197,11 @@ private:
     TrayController                 m_tray;
 
     sf::Music                  m_music;
+    sf::SoundBuffer            m_purrBuffer;
+    std::optional<sf::Sound>   m_purr;           // Built after the buffer (a Sound needs one)
+    float                      m_purrTime  = 0.0f;   // Seconds left to purr
+    float                      m_purrLevel = 0.0f;   // Fade, 0..1
+    float                      m_purrQuiet = 0.0f;   // Seconds the loopback ignores our own purr
     bool                       m_hasAudio    = false;
     bool                       m_wasPlaying  = false;
     bool                       m_isPlaying   = false; // Cached music status, refreshed once per frame

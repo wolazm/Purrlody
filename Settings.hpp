@@ -22,6 +22,9 @@ struct Settings {
     std::string musicFolder    = "assets/music";     // UTF-8; relative to the app folder
     float       audioThreshold = 0.01f;              // System audio RMS counted as sound
 
+    // Cat
+    int         purrVolume     = 60;                 // Purr when petted, 0..100; 0 = silent
+
     // Global hotkeys: Ctrl+Alt+<key>, uppercase letter or digit; 0 = disabled
     unsigned int hotkeyPlayPause    = 'P';
     unsigned int hotkeyNext         = 'N';
