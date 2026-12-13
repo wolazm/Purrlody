@@ -186,7 +186,7 @@ bool DesktopCompanion::initialize() {
         m_clockTextArea    = sf::FloatRect(signTextArea.position * clockScale, signTextArea.size * clockScale);
         m_clockLogicalSize = {Config::CLOCK_STANDALONE_WIDTH, clockHeight};
         m_clockScale = getDpiForPoint(m_settings.clockPosition.value_or(
-                           sf::Vector2i{primaryWork.position.x + primaryWork.size.x - 1, primaryWork.position.y})) / 96.0f;
+                           primaryWork.position + primaryWork.size - sf::Vector2i{1, 1})) / 96.0f; // Default: above the cat
 
         m_clockWindow.create(sf::VideoMode(scaledSize(m_clockLogicalSize, m_clockScale)),
                              "Purrlody Clock", sf::Style::None);
@@ -398,9 +398,9 @@ void DesktopCompanion::setClockVisible(bool visible) {
 }
 
 /**
- *  Moves both windows to their saved positions, or to the default corners of the
- * work area (Cat bottom-right above the taskbar, Clock top-right) when unset
- * or no longer on any monitor.
+ *  Moves both windows to their saved positions, or to their defaults when unset
+ * or no longer on any monitor: the cat at the bottom-right of the work area
+ * (above the taskbar), the clock just above the cat.
  */
 void DesktopCompanion::placeWindows() {
     // Desktop work area (screen minus taskbar); falls back to the full primary screen
@@ -426,9 +426,19 @@ void DesktopCompanion::placeWindows() {
     place(m_window, m_settings.catPosition,
           {workArea.right - static_cast<int>(mainSize.x), workArea.bottom - static_cast<int>(mainSize.y)});
 
+    // Clock: by default just above the cat, centred on it (kept on the cat's
+    // monitor, e.g. if the cat sits at the very top of the screen)
     if (m_clockWindow.isOpen()) {
-        place(m_clockWindow, m_settings.clockPosition,
-              {workArea.right - static_cast<int>(m_clockWindow.getSize().x), workArea.top});
+        const sf::Vector2i catPos    = m_window.getPosition();
+        const sf::Vector2i catSize   = sf::Vector2i(mainSize);
+        const sf::Vector2i clockSize = sf::Vector2i(m_clockWindow.getSize());
+        const sf::IntRect  work      = getWorkAreaAt(catPos + catSize / 2);
+
+        const sf::Vector2i aboveCat{
+            std::clamp(catPos.x + (catSize.x - clockSize.x) / 2,
+                       work.position.x, std::max(work.position.x, work.position.x + work.size.x - clockSize.x)),
+            std::max(work.position.y, catPos.y - clockSize.y)};
+        place(m_clockWindow, m_settings.clockPosition, aboveCat);
     }
 }
 

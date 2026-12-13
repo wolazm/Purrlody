@@ -71,7 +71,7 @@ namespace {
         warn(key, value);
     }
 
-    // "x, y" -> position; "" -> unset (default corner)
+    // "x, y" -> position; "" -> unset (default spot)
     void parsePosition(const std::string& key, const std::string& value, std::optional<sf::Vector2i>& out) {
         if (value.empty()) { out.reset(); return; }
         const auto comma = value.find(',');
@@ -197,7 +197,7 @@ bool Settings::save(const fs::path& path) const {
            "[windows]\n"
            "show_cat = " << (showCat ? "true" : "false") << "\n"
            "show_clock = " << (showClock ? "true" : "false") << "\n"
-           "# Screen position \"x, y\"; empty = default corner. Updated when you drag a window.\n"
+           "# Screen position \"x, y\"; empty = default spot (cat bottom-right, clock above it). Updated when you drag a window.\n"
            "cat_position = " << positionText(catPosition) << "\n"
            "clock_position = " << positionText(clockPosition) << "\n";
 
