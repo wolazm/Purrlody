@@ -19,6 +19,7 @@ namespace Config {
 
     constexpr float SCALE_FACTOR              = 0.5f; // Cat art is drawn at 2x and shown at half size
     constexpr float TOP_PADDING               = 76.0f;
+    constexpr float SIDE_PADDING              = 50.0f; // Room each side of the cat for music notes and rain
     constexpr unsigned int TARGET_FPS         = 60; // Music, rain, petting, particles
     constexpr unsigned int CAT_IDLE_FPS       = 30; // Calm idle motion (breathing, tail, blinks)
     constexpr unsigned int CAT_SLEEP_FPS      = 12; // Asleep: only slow breathing

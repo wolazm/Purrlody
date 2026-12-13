@@ -170,7 +170,7 @@ bool DesktopCompanion::initialize() {
     // Window = the cat's canvas at display scale, plus top padding for the
     // floating UI/Marquee. Logical units; the real window is this times the display scale.
     const sf::Vector2f catSize = m_cat.canvasSize() * Config::SCALE_FACTOR;
-    const float windowWidth  = catSize.x;
+    const float windowWidth  = catSize.x + 2.0f * Config::SIDE_PADDING;
     const float windowHeight = catSize.y + Config::TOP_PADDING;
     m_mainLogicalSize = {windowWidth, windowHeight};
 
@@ -629,7 +629,7 @@ void DesktopCompanion::quit() {
 void DesktopCompanion::setupMediaControls() {
     // Head and ears in window units (the cat is drawn at SCALE_FACTOR below TOP_PADDING)
     const sf::FloatRect head = m_cat.headBounds();
-    const float headCenterX  = (head.position.x + head.size.x / 2.0f) * Config::SCALE_FACTOR;
+    const float headCenterX  = Config::SIDE_PADDING + (head.position.x + head.size.x / 2.0f) * Config::SCALE_FACTOR;
     const float earTopY      = Config::TOP_PADDING + head.position.y * Config::SCALE_FACTOR;
 
     const float k         = 1.3f;    // Overall button size
@@ -1319,7 +1319,7 @@ void DesktopCompanion::updateAnimation(float dt) {
 
     const float windowWidth  = m_mainLogicalSize.x;
     const float windowHeight = m_mainLogicalSize.y;
-    const float catCenterX   = m_cat.groundPoint().x * Config::SCALE_FACTOR;
+    const float catCenterX   = Config::SIDE_PADDING + m_cat.groundPoint().x * Config::SCALE_FACTOR;
 
     // -------------------------------------------------------------------------
     // Raindrop Physics & Collision Detection
@@ -1356,7 +1356,7 @@ void DesktopCompanion::updateAnimation(float dt) {
             if (const auto tip = m_cat.leafTip()) {
                 RainDrop drip;
                 drip.drip     = true;
-                drip.position = {tip->x * Config::SCALE_FACTOR, Config::TOP_PADDING + tip->y * Config::SCALE_FACTOR + 2.0f};
+                drip.position = {Config::SIDE_PADDING + tip->x * Config::SCALE_FACTOR, Config::TOP_PADDING + tip->y * Config::SCALE_FACTOR + 2.0f};
                 drip.velocity = {0.0f, 15.0f};
                 m_raindrops.push_back(drip);
             }
@@ -1374,7 +1374,7 @@ void DesktopCompanion::updateAnimation(float dt) {
         // Near drops land on the leaf (while it's up) or the cat's head, where
         // those are right now, and splash off toward the downhill side
         if (!drop.drip && drop.depth > 0.35f) {
-            if (const auto surface = m_cat.rainSurfaceY(drop.position.x / Config::SCALE_FACTOR)) {
+            if (const auto surface = m_cat.rainSurfaceY((drop.position.x - Config::SIDE_PADDING) / Config::SCALE_FACTOR)) {
                 const float surfaceY = Config::TOP_PADDING + *surface * Config::SCALE_FACTOR;
                 if (drop.position.y >= surfaceY && drop.position.y <= surfaceY + 30.0f) {
                     spawnRainSplash({drop.position.x, surfaceY}, (drop.position.x - catCenterX) * 0.8f);
@@ -1506,7 +1506,7 @@ void DesktopCompanion::updateAnimation(float dt) {
         if (mousePixel != m_lastMouse) { m_lastMouse = mousePixel; m_mouseMovedTimer = 1.5f; }
         m_mouseMovedTimer = std::max(0.0f, m_mouseMovedTimer - dt);
         const sf::Vector2f mouse = m_window.mapPixelToCoords(sf::Mouse::getPosition(m_window));
-        in.lookAt = (mouse - sf::Vector2f(0.0f, Config::TOP_PADDING)) / Config::SCALE_FACTOR;
+        in.lookAt = (mouse - sf::Vector2f(Config::SIDE_PADDING, Config::TOP_PADDING)) / Config::SCALE_FACTOR;
         in.cursorActive = m_mouseMovedTimer > 0.0f;
 
         m_cat.update(dt, in);
@@ -1593,7 +1593,7 @@ void DesktopCompanion::presentBuffer(sf::RenderTexture& buffer, sf::RenderWindow
  */
 void DesktopCompanion::drawCat() {
     sf::RenderStates states;
-    states.transform.translate({0.0f, Config::TOP_PADDING}).scale({Config::SCALE_FACTOR, Config::SCALE_FACTOR});
+    states.transform.translate({Config::SIDE_PADDING, Config::TOP_PADDING}).scale({Config::SCALE_FACTOR, Config::SCALE_FACTOR});
     m_cat.draw(*m_target, states);
 }
 
