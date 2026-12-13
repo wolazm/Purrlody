@@ -630,9 +630,10 @@ void DesktopCompanion::setupMediaControls() {
     const float headCenterX  = (head.position.x + head.size.x / 2.0f) * Config::SCALE_FACTOR;
     const float earTopY      = Config::TOP_PADDING + head.position.y * Config::SCALE_FACTOR;
 
-    const float barHalfH  = 16.0f;
-    const float barHalfW  = 52.0f;
-    const float spacing   = 34.0f;   // Play center to Prev/Next center
+    const float k         = 1.3f;    // Overall button size
+    const float barHalfH  = 16.0f * k;
+    const float barHalfW  = 52.0f * k;
+    const float spacing   = 34.0f * k;  // Play center to Prev/Next center
     const float centerX   = std::round(headCenterX);
     const float centerY   = std::round(std::max(barHalfH + 2.0f, earTopY - barHalfH + 2.0f));
     const float prevX     = centerX - spacing;
@@ -648,28 +649,28 @@ void DesktopCompanion::setupMediaControls() {
     }
     m_controlBar.setFillColor(ShapeArt::OUTLINE);
     m_controlBar.setOutlineColor(ShapeArt::FUR);
-    m_controlBar.setOutlineThickness(2.0f);
+    m_controlBar.setOutlineThickness(2.0f * k);
     m_controlBar.setPosition({centerX, centerY});
 
     // Play/Pause: a cream disc with a dark icon
-    styleButtonBg(m_playBg, 12.0f, 0.0f, {centerX, centerY});
+    styleButtonBg(m_playBg, 12.0f * k, 0.0f, {centerX, centerY});
     m_playBg.setFillColor(ShapeArt::FUR_LIGHT);
-    styleTriangle(m_playIcon, {0.0f, -6.0f}, {0.0f, 6.0f}, {10.0f, 0.0f}, {3.5f, 0.0f}, {centerX, centerY});
-    styleBar(m_pauseBar1, {3.0f, 11.0f}, {centerX - 3.0f, centerY});
-    styleBar(m_pauseBar2, {3.0f, 11.0f}, {centerX + 3.0f, centerY});
+    styleTriangle(m_playIcon, {0.0f, -6.0f * k}, {0.0f, 6.0f * k}, {10.0f * k, 0.0f}, {3.5f * k, 0.0f}, {centerX, centerY});
+    styleBar(m_pauseBar1, {3.0f * k, 11.0f * k}, {centerX - 3.0f * k, centerY});
+    styleBar(m_pauseBar2, {3.0f * k, 11.0f * k}, {centerX + 3.0f * k, centerY});
     for (sf::Shape* s : std::initializer_list<sf::Shape*>{&m_playIcon, &m_pauseBar1, &m_pauseBar2})
         s->setFillColor(ShapeArt::OUTLINE);
 
     // Previous / Next: cream icons straight on the bar (the discs are click areas)
-    styleButtonBg(m_prevBg, 14.0f, 0.0f, {prevX, centerY});
+    styleButtonBg(m_prevBg, 14.0f * k, 0.0f, {prevX, centerY});
     m_prevBg.setFillColor(ShapeArt::OUTLINE);
-    styleTriangle(m_prevTriangle, {0.0f, -5.5f}, {0.0f, 5.5f}, {-8.0f, 0.0f}, {-2.0f, 0.0f}, {prevX, centerY});
-    styleBar(m_prevBar, {2.5f, 11.0f}, {prevX - 5.0f, centerY});
+    styleTriangle(m_prevTriangle, {0.0f, -5.5f * k}, {0.0f, 5.5f * k}, {-8.0f * k, 0.0f}, {-2.0f * k, 0.0f}, {prevX, centerY});
+    styleBar(m_prevBar, {2.5f * k, 11.0f * k}, {prevX - 5.0f * k, centerY});
 
-    styleButtonBg(m_nextBg, 14.0f, 0.0f, {nextX, centerY});
+    styleButtonBg(m_nextBg, 14.0f * k, 0.0f, {nextX, centerY});
     m_nextBg.setFillColor(ShapeArt::OUTLINE);
-    styleTriangle(m_nextTriangle, {0.0f, -5.5f}, {0.0f, 5.5f}, {8.0f, 0.0f}, {2.0f, 0.0f}, {nextX, centerY});
-    styleBar(m_nextBar, {2.5f, 11.0f}, {nextX + 5.0f, centerY});
+    styleTriangle(m_nextTriangle, {0.0f, -5.5f * k}, {0.0f, 5.5f * k}, {8.0f * k, 0.0f}, {2.0f * k, 0.0f}, {nextX, centerY});
+    styleBar(m_nextBar, {2.5f * k, 11.0f * k}, {nextX + 5.0f * k, centerY});
     for (sf::Shape* s : std::initializer_list<sf::Shape*>{&m_prevTriangle, &m_prevBar, &m_nextTriangle, &m_nextBar})
         s->setFillColor(ShapeArt::FUR_LIGHT);
 }
