@@ -60,7 +60,7 @@ Purrlody/
 
 ## The Cat
 
-The cat is a puppet made of separate parts (body, head, ears, whiskers, eyes, pupils, mouth, tongue, a twelve-part tail and an umbrella), and code moves the parts every frame. Its look is drawn in code from outlined shapes once at startup, in `CatRig::buildBuiltInCat`. The colours are shared constants in `ShapeArt.hpp` (`FUR`, `STRIPE`, `BLUSH`...), so a different coat is a small code change. The Pomodoro clock sign is drawn the same way, in `ShapeArt::drawClockSign`.
+The cat is a puppet made of separate parts (body, head, ears, whiskers, eyes, pupils, mouth, tongue, a twelve-part tail and an umbrella), and code moves the parts every frame. Its look is drawn in code from outlined shapes once at startup, in `CatRig::buildBuiltInCat`. The tail is the exception: every frame it is drawn as one smooth tapered tube through its twelve joints (`CatRig::drawBuiltInTail`), so it bends without seams. The colours are shared constants in `ShapeArt.hpp` (`FUR`, `STRIPE`, `BLUSH`...), so a different coat is a small code change. The Pomodoro clock sign is drawn the same way, in `ShapeArt::drawClockSign`.
 
 ### Optional: custom art
 

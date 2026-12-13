@@ -93,6 +93,7 @@ private:
     void buildBuiltInCat();
     sf::Transform worldTransform(int part) const;
     sf::FloatRect worldBounds(int part) const;
+    void drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base) const;
 
     std::array<PartDef, PartCount> m_parts;
     std::array<Pose, PartCount>    m_pose;

@@ -17,6 +17,12 @@
 namespace {
     constexpr float PI = 3.14159265f;
 
+    // Built-in tail: where each piece's top joint sits in its texture, where the
+    // cream end begins (in pieces from the base) and which pieces carry a stripe
+    constexpr float TAIL_JOINT_Y           = 26.0f;
+    constexpr float TAIL_CREAM_START       = 10.5f;
+    constexpr int   TAIL_STRIPE_SEGMENTS[] = {0, 3, 6};
+
     struct PartInfo {
         const char* name;
         int         defaultParent; // -1 = ground
@@ -267,7 +273,7 @@ void CatRig::buildBuiltInCat() {
         {17.0f,   4.0f, false},   // ...and fills the tip, so the white end bends in the middle
     };
     constexpr int CREAM_START = TAIL_SEGMENTS - 2;
-    constexpr float pad = 26.0f, w = 70.0f, cx = w / 2.0f;   // Room for the round ends
+    constexpr float pad = TAIL_JOINT_Y, w = 70.0f, cx = w / 2.0f;   // Room for the round ends
     const float o = 2.0f * LINE * 0.86f;                     // Outline adds ~6 px per side
     for (int i = 0; i < TAIL_SEGMENTS; ++i) {
         struct { Part part; float length, wBottom, wTop, restRotation; } seg{
@@ -872,6 +878,100 @@ sf::FloatRect CatRig::worldBounds(int part) const {
     return worldTransform(part).transformRect(sf::FloatRect({0.0f, 0.0f}, sf::Vector2f(size)));
 }
 
+/**
+ *  Draws the built-in tail as one smooth tapered tube through the tail's joints:
+ * a curve through every joint, then the outline, the orange fill, the cream
+ * end and the stripes along it. Drawn piece by piece, the tail showed small
+ * notches at each joint, most of all where the cream begins.
+ */
+void CatRig::drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base) const {
+    auto norm = [](sf::Vector2f v) { const float l = std::hypot(v.x, v.y); return (l > 0.0f) ? v / l : v; };
+
+    // Joints in rig space: the base pivot, then the top joint of every piece
+    std::array<sf::Vector2f, TAIL_SEGMENTS + 1> joint;
+    for (int i = 0; i < TAIL_SEGMENTS; ++i) {
+        const PartDef& def = m_parts[TAIL_PARTS[i]];
+        const sf::Transform t = worldTransform(TAIL_PARTS[i]);
+        if (i == 0) joint[0] = t.transformPoint(def.pivot);
+        joint[i + 1] = t.transformPoint({def.pivot.x, TAIL_JOINT_Y});
+    }
+
+    // Smooth curve through the joints: Hermite pieces, each joint's tangent
+    // halfway between the pieces on either side
+    std::array<sf::Vector2f, TAIL_SEGMENTS + 1> dir;
+    for (int j = 0; j <= TAIL_SEGMENTS; ++j) {
+        const sf::Vector2f in  = norm(joint[std::max(j, 1)] - joint[std::max(j, 1) - 1]);
+        const sf::Vector2f out = (j < TAIL_SEGMENTS) ? norm(joint[j + 1] - joint[j]) : in;
+        dir[j] = norm(in + out);
+    }
+    struct Sample { sf::Vector2f p, n; float w; };
+    constexpr int SUB = 10;   // Samples per piece
+    std::vector<Sample> pts;
+    for (int i = 0; i < TAIL_SEGMENTS; ++i) {
+        const sf::Vector2f a = joint[i], b = joint[i + 1];
+        const float len = std::hypot(b.x - a.x, b.y - a.y);
+        const sf::Vector2f ta = dir[i] * len, tb = dir[i + 1] * len;
+        for (int s = (i == 0) ? 0 : 1; s <= SUB; ++s) {
+            const float u = static_cast<float>(s) / SUB, u2 = u * u, u3 = u2 * u;
+            const sf::Vector2f p = a * (2 * u3 - 3 * u2 + 1) + ta * (u3 - 2 * u2 + u)
+                                 + b * (-2 * u3 + 3 * u2) + tb * (u3 - u2);
+            pts.push_back({p, {}, 36.0f - 14.0f * (i + u) / TAIL_SEGMENTS});   // Same 36 -> 22 taper as the pieces
+        }
+    }
+    for (size_t k = 0; k < pts.size(); ++k) {   // Normals from the drawn curve itself
+        const sf::Vector2f d = norm(pts[std::min(k + 1, pts.size() - 1)].p - pts[(k > 0) ? k - 1 : 0].p);
+        pts[k].n = {-d.y, d.x};
+    }
+    auto at = [&](float j) {   // The curve at j pieces from the base
+        const float f = j * SUB;
+        const size_t k = std::min(static_cast<size_t>(f), pts.size() - 2);
+        const float u = f - static_cast<float>(k);
+        return Sample{pts[k].p + (pts[k + 1].p - pts[k].p) * u,
+                      norm(pts[k].n + (pts[k + 1].n - pts[k].n) * u),
+                      pts[k].w + (pts[k + 1].w - pts[k].w) * u};
+    };
+
+    sf::RenderStates states;
+    states.transform = base;
+    // The tube from `from` to the tip, `extra` wider than the tail, with a round tip
+    // (and a round start when asked)
+    auto tube = [&](float from, float extra, sf::Color color, bool roundStart) {
+        std::vector<Sample> run{at(from)};
+        for (size_t k = static_cast<size_t>(from * SUB) + 1; k < pts.size(); ++k) run.push_back(pts[k]);
+        sf::VertexArray strip(sf::PrimitiveType::TriangleStrip);
+        for (const Sample& s : run) {
+            const float r = (s.w + extra) / 2.0f;
+            strip.append(sf::Vertex{s.p + s.n * r, color});
+            strip.append(sf::Vertex{s.p - s.n * r, color});
+        }
+        target.draw(strip, states);
+        for (const Sample* s : {roundStart ? &run.front() : nullptr, &run.back()}) {
+            if (!s) continue;
+            const float r = (s->w + extra) / 2.0f;
+            sf::CircleShape cap(r, 40);
+            cap.setOrigin({r, r});
+            cap.setPosition(s->p);
+            cap.setFillColor(color);
+            target.draw(cap, states);
+        }
+    };
+    tube(0.0f, 2.0f * LINE * 0.86f, OUTLINE, true);
+    tube(0.0f, 0.0f, FUR, true);
+    tube(TAIL_CREAM_START, 0.0f, FUR_LIGHT, false);   // Cream end, cut straight across
+
+    for (int i : TAIL_STRIPE_SEGMENTS) {               // Stripes: bands around the middle of their piece
+        const float mid = i + 0.5f, half = 4.0f / std::hypot(joint[i + 1].x - joint[i].x, joint[i + 1].y - joint[i].y);
+        sf::VertexArray band(sf::PrimitiveType::TriangleStrip);
+        for (int s = 0; s <= 4; ++s) {
+            const Sample p = at(mid - half + 2.0f * half * s / 4.0f);
+            const float r = p.w / 2.0f - 2.0f;
+            band.append(sf::Vertex{p.p + p.n * r, STRIPE});
+            band.append(sf::Vertex{p.p - p.n * r, STRIPE});
+        }
+        target.draw(band, states);
+    }
+}
+
 void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
     const sf::Transform base = states.transform;
     auto drawable = [this](int part) { return m_parts[part].loaded && m_pose[part].visible; };
@@ -889,6 +989,12 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         if (!drawable(part)) continue;
         const bool layered = m_parts[part].outlineLayer.has_value();
 
+        // The built-in tail is drawn as one continuous tube along its joints,
+        // so it has no seams or corners where the pieces meet
+        if (layered && m_builtIn) {
+            if (!outlinesDrawn) { drawBuiltInTail(target, base); outlinesDrawn = detailsDrawn = true; }
+            continue;
+        }
         if (layered && !outlinesDrawn) { drawLayers(&PartDef::outlineLayer); outlinesDrawn = true; }
         if (!layered && outlinesDrawn && !detailsDrawn) { drawLayers(&PartDef::detailLayer); detailsDrawn = true; }
 
