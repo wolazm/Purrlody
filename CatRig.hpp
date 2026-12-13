@@ -16,16 +16,18 @@
 class CatRig {
 public:
     enum Part {
-        Tail, TailMid, TailMid2, TailMid3, TailMid4, TailMid5, TailMid6, TailTip,
+        Tail, TailMid, TailMid2, TailMid3, TailMid4, TailMid5, TailMid6,
+        TailMid7, TailMid8, TailMid9, TailMid10, TailTip,
         Body, Head, EarLeft, EarRight,
         Eyes, Pupils, EyesHalf, EyesClosed, Umbrella,
         PartCount
     };
 
     // The tail's pieces from base to tip (a rig.ini tail may use just tail and tail_tip)
-    static constexpr int  TAIL_SEGMENTS = 8;
+    static constexpr int  TAIL_SEGMENTS = 12;
     static constexpr Part TAIL_PARTS[TAIL_SEGMENTS] = {
-        Tail, TailMid, TailMid2, TailMid3, TailMid4, TailMid5, TailMid6, TailTip};
+        Tail, TailMid, TailMid2, TailMid3, TailMid4, TailMid5, TailMid6,
+        TailMid7, TailMid8, TailMid9, TailMid10, TailTip};
 
     // What the cat reacts to, gathered by DesktopCompanion each frame
     struct Inputs {
@@ -74,6 +76,9 @@ private:
         // Optional layer drawn beneath every part's main texture in its group: all
         // outline layers go down first, so chained parts (the tail) read as one shape
         std::optional<sf::Texture> outlineLayer;
+        // Optional layer drawn after the whole group's main textures (the tail's
+        // stripes, which the next piece's rounded end would otherwise cover)
+        std::optional<sf::Texture> detailLayer;
     };
 
     struct Pose {                      // Animated offsets, recomputed every update

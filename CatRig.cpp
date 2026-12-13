@@ -32,6 +32,10 @@ namespace {
         {"tail_mid4",   CatRig::TailMid3, 0},
         {"tail_mid5",   CatRig::TailMid4, 0},
         {"tail_mid6",   CatRig::TailMid5, 0},
+        {"tail_mid7",   CatRig::TailMid6, 0},
+        {"tail_mid8",   CatRig::TailMid7, 0},
+        {"tail_mid9",   CatRig::TailMid8, 0},
+        {"tail_mid10",  CatRig::TailMid9, 0},
         {"tail_tip",    CatRig::Tail,  1},   // Parent stays tail so two-part rig.ini tails still work
         {"body",        -1,            2},
         {"head",        CatRig::Body,  4},
@@ -237,22 +241,28 @@ void CatRig::buildBuiltInCat() {
 
     // Resting S: the base leans out, the middle curves up, the tip hooks back out
     struct TailSegment { float length, restRotation; bool stripe; };
+    // Short pieces with small bends, so no joint shows as a corner
     const TailSegment shape[TAIL_SEGMENTS] = {
         {64.0f,  46.0f, true},
-        {26.0f, -11.0f, false},
-        {26.0f, -13.0f, true},
-        {26.0f, -11.0f, false},
-        {26.0f,  -6.0f, true},
-        {26.0f,   8.0f, false},
-        {26.0f,  12.0f, false},
-        {28.0f,  13.0f, false},   // Tip, with its cream end
+        {17.0f,  -7.0f, false},
+        {17.0f,  -8.0f, false},
+        {17.0f,  -9.0f, true},
+        {17.0f,  -8.0f, false},
+        {17.0f,  -6.0f, false},
+        {17.0f,  -3.0f, true},
+        {17.0f,   2.0f, false},
+        {17.0f,   6.0f, false},
+        {17.0f,   8.0f, false},
+        {17.0f,   9.0f, false},   // Cream starts halfway along this piece...
+        {17.0f,   9.0f, false},   // ...and fills the tip, so the white end bends in the middle
     };
+    constexpr int CREAM_START = TAIL_SEGMENTS - 2;
     constexpr float pad = 26.0f, w = 70.0f, cx = w / 2.0f;   // Room for the round ends
     const float o = 2.0f * LINE * 0.86f;                     // Outline adds ~6 px per side
     for (int i = 0; i < TAIL_SEGMENTS; ++i) {
         struct { Part part; float length, wBottom, wTop, restRotation; } seg{
             TAIL_PARTS[i], shape[i].length,
-            36.0f - 1.75f * i, 36.0f - 1.75f * (i + 1),   // Tapers evenly from base to tip
+            36.0f - 14.0f * i / TAIL_SEGMENTS, 36.0f - 14.0f * (i + 1) / TAIL_SEGMENTS,   // Tapers evenly, 36 -> 22
             shape[i].restRotation};
         const float jointY = pad, pivotY = pad + seg.length;
         const sf::Vector2f pivot{cx, pivotY}, joint{cx, jointY};
@@ -263,14 +273,20 @@ void CatRig::buildBuiltInCat() {
         });
         render(size, m_parts[seg.part].texture, [&](sf::RenderTarget& rt) {
             taper(rt, pivot, joint, seg.wBottom, seg.wTop, FUR);
-            if (seg.part == TailTip) {
-                taper(rt, joint + sf::Vector2f(0, 16.0f), joint, seg.wTop, seg.wTop, FUR_LIGHT);   // Cream tip
-            } else if (shape[i].stripe) {
-                const float sw = (seg.wBottom + seg.wTop) / 4.0f - 4.0f;               // Stripe across the middle
-                const float sy = (jointY + pivotY) / 2.0f;
-                drawStroke(rt, {{cx - sw, sy}, {cx + sw, sy}}, 8.0f, STRIPE);
+            if (i == CREAM_START) {                   // Cream end, first half
+                const float mid = (seg.wBottom + seg.wTop) / 2.0f;
+                taper(rt, (pivot + joint) * 0.5f, joint, mid, seg.wTop, FUR_LIGHT);
+            } else if (i > CREAM_START) {             // Cream end, second half
+                taper(rt, pivot, joint, seg.wBottom, seg.wTop, FUR_LIGHT);
             }
         });
+        if (shape[i].stripe) {                        // Stripe across the middle, drawn over all the fills
+            render(size, m_parts[seg.part].detailLayer.emplace(), [&](sf::RenderTarget& rt) {
+                const float sw = (seg.wBottom + seg.wTop) / 4.0f - 4.0f;
+                const float sy = (jointY + pivotY) / 2.0f;
+                drawStroke(rt, {{cx - sw, sy}, {cx + sw, sy}}, 8.0f, STRIPE);
+            });
+        }
 
         // The base hangs off the body; each next segment sits on the previous one's top joint
         setPart(seg.part, (i == 0) ? sf::Vector2f{176, 150} : sf::Vector2f{cx, pad}, {cx, pivotY});
@@ -413,8 +429,9 @@ void CatRig::update(float dt, const Inputs& in) {
         m_earLeft.kick(-70.0f);
         m_earRight.kick(70.0f);
         const float flick = (std::sin(t * 3.0f) > 0.0f) ? 1.0f : -1.0f;   // Tail flicks into an S
-        m_tail[TAIL_SEGMENTS - 1].kick(70.0f * flick);
-        m_tail[TAIL_SEGMENTS - 4].kick(-40.0f * flick);
+        m_tail[TAIL_SEGMENTS - 1].kick(42.0f * flick);
+        m_tail[TAIL_SEGMENTS - 2].kick(42.0f * flick);
+        m_tail[TAIL_SEGMENTS - 6].kick(-26.0f * flick);
     }
 
     for (auto& pose : m_pose) pose = Pose{};
@@ -543,20 +560,25 @@ void CatRig::update(float dt, const Inputs& in) {
         m_tipFlickTimer = in.musicActive ? uniform(1.2f, 3.0f) : uniform(2.5f, 7.0f);
         if (sleep < 0.5f) {
             const float dir = (uniform(0.0f, 1.0f) < 0.5f) ? -1.0f : 1.0f;
-            m_tail[TAIL_SEGMENTS - 1].kick(dir * uniform(180.0f, 260.0f));   // Flick the end...
-            m_tail[TAIL_SEGMENTS - 2].kick(-dir * uniform(60.0f, 100.0f));   // ...with a small counter-bend
+            const float flick = dir * uniform(110.0f, 160.0f);
+            m_tail[TAIL_SEGMENTS - 1].kick(flick);           // Flick the end (both halves of the white tip)...
+            m_tail[TAIL_SEGMENTS - 2].kick(flick);
+            m_tail[TAIL_SEGMENTS - 4].kick(-dir * uniform(60.0f, 100.0f));   // ...with a small counter-bend
         }
     }
-    const float curl = tailAmp * 5.0f * std::sin(t * 0.37f + 1.0f);          // Slow curl of the hook
+    const float curl = tailAmp * 3.75f * std::sin(t * 0.37f + 1.0f);         // Slow curl of the hook
 
+    // Per-joint motion is scaled for the joint count, so more (shorter) pieces
+    // give the same overall swing, just a smoother curve
+    const float perJoint = 7.0f / (TAIL_SEGMENTS - 1);
     float carried = 0.0f;   // Bend of pieces a rig.ini tail doesn't have, passed on to the next
     for (int i = 0; i < TAIL_SEGMENTS; ++i) {
         const float k      = static_cast<float>(i) / (TAIL_SEGMENTS - 1);   // 0 at the base .. 1 at the tip
-        const float lag    = 0.55f * i + 0.06f * i * i;
-        const float amp    = (i == 0) ? 5.0f : 2.8f + 5.0f * k * k;
+        const float lag    = 3.85f * k + 2.94f * k * k;                     // Further out, later
+        const float amp    = (i == 0) ? 5.0f : (2.8f + 5.0f * k * k) * perJoint;
         const float target = tailAmp * (amp * std::sin(ph - lag) + amp * 0.35f * std::sin(ph * 1.83f - lag * 1.3f + 0.7f))
-                           + ((i >= TAIL_SEGMENTS - 3) ? curl : 0.0f)
-                           + energy * ((i == 0) ? 9.0f : 3.0f + 4.0f * k) * std::sin(t * 6.0f - lag);
+                           + ((k >= 0.7f) ? curl : 0.0f)
+                           + energy * ((i == 0) ? 9.0f : (3.0f + 4.0f * k) * perJoint) * std::sin(t * 6.0f - lag);
         m_tail[i].update(target, 30.0f - 16.0f * k, 6.0f - 3.6f * k, dt);
 
         const Part part = TAIL_PARTS[i];
@@ -712,23 +734,27 @@ sf::FloatRect CatRig::worldBounds(int part) const {
 void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
     const sf::Transform base = states.transform;
     auto drawable = [this](int part) { return m_parts[part].loaded && m_pose[part].visible; };
-    bool outlinesDrawn = false;
+    // Layered parts (the tail) draw as a group: all outline layers, then all
+    // main textures, then all detail layers, so the pieces read as one shape
+    auto drawLayers = [&](std::optional<sf::Texture> PartDef::*layer) {
+        for (int other : m_drawOrder) {
+            if (!drawable(other) || !(m_parts[other].*layer)) continue;
+            states.transform = base * worldTransform(other);
+            target.draw(sf::Sprite(*(m_parts[other].*layer)), states);
+        }
+    };
+    bool outlinesDrawn = false, detailsDrawn = false;
     for (int part : m_drawOrder) {
         if (!drawable(part)) continue;
+        const bool layered = m_parts[part].outlineLayer.has_value();
 
-        // Before the first part with an outline layer, lay down all of them
-        if (!outlinesDrawn && m_parts[part].outlineLayer) {
-            for (int other : m_drawOrder) {
-                if (!drawable(other) || !m_parts[other].outlineLayer) continue;
-                states.transform = base * worldTransform(other);
-                target.draw(sf::Sprite(*m_parts[other].outlineLayer), states);
-            }
-            outlinesDrawn = true;
-        }
+        if (layered && !outlinesDrawn) { drawLayers(&PartDef::outlineLayer); outlinesDrawn = true; }
+        if (!layered && outlinesDrawn && !detailsDrawn) { drawLayers(&PartDef::detailLayer); detailsDrawn = true; }
 
         states.transform = base * worldTransform(part);
         target.draw(sf::Sprite(m_parts[part].texture), states);
     }
+    if (outlinesDrawn && !detailsDrawn) drawLayers(&PartDef::detailLayer);
 }
 
 std::optional<float> CatRig::rainSurfaceY(float x) const {
