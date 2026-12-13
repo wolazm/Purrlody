@@ -41,6 +41,8 @@ namespace {
         {"head",        CatRig::Body,  4},
         {"ear_left",    CatRig::Head,  3},
         {"ear_right",   CatRig::Head,  3},
+        {"whiskers_left",  CatRig::Head, 5},   // Optional; the built-in cat's whiskers twitch on their own
+        {"whiskers_right", CatRig::Head, 5},
         {"eyes",        CatRig::Head,  5},
         {"pupils",      CatRig::Eyes,  6},
         {"eyes_half",   CatRig::Head,  5},
@@ -307,12 +309,31 @@ void CatRig::buildBuiltInCat() {
         drawEllipse(rt, {145, 161}, {12, 8}, PINK, 3.0f);                  // Nose
         drawStroke(rt, arc({135, 175}, {10, 8}, 0.1f, PI - 0.1f), 4.5f, OUTLINE); // ω mouth
         drawStroke(rt, arc({155, 175}, {10, 8}, 0.1f, PI - 0.1f), 4.5f, OUTLINE);
-        for (float side : {-1.0f, 1.0f}) {                                  // Whiskers
-            drawStroke(rt, {{145 + side * 72, 166}, {145 + side * 118, 156}}, 3.5f, OUTLINE);
-            drawStroke(rt, {{145 + side * 72, 178}, {145 + side * 118, 184}}, 3.5f, OUTLINE);
-        }
     });
     setPart(Head, {115, 44}, {145, 228});
+
+    // Whiskers: their own pieces, pivoting at the cheek so they can twitch.
+    // Two gently curved whiskers per side, reaching a little past the face
+    auto whiskers = [](bool mirrored) {
+        return [mirrored](sf::RenderTarget& rt) {
+            auto curve = [mirrored](sf::Vector2f a, sf::Vector2f c, sf::Vector2f b) {
+                std::vector<sf::Vector2f> pts;
+                for (int i = 0; i <= 10; ++i) {
+                    const float t = i / 10.0f, u = 1.0f - t;
+                    sf::Vector2f p = a * (u * u) + c * (2.0f * u * t) + b * (t * t);
+                    if (mirrored) p.x = 80.0f - p.x;
+                    pts.push_back(p);
+                }
+                return pts;
+            };
+            drawStroke(rt, curve({72, 20}, {42, 11}, {10, 10}), 3.5f, OUTLINE);
+            drawStroke(rt, curve({72, 30}, {42, 37}, {12, 42}), 3.5f, OUTLINE);
+        };
+    };
+    render({80, 50}, m_parts[WhiskersLeft].texture, whiskers(false));
+    setPart(WhiskersLeft, {78, 172}, {74, 25});
+    render({80, 50}, m_parts[WhiskersRight].texture, whiskers(true));
+    setPart(WhiskersRight, {212, 172}, {6, 25});
 
     // Ears: rounded tips and softly curved sides, leaning outward, pivot at the base
     auto ear = [](float lean) {
@@ -407,6 +428,8 @@ void CatRig::pet() {
     m_headTilt.kick(60.0f);
     m_earLeft.kick(-220.0f);  // Ears flatten happily
     m_earRight.kick(220.0f);
+    m_whisker[0].kick(150.0f);   // Whiskers spread up
+    m_whisker[1].kick(-150.0f);
 }
 
 void CatRig::update(float dt, const Inputs& in) {
@@ -428,6 +451,8 @@ void CatRig::update(float dt, const Inputs& in) {
         m_headBob.kick(45.0f);
         m_earLeft.kick(-70.0f);
         m_earRight.kick(70.0f);
+        m_whisker[0].kick(40.0f);        // Whiskers bounce up
+        m_whisker[1].kick(-40.0f);
         const float flick = (std::sin(t * 3.0f) > 0.0f) ? 1.0f : -1.0f;   // Tail flicks into an S
         m_tail[TAIL_SEGMENTS - 1].kick(42.0f * flick);
         m_tail[TAIL_SEGMENTS - 2].kick(42.0f * flick);
@@ -626,6 +651,38 @@ void CatRig::update(float dt, const Inputs& in) {
     }
     m_pose[EarLeft].rotation  = std::clamp(m_earLeft.value, -35.0f, 35.0f);
     m_pose[EarRight].rotation = std::clamp(m_earRight.value, -35.0f, 35.0f);
+
+    // Whiskers ("up" = tips up; that's + rotation on the left, - on the right):
+    //  - rest: ride the breath, perk up when curious or watching, droop sleepy
+    //  - now and then a sniff: a quick burst of tiny twitches on both sides
+    //  - a side twitches on its own once in a while
+    //  - trail quick head turns a little; bounce on beats, spread when petted
+    m_sniffTimer -= dt;
+    if (m_sniffTimer <= 0.0f) {
+        m_sniffTimer = uniform(4.0f, 11.0f);
+        if (sleep < 0.3f) m_sniffTime = 0.0f;
+    }
+    float sniff = 0.0f;
+    if (m_sniffTime >= 0.0f) {
+        m_sniffTime += dt;
+        constexpr float SNIFF_SECONDS = 0.6f;
+        if (m_sniffTime >= SNIFF_SECONDS) m_sniffTime = -1.0f;
+        else sniff = 7.0f * std::sin(m_sniffTime * 2.0f * PI * 7.0f) * std::sin(PI * m_sniffTime / SNIFF_SECONDS);
+    }
+    m_whiskerTwitchTimer -= dt;
+    if (m_whiskerTwitchTimer <= 0.0f) {
+        m_whiskerTwitchTimer = uniform(3.0f, 10.0f);
+        if (sleep < 0.6f) m_whisker[(uniform(0.0f, 1.0f) < 0.5f) ? 0 : 1].kick(uniform(0.0f, 1.0f) < 0.5f ? uniform(-320.0f, -200.0f) : uniform(200.0f, 320.0f));
+    }
+    const float whiskerUp = awake * (6.0f * std::max(m_attention, std::abs(curious) / 12.0f) + 3.0f * energy)
+                          - 9.0f * sleep + 1.5f * breath + sniff;
+    const float whiskerDrag = std::clamp(-0.03f * m_headTilt.velocity, -4.0f, 4.0f);
+    const float whiskerSide[2] = {1.0f, -1.0f};   // "Up" as a rotation, per side
+    for (int e = 0; e < 2; ++e) {
+        m_whisker[e].update(whiskerSide[e] * whiskerUp + whiskerDrag, 300.0f, 12.0f, dt);
+    }
+    m_pose[WhiskersLeft].rotation  = std::clamp(m_whisker[0].value, -20.0f, 20.0f);
+    m_pose[WhiskersRight].rotation = std::clamp(m_whisker[1].value, -20.0f, 20.0f);
 
     // Eyes: quick blinks (sometimes double), and now and then the slow,
     // contented "cat kiss" blink. Closed while asleep or just petted.

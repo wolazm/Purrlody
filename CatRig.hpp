@@ -18,7 +18,7 @@ public:
     enum Part {
         Tail, TailMid, TailMid2, TailMid3, TailMid4, TailMid5, TailMid6,
         TailMid7, TailMid8, TailMid9, TailMid10, TailTip,
-        Body, Head, EarLeft, EarRight,
+        Body, Head, EarLeft, EarRight, WhiskersLeft, WhiskersRight,
         Eyes, Pupils, EyesHalf, EyesClosed, Umbrella,
         PartCount
     };
@@ -148,6 +148,10 @@ private:
     Spring m_headTilt;                 // Degrees
     Spring m_headSide;                 // Sideways lean toward where it looks, art px
     Spring m_eyeX, m_eyeY;             // Pupil offset, art px: quick jumps that settle
+    Spring m_whisker[2];               // Degrees, + = tips up (left, right)
+    float  m_whiskerTwitchTimer = 3.0f;
+    float  m_sniffTimer = 5.0f;        // Until the next sniff
+    float  m_sniffTime  = -1.0f;       // Seconds into a sniff, -1 = none
     Spring m_bodyLean;                 // Degrees, around the feet
     Spring m_earLeft, m_earRight;      // Degrees
     std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
