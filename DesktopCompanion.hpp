@@ -41,7 +41,7 @@ public:
 
 private:
     // Initialization Helpers
-    void setupMediaControls(float windowWidth);
+    void setupMediaControls();
 
     // Rendering & Physics Updates
     void updateAnimation(float dt);
@@ -213,6 +213,7 @@ private:
     sf::VertexArray            m_rainVertices{sf::PrimitiveType::Triangles};
 
     // UI Shapes (Media Control Buttons)
+    sf::ConvexShape            m_controlBar;   // Pill behind the three buttons
     sf::CircleShape            m_playBg;
     sf::ConvexShape            m_playIcon;
     sf::RectangleShape         m_pauseBar1;

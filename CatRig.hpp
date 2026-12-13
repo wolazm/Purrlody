@@ -52,6 +52,9 @@ public:
     // Top surface hit by rain at canvas x (umbrella while raining, else head)
     std::optional<float> rainSurfaceY(float x) const;
 
+    // Head and ears at their current pose, canvas art px (for placing UI over the head)
+    sf::FloatRect headBounds() const;
+
 private:
     struct PartDef {
         sf::Texture  texture;

@@ -240,7 +240,7 @@ bool DesktopCompanion::initialize() {
     // -------------------------------------------------------------------------
     // 3. Media Controls UI & Reusable Particle Shapes
     // -------------------------------------------------------------------------
-    setupMediaControls(windowWidth);
+    setupMediaControls();
     m_starShape.setPointCount(12);
 
     // -------------------------------------------------------------------------
@@ -621,31 +621,57 @@ void DesktopCompanion::quit() {
 }
 
 /**
- *  Builds the hover media control buttons (Play/Pause, Prev, Next).
- * @param windowWidth Main window width used to center the control row.
+ *  Builds the hover media controls (Prev, Play/Pause, Next) as one compact bar
+ * centered over the cat's head, just above the ear tips.
  */
-void DesktopCompanion::setupMediaControls(float windowWidth) {
-    const float centerX      = (windowWidth / 2.0f) + 18.0f;
-    const float topY         = Config::TOP_PADDING + 22.0f;
-    const float buttonOffset = 42.0f;
-    const float prevX        = centerX - buttonOffset;
-    const float nextX        = centerX + buttonOffset;
+void DesktopCompanion::setupMediaControls() {
+    // Head and ears in window units (the cat is drawn at SCALE_FACTOR below TOP_PADDING)
+    const sf::FloatRect head = m_cat.headBounds();
+    const float headCenterX  = (head.position.x + head.size.x / 2.0f) * Config::SCALE_FACTOR;
+    const float earTopY      = Config::TOP_PADDING + head.position.y * Config::SCALE_FACTOR;
 
-    // Play/Pause central button
-    styleButtonBg(m_playBg, 20.0f, 2.0f, {centerX, topY});
-    styleTriangle(m_playIcon, {0.0f, -8.0f}, {0.0f, 8.0f}, {12.0f, 0.0f}, {4.0f, 0.0f}, {centerX, topY});
-    styleBar(m_pauseBar1, {4.0f, 16.0f}, {centerX - 4.0f, topY});
-    styleBar(m_pauseBar2, {4.0f, 16.0f}, {centerX + 4.0f, topY});
+    const float barHalfH  = 16.0f;
+    const float barHalfW  = 52.0f;
+    const float spacing   = 34.0f;   // Play center to Prev/Next center
+    const float centerX   = std::round(headCenterX);
+    const float centerY   = std::round(std::max(barHalfH + 2.0f, earTopY - barHalfH + 2.0f));
+    const float prevX     = centerX - spacing;
+    const float nextX     = centerX + spacing;
 
-    // Previous track button
-    styleButtonBg(m_prevBg, 14.0f, 1.5f, {prevX, topY});
-    styleTriangle(m_prevTriangle, {0.0f, -6.0f}, {0.0f, 6.0f}, {-8.0f, 0.0f}, {-2.5f, 0.0f}, {prevX, topY});
-    styleBar(m_prevBar, {2.5f, 11.0f}, {prevX - 5.0f, topY});
+    // Rounded pill behind all three buttons, in the cat's colours
+    constexpr int arcPoints = 12;
+    m_controlBar.setPointCount(arcPoints * 2);
+    for (int i = 0; i < arcPoints; ++i) {
+        const float a = 3.14159265f * (0.5f + static_cast<float>(i) / (arcPoints - 1));   // Left end, top to bottom
+        m_controlBar.setPoint(i, {-(barHalfW - barHalfH) + barHalfH * std::cos(a), -barHalfH * std::sin(a)});
+        m_controlBar.setPoint(i + arcPoints, {(barHalfW - barHalfH) - barHalfH * std::cos(a), barHalfH * std::sin(a)});
+    }
+    m_controlBar.setFillColor(ShapeArt::OUTLINE);
+    m_controlBar.setOutlineColor(ShapeArt::FUR);
+    m_controlBar.setOutlineThickness(2.0f);
+    m_controlBar.setPosition({centerX, centerY});
 
-    // Next track button
-    styleButtonBg(m_nextBg, 14.0f, 1.5f, {nextX, topY});
-    styleTriangle(m_nextTriangle, {0.0f, -6.0f}, {0.0f, 6.0f}, {8.0f, 0.0f}, {2.5f, 0.0f}, {nextX, topY});
-    styleBar(m_nextBar, {2.5f, 11.0f}, {nextX + 5.0f, topY});
+    // Play/Pause: a cream disc with a dark icon
+    styleButtonBg(m_playBg, 12.0f, 0.0f, {centerX, centerY});
+    m_playBg.setFillColor(ShapeArt::FUR_LIGHT);
+    styleTriangle(m_playIcon, {0.0f, -6.0f}, {0.0f, 6.0f}, {10.0f, 0.0f}, {3.5f, 0.0f}, {centerX, centerY});
+    styleBar(m_pauseBar1, {3.0f, 11.0f}, {centerX - 3.0f, centerY});
+    styleBar(m_pauseBar2, {3.0f, 11.0f}, {centerX + 3.0f, centerY});
+    for (sf::Shape* s : std::initializer_list<sf::Shape*>{&m_playIcon, &m_pauseBar1, &m_pauseBar2})
+        s->setFillColor(ShapeArt::OUTLINE);
+
+    // Previous / Next: cream icons straight on the bar (the discs are click areas)
+    styleButtonBg(m_prevBg, 14.0f, 0.0f, {prevX, centerY});
+    m_prevBg.setFillColor(ShapeArt::OUTLINE);
+    styleTriangle(m_prevTriangle, {0.0f, -5.5f}, {0.0f, 5.5f}, {-8.0f, 0.0f}, {-2.0f, 0.0f}, {prevX, centerY});
+    styleBar(m_prevBar, {2.5f, 11.0f}, {prevX - 5.0f, centerY});
+
+    styleButtonBg(m_nextBg, 14.0f, 0.0f, {nextX, centerY});
+    m_nextBg.setFillColor(ShapeArt::OUTLINE);
+    styleTriangle(m_nextTriangle, {0.0f, -5.5f}, {0.0f, 5.5f}, {8.0f, 0.0f}, {2.0f, 0.0f}, {nextX, centerY});
+    styleBar(m_nextBar, {2.5f, 11.0f}, {nextX + 5.0f, centerY});
+    for (sf::Shape* s : std::initializer_list<sf::Shape*>{&m_prevTriangle, &m_prevBar, &m_nextTriangle, &m_nextBar})
+        s->setFillColor(ShapeArt::FUR_LIGHT);
 }
 
 // =============================================================================
@@ -1782,6 +1808,7 @@ void DesktopCompanion::render(bool redrawMain) {
 
     // Draw hovering media controls UI on mouse-over
     if (m_isHovered) {
+        m_target->draw(m_controlBar);
         m_target->draw(m_prevBg);
         m_target->draw(m_prevTriangle);
         m_target->draw(m_prevBar);

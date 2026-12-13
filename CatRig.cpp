@@ -528,3 +528,17 @@ std::optional<float> CatRig::rainSurfaceY(float x) const {
     const float drop = umbrella ? 0.25f : 0.45f;
     return b.position.y + n * n * b.size.y * drop + (umbrella ? 0.0f : b.size.y * 0.08f);
 }
+
+sf::FloatRect CatRig::headBounds() const {
+    std::optional<sf::FloatRect> box;
+    for (int part : {Head, EarLeft, EarRight}) {
+        if (!m_parts[part].loaded) continue;
+        const sf::FloatRect r = worldBounds(part);
+        if (!box) { box = r; continue; }
+        const sf::Vector2f lo{std::min(box->position.x, r.position.x), std::min(box->position.y, r.position.y)};
+        const sf::Vector2f hi{std::max(box->position.x + box->size.x, r.position.x + r.size.x),
+                              std::max(box->position.y + box->size.y, r.position.y + r.size.y)};
+        box = sf::FloatRect(lo, hi - lo);
+    }
+    return box.value_or(sf::FloatRect({0.0f, 0.0f}, m_canvas));
+}
