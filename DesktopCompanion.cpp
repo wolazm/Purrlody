@@ -96,7 +96,27 @@ namespace {
  *  Destructor for DesktopCompanion.
  * Wakes and joins the weather worker, then removes the tray icon and hotkeys.
  */
+// The cat window's move hook. Dragging uses Windows' own move loop, which
+// blocks run(), but the window still receives its move messages, so the
+// clock can follow live. SFML owns GWLP_USERDATA, hence the statics.
+static DesktopCompanion* s_catMoveOwner = nullptr;
+static WNDPROC           s_sfmlCatProc  = nullptr;
+
+static LRESULT CALLBACK catMoveHookProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_WINDOWPOSCHANGED && s_catMoveOwner) {
+        const auto* pos = reinterpret_cast<const WINDOWPOS*>(lParam);
+        if (!(pos->flags & SWP_NOMOVE))
+            s_catMoveOwner->onCatWindowMoved({pos->x, pos->y});
+    }
+    return CallWindowProcW(s_sfmlCatProc, hwnd, msg, wParam, lParam);
+}
+
 DesktopCompanion::~DesktopCompanion() {
+    if (s_catMoveOwner == this && m_window.isOpen()) {
+        SetWindowLongPtrW(static_cast<HWND>(m_window.getNativeHandle()), GWLP_WNDPROC,
+                          reinterpret_cast<LONG_PTR>(s_sfmlCatProc));
+        s_catMoveOwner = nullptr;
+    }
     stopWeatherWorker();
     m_tray.stop();
 }
@@ -165,6 +185,12 @@ bool DesktopCompanion::initialize() {
 
     // Apply Win32 WS_EX_LAYERED style to make green background transparent
     applyWin32TransparentStyle(m_window.getNativeHandle(), Config::CHROMA_KEY);
+
+    // Watch the cat's moves so the clock can follow it while it's dragged
+    s_catMoveOwner = this;
+    s_sfmlCatProc  = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(
+        static_cast<HWND>(m_window.getNativeHandle()), GWLP_WNDPROC,
+        reinterpret_cast<LONG_PTR>(&catMoveHookProc)));
 
     // Load font and initialize text styles for the clock's chalkboard
     if (m_font.openFromFile(Config::FONT_PATH)) {
@@ -450,18 +476,54 @@ void DesktopCompanion::placeWindows() {
 void DesktopCompanion::dragWindow(sf::RenderWindow& window, std::optional<sf::Vector2i>& saved) {
     const sf::Vector2i before = window.getPosition();
 
+    // Dragging the cat carries the clock along, keeping their offset;
+    // dragging the clock on its own changes that offset
+    const bool carryClock = (&window == &m_window) && m_clockWindow.isOpen();
+    if (carryClock) {
+        m_dragCatStart   = before;
+        m_dragClockStart = m_clockWindow.getPosition();
+        m_draggingCat    = true;
+    }
+
     HWND hwnd = static_cast<HWND>(window.getNativeHandle());
     ReleaseCapture();
-    SendMessage(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+    SendMessage(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);   // Returns when the mouse is released
+    m_draggingCat = false;
 
     // Dropped on a monitor with different scaling: resize before saving the spot
     updateDpiScales();
 
     const sf::Vector2i after = window.getPosition();
-    if (after != before) {
-        saved = after;
-        saveSettings();
+    if (after == before) return;
+    saved = after;
+
+    if (carryClock) {
+        // Keep the clock fully on screen, then remember it too (unless it
+        // was still on its default spot, which already follows the cat)
+        const sf::Vector2i clockSize(m_clockWindow.getSize());
+        const sf::Vector2i clockPos = m_clockWindow.getPosition();
+        const sf::IntRect  work     = getWorkAreaAt(clockPos + clockSize / 2);
+        const sf::Vector2i clamped{
+            std::clamp(clockPos.x, work.position.x,
+                       std::max(work.position.x, work.position.x + work.size.x - clockSize.x)),
+            std::clamp(clockPos.y, work.position.y,
+                       std::max(work.position.y, work.position.y + work.size.y - clockSize.y))};
+        if (clamped != clockPos) m_clockWindow.setPosition(clamped);
+        if (m_settings.clockPosition) m_settings.clockPosition = clamped;
     }
+    saveSettings();
+}
+
+/**
+ *  Moves the clock with the cat during a drag, keeping the offset it had
+ * when the drag began. Runs inside Windows' move loop, so it only moves.
+ */
+void DesktopCompanion::onCatWindowMoved(sf::Vector2i catPos) {
+    if (!m_draggingCat || !m_clockWindow.isOpen()) return;
+    const sf::Vector2i clockPos = m_dragClockStart + (catPos - m_dragCatStart);
+    SetWindowPos(static_cast<HWND>(m_clockWindow.getNativeHandle()), nullptr,
+                 clockPos.x, clockPos.y, 0, 0,
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 /**

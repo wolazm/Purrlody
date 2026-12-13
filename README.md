@@ -10,7 +10,7 @@ All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkl
 
 * **Dual-Window Architecture**:
   * **Main Companion Window**: Displays the cat with smooth, code-driven animation, audio visualizer beat effects, weather interactions, and media player controls.
-  * **Pomodoro Clock Window**: A separate, independently draggable cat-face chalkboard sign that shows the time, or works as a Pomodoro focus/break timer.
+  * **Pomodoro Clock Window**: A cat-face chalkboard sign that shows the time, or works as a Pomodoro focus/break timer. It rides along when you drag the cat, and can also be dragged on its own.
 * **Live Weather Integration**: Connects asynchronously to the **OpenWeatherMap API** via native WinINet HTTPS requests to fetch local temperatures and weather conditions. When it rains, the cat holds up an umbrella.
 * **A Living Cat**: The cat is built from separate parts (body, head, ears, eyes, tail) that code animates at up to 60 fps. Its motion runs on springs, so everything eases, bounces and settles softly. It breathes, sways its tail, blinks (and now and then gives a slow, contented cat blink), twitches its ears, tilts its head toward your cursor and follows it with its eyes, and dozes off when you've been away from the PC for 5 minutes.
 * **Reacts to Any Music on Your PC**:
@@ -198,7 +198,7 @@ The cat reacts to **any** audio playing on your PC, whichever source is selected
 
 ## Controls & Interaction Guide
 
-* **Left Click + Drag**: Drag the cat or the clock window anywhere across your screens. Positions are remembered.
+* **Left Click + Drag**: Drag the cat or the clock window anywhere across your screens. The clock follows the cat as you drag it, keeping the same distance; drag the clock by itself to change that distance. Positions are remembered.
 * **Click the Cat**: It squishes, closes its eyes happily, and blooms flower particles.
 * **Hover Over the Cat**: Displays audio media controls (Play/Pause, Previous, Next).
 * **Click the Clock's Chalkboard**: Toggle Pomodoro Timer modes:

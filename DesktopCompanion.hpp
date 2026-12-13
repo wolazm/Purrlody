@@ -36,6 +36,9 @@ public:
     bool initialize();
     void run();
 
+    // Called from the cat window's move hook while the cat is being dragged
+    void onCatWindowMoved(sf::Vector2i catPos);
+
 private:
     // Initialization Helpers
     void setupMediaControls(float windowWidth);
@@ -124,6 +127,9 @@ private:
     sf::Shader                 m_edgeShader;
     bool                       m_hasEdgeShader = false;
     bool                       m_beatThisFrame = false;
+    bool                       m_draggingCat = false;
+    sf::Vector2i               m_dragCatStart;         // Where the cat and clock were when the drag began
+    sf::Vector2i               m_dragClockStart;
     sf::Vector2i               m_lastMouse;            // To notice the cursor moving (smoother eye tracking)
     float                      m_mouseMovedTimer = 0.0f;
 
