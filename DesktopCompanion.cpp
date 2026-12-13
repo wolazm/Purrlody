@@ -737,7 +737,8 @@ void DesktopCompanion::updateMarqueeText() {
     const std::string& city = m_settings.displayCity.empty() ? m_settings.city : m_settings.displayCity;
 
     std::string rawText = currentTrackLabel() + "   |   " + city + "  :  " + std::to_string(temp) +
-                          "\xC2\xB0" + (m_settings.metric ? "C" : "F") + "  (" + m_weatherCondition + ")";
+                          "\xC2\xB0" + (m_settings.metric ? "C" : "F") +
+                          (m_weatherCondition.empty() ? "" : "  " + m_weatherCondition);
 
     m_trackText.emplace(m_font, sf::String::fromUtf8(rawText.begin(), rawText.end()), TRACK_TEXT_SIZE);
     m_trackText->setFillColor(sf::Color::White);
