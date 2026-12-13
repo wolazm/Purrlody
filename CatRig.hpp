@@ -4,6 +4,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <vector>
 
 // ============================================================================
 // CatRig: the cat as separate parts (body, head, ears, eyes, tail...) moved by
@@ -174,4 +175,7 @@ private:
     Spring m_earLeft, m_earRight;      // Degrees
     std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
     Spring m_umbrellaSway;             // Degrees
+    Spring m_leafGrow;                 // Built-in leaf plant: 0 = under the ground, 1 = fully grown
+    float  m_leafDripTimer = 0.5f;     // Until a drop next bobs the leaf
+    std::vector<sf::Vector2f> m_leafTop;   // The leaf's upper edge, in its texture (where rain lands)
 };

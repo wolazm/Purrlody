@@ -11,7 +11,7 @@ All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkl
 * **Dual-Window Architecture**:
   * **Main Companion Window**: Displays the cat with smooth, code-driven animation, audio visualizer beat effects, weather interactions, and media player controls.
   * **Pomodoro Clock Window**: A cat-face chalkboard sign that shows the time, or works as a Pomodoro focus/break timer. It rides along when you drag the cat, and can also be dragged on its own.
-* **Live Weather Integration**: Connects asynchronously to the **OpenWeatherMap API** via native WinINet HTTPS requests to fetch local temperatures and weather conditions. When it rains, the cat holds up an umbrella.
+* **Live Weather Integration**: Connects asynchronously to the **OpenWeatherMap API** via native WinINet HTTPS requests to fetch local temperatures and weather conditions. When it rains, a plant sprouts from the ground beside the cat and grows a big leaf over its head (it sinks back into the ground when the rain stops).
 * **A Living Cat**: The cat is built from separate parts (body, head, ears, eyes, tail) that code animates at up to 60 fps. Its motion runs on springs, so everything eases, bounces and settles softly. It breathes (with the odd deep sigh), shifts its weight now and then, sways its tail, blinks (and now and then gives a slow, contented cat blink), swivels each ear on its own to listen, sniffs and twitches its whiskers, kneads with its front paws when petted, taps them to music and now and then lifts one to set it down again, now and then sticks out the tip of its tongue (a "blep") or licks its lips, meows when petted, mouths along to the beat, yawns when drowsy, and twitches them (sometimes a quick double flick, even in its sleep), and looks around on its own: its eyes dart to a new spot (often with a blink) and hold it with tiny flicks, the head follows, and now and then tilts its head curiously. Move the mouse and it turns to watch your cursor, eyes first, then the head; when you stop, it loses interest after a few seconds. It sways its head to the beat, and nods off before dozing when you've been away from the PC for 5 minutes, then wakes with a big stretch.
 * **Reacts to Any Music on Your PC**:
   * Listens to your PC's audio output (WASAPI loopback), so the cat bobs its head, flicks its ears and swishes its tail while music notes burst on the beat, whether the music comes from Spotify, YouTube, or anything else.
@@ -20,7 +20,7 @@ All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkl
   * Animated marquee text displays current track details alongside live weather conditions.
 * **Interactive Particle Systems**:
   * **Petting Feedback**: Clicking the cat squishes it, closes its eyes happily, and spawns multi-colored blooming flower particles.
-  * **Weather Particles**: Realistic raindrops with umbrella collision dynamics and splash particle mechanics.
+  * **Weather Particles**: Realistic raindrops that splash off the leaf (or the cat's head) and splash particle mechanics.
   * **Music Sparkles**: Music notes that float up on the beat and pop into spinning stars.
 * **Tray Icon & Settings**: A system tray icon with media controls, show/hide, "Start with Windows", and quit, plus a **Settings** window for weather, music, hotkeys, and Pomodoro options. Changes apply instantly; window positions are remembered (see [Settings](#settings-settingsini)).
 * **High-DPI Aware**: Renders sharply at any Windows display scale (125%, 150%, 200%...). Windows resize to match each monitor's scaling, including when dragged between monitors with different settings.
@@ -60,7 +60,7 @@ Purrlody/
 
 ## The Cat
 
-The cat is a puppet made of separate parts (body, front paws, head, ears, whiskers, eyes, pupils, mouth, tongue, a twelve-part tail and an umbrella), and code moves the parts every frame. Its look is drawn in code from outlined shapes once at startup, in `CatRig::buildBuiltInCat`. The tail is the exception: every frame it is drawn as one smooth tapered tube through its twelve joints (`CatRig::drawBuiltInTail`), so it bends without seams. The colours are shared constants in `ShapeArt.hpp` (`FUR`, `STRIPE`, `BLUSH`...), so a different coat is a small code change. The Pomodoro clock sign is drawn the same way, in `ShapeArt::drawClockSign`.
+The cat is a puppet made of separate parts (body, front paws, head, ears, whiskers, eyes, pupils, mouth, tongue, a twelve-part tail and a rain leaf), and code moves the parts every frame. Its look is drawn in code from outlined shapes once at startup, in `CatRig::buildBuiltInCat`. The tail is the exception: every frame it is drawn as one smooth tapered tube through its twelve joints (`CatRig::drawBuiltInTail`), so it bends without seams. The colours are shared constants in `ShapeArt.hpp` (`FUR`, `STRIPE`, `BLUSH`...), so a different coat is a small code change. The Pomodoro clock sign is drawn the same way, in `ShapeArt::drawClockSign`.
 
 ### Optional: custom art
 
@@ -79,7 +79,7 @@ The same puppet can be skinned with image files instead, without touching the mo
 | `eyes_half.png` | | Half-closed eyes | Mid-blink and drowsy |
 | `eyes_closed.png` | | Closed eyes | Blinks, sleep, petting |
 | `tail.png`, `tail_tip.png` (+ optional `tail_mid.png` ... `tail_mid10.png`) | | Tail in two (or up to twelve) pieces, each drawn straight | Sways in an S: each piece lags behind the one before; swishes to music |
-| `umbrella.png` | | Umbrella with the canopy spanning the image width | Held up while it rains; raindrops bounce off it |
+| `umbrella.png` | | Umbrella with the canopy spanning the image width | Held up while it rains; raindrops bounce off it. (The built-in cat grows a leaf plant instead.) |
 
 Any part except the body can be left out. Its motion is simply skipped.
 

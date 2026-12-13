@@ -434,18 +434,76 @@ void CatRig::buildBuiltInCat() {
     });
     setPart(EyesClosed, eyesAttach, eyesPivot);
 
-    // Umbrella held at the body's right edge, clear of the face. The canopy
-    // spans the image width (rain hits are worked out from the image bounds)
-    // and sits off-center over the handle so it still covers the big head.
-    render({360, 400}, m_parts[Umbrella].texture, [](sf::RenderTarget& rt) {
-        drawStroke(rt, arc({244, 384}, {18, 14}, 0.0f, PI), 12.0f, OUTLINE);   // Hook
-        drawEllipse(rt, {180, 110}, {170, 102}, sf::Color(150, 205, 240), 8.0f);
-        drawEllipse(rt, {180, 110}, {56, 98}, sf::Color(205, 232, 250), 0.0f); // Middle panel
-        eraseRect(rt, {0, 112}, {360, 150});                                  // Keep the top half
-        drawStroke(rt, {{8, 110}, {352, 110}}, 8.0f, OUTLINE);
-        drawStroke(rt, {{262, 384}, {262, 106}}, 12.0f, OUTLINE);             // Handle
+    // The "umbrella" of the built-in cat is a plant: a stem rooted in the
+    // ground at the cat's left, growing up past its head into one big leaf
+    // that arches over it. The texture is the whole canvas (texture px = canvas
+    // px at rest), rooted at the ground. Behind the cat, so whiskers and ears
+    // cross in front of the stem.
+    const sf::Color LEAF{118, 190, 88}, LEAF_LIGHT{156, 212, 108}, LEAF_VEIN{82, 148, 66};
+    auto bezier = [](sf::Vector2f a, sf::Vector2f c, sf::Vector2f b, float u) {
+        return a * ((1 - u) * (1 - u)) + c * (2 * u * (1 - u)) + b * (u * u);
+    };
+    // A leaf along a curved midrib from base to tip; `top` collects its upper edge
+    auto leaf = [&](sf::RenderTarget& rt, sf::Vector2f base, sf::Vector2f ctrl, sf::Vector2f tip,
+                    float width, bool veins, std::vector<sf::Vector2f>* top) {
+        constexpr int N = 48;
+        std::vector<sf::Vector2f> mid, up, down;
+        std::vector<float> half;
+        for (int i = 0; i <= N; ++i) {
+            const float u = static_cast<float>(i) / N;
+            const sf::Vector2f p = bezier(base, ctrl, tip, u);
+            const sf::Vector2f d = (ctrl - base) * (2 * (1 - u)) + (tip - ctrl) * (2 * u);
+            const float len = std::hypot(d.x, d.y);
+            const sf::Vector2f n{d.y / len, -d.x / len};   // Upward side of the midrib
+            const float w = width * std::pow(std::sin(PI * (0.06f + 0.94f * u)), 0.8f) * (1.0f - 0.3f * u);
+            mid.push_back(p);
+            up.push_back(p + n * w);
+            down.push_back(p - n * (w * 0.8f));
+            half.push_back(w);
+        }
+        auto strip = [&](const std::vector<sf::Vector2f>& a, const std::vector<sf::Vector2f>& b,
+                         float grow, sf::Color color) {
+            sf::VertexArray v(sf::PrimitiveType::TriangleStrip);
+            for (int i = 0; i <= N; ++i) {
+                const sf::Vector2f da = a[i] - mid[i], db = b[i] - mid[i];
+                const float la = std::max(std::hypot(da.x, da.y), 0.01f), lb = std::max(std::hypot(db.x, db.y), 0.01f);
+                v.append(sf::Vertex{a[i] + da / la * grow, color});
+                v.append(sf::Vertex{b[i] + db / lb * grow, color});
+            }
+            rt.draw(v);
+        };
+        const float o = LINE * 0.86f;
+        strip(up, down, o, OUTLINE);                                       // Outline, then the two halves
+        for (sf::Vector2f end : {mid.front(), mid.back()}) drawEllipse(rt, end, {o, o}, OUTLINE, 0.0f);
+        strip(mid, up, 0.0f, LEAF_LIGHT);
+        strip(mid, down, 0.0f, LEAF);
+        if (veins) {
+            drawStroke(rt, std::vector<sf::Vector2f>(mid.begin(), mid.end() - 3), 5.0f, LEAF_VEIN);   // Midrib
+            for (int i = 8; i <= 38; i += 6) {                              // Side veins, swept toward the tip
+                for (float side : {1.0f, -0.8f}) {
+                    const int j = i + 5;
+                    const sf::Vector2f n = (up[j] - mid[j]) / std::max(half[j], 0.01f);
+                    drawStroke(rt, {mid[i], mid[i + 2] + n * half[i + 2] * side * 0.35f,
+                                    mid[j] + n * half[j] * side * 0.75f}, 3.5f, LEAF_VEIN);
+                }
+            }
+        }
+        if (top) *top = up;
+    };
+    m_leafTop.clear();
+    render({520, 480}, m_parts[Umbrella].texture, [&](sf::RenderTarget& rt) {
+        const sf::Vector2f root{100, 474}, bend{70, 280}, stemTop{132, 112};
+        std::vector<sf::Vector2f> stem;
+        for (int i = 0; i <= 24; ++i) stem.push_back(bezier(root, bend, stemTop, i / 24.0f));
+        drawStroke(rt, stem, 13.0f + 2.0f * LINE * 0.86f, OUTLINE);
+        drawStroke(rt, stem, 13.0f, LEAF);
+        leaf(rt, {100, 470}, {78, 470}, {58, 432}, 13.0f, false, nullptr);    // Little leaves at the root
+        leaf(rt, {102, 470}, {128, 468}, {146, 440}, 11.0f, false, nullptr);
+        leaf(rt, stemTop, {300, 14}, {482, 176}, 76.0f, true, &m_leafTop);     // The big leaf, over the head
     });
-    setPart(Umbrella, {251, 120}, {262, 384});
+    setPart(Umbrella, {-150, 0}, {100, 474});   // Rooted on the ground, 150 px left of the cat's feet
+    m_parts[Umbrella].parent = -1;
+    m_parts[Umbrella].z = -1;
 }
 
 // =============================================================================
@@ -910,10 +968,27 @@ void CatRig::update(float dt, const Inputs& in) {
     m_eyeY.update(lookTarget.y, 900.0f, 37.0f, dt);
     m_pose[Pupils].offset = {std::clamp(m_eyeX.value, -11.0f, 11.0f), std::clamp(m_eyeY.value, -7.0f, 7.0f)};
 
-    // Umbrella: gentle sway in the wind
-    m_pose[Umbrella].visible = in.raining;
-    m_umbrellaSway.update(-5.0f + 2.0f * std::sin(t * 1.1f) + 1.0f * std::sin(t * 2.3f), 25.0f, 5.0f, dt);
-    m_pose[Umbrella].rotation = m_umbrellaSway.value;
+    if (!m_builtIn) {
+        // Umbrella: gentle sway in the wind
+        m_pose[Umbrella].visible = in.raining;
+        m_umbrellaSway.update(-5.0f + 2.0f * std::sin(t * 1.1f) + 1.0f * std::sin(t * 2.3f), 25.0f, 5.0f, dt);
+        m_pose[Umbrella].rotation = m_umbrellaSway.value;
+        return;
+    }
+    // Leaf plant: grows up out of the ground when the rain starts (with a
+    // little springy overshoot) and sinks back when it stops. It sways
+    // gently from the root, and bobs as drops land on the leaf
+    m_leafGrow.update(in.raining ? 1.0f : 0.0f, 40.0f, 9.0f, dt);
+    const float grow = std::clamp(m_leafGrow.value, 0.0f, 1.04f);
+    m_leafDripTimer -= dt;
+    if (in.raining && m_leafDripTimer <= 0.0f) {
+        m_leafDripTimer = uniform(0.25f, 0.9f);
+        m_umbrellaSway.kick(uniform(4.0f, 12.0f));   // Pushed down toward the tip
+    }
+    m_umbrellaSway.update(1.2f * std::sin(t * 0.9f) + 0.6f * std::sin(t * 2.1f + 1.0f), 30.0f, 4.0f, dt);
+    m_pose[Umbrella].visible  = grow > 0.01f;
+    m_pose[Umbrella].rotation = std::clamp(m_umbrellaSway.value, -4.0f, 4.0f);
+    m_pose[Umbrella].scale    = {0.4f + 0.6f * grow, grow};   // Up from the root, unfurling as it rises
 }
 
 // =============================================================================
@@ -1069,7 +1144,19 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
 }
 
 std::optional<float> CatRig::rainSurfaceY(float x) const {
-    const bool umbrella = m_pose[Umbrella].visible && m_parts[Umbrella].loaded;
+    // The built-in leaf: its upper edge where it is right now, once it has grown
+    // most of the way; where it doesn't reach, rain falls on to the head
+    if (m_builtIn && m_pose[Umbrella].visible && m_leafGrow.value > 0.6f && m_leafTop.size() > 1) {
+        const sf::Transform t = worldTransform(Umbrella);
+        sf::Vector2f prev = t.transformPoint(m_leafTop.front());
+        for (size_t i = 1; i < m_leafTop.size(); ++i) {
+            const sf::Vector2f p = t.transformPoint(m_leafTop[i]);
+            const float lo = std::min(prev.x, p.x), hi = std::max(prev.x, p.x);
+            if (x >= lo && x <= hi && hi > lo) return prev.y + (p.y - prev.y) * (x - prev.x) / (p.x - prev.x);
+            prev = p;
+        }
+    }
+    const bool umbrella = !m_builtIn && m_pose[Umbrella].visible && m_parts[Umbrella].loaded;
     const Part shield = umbrella ? Umbrella : Head;
     if (!m_parts[shield].loaded) return std::nullopt;
 
