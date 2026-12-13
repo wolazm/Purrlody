@@ -18,7 +18,7 @@ public:
     enum Part {
         Tail, TailMid, TailMid2, TailMid3, TailMid4, TailMid5, TailMid6,
         TailMid7, TailMid8, TailMid9, TailMid10, TailTip,
-        Body, Head, EarLeft, EarRight, WhiskersLeft, WhiskersRight,
+        Body, PawLeft, PawRight, Head, EarLeft, EarRight, WhiskersLeft, WhiskersRight,
         Mouth, MouthOpen, Tongue,
         Eyes, Pupils, EyesHalf, EyesClosed, Umbrella,
         PartCount
@@ -162,6 +162,15 @@ private:
     float  m_blepTime   = -1.0f;       // Seconds left with the tongue out, -1 = none
     float  m_lickTime   = -1.0f;       // Seconds into a quick lick, -1 = none
     Spring m_bodyLean;                 // Degrees, around the feet
+    Spring m_pawLift[2];               // Front paws, art px off the ground (- = pressing down)
+    Spring m_pawSlide[2];              // Front paws, art px sideways from their spot
+    float  m_pawRest[2] = {0.0f, 0.0f}; // Where each paw was last set down, art px sideways
+    int    m_pawTapSide     = 0;       // Paw that taps the next beat
+    sf::Vector2f m_pawHold[2];         // Lifting a paw: seconds left held up, and how high (art px)
+    float  m_pawFidgetTimer = 9.0f;    // Until a paw is next lifted and set down again
+    float  m_kneadTimer     = 50.0f;   // Until it next kneads on its own
+    float  m_kneadTime      = -1.0f;   // Seconds of kneading left, <= 0 = none
+    float  m_kneadPhase     = 0.0f;
     Spring m_earLeft, m_earRight;      // Degrees
     std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
     Spring m_umbrellaSway;             // Degrees

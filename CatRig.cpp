@@ -44,6 +44,8 @@ namespace {
         {"tail_mid10",  CatRig::TailMid9, 0},
         {"tail_tip",    CatRig::Tail,  1},   // Parent stays tail so two-part rig.ini tails still work
         {"body",        -1,            2},
+        {"paw_left",    -1,            3},   // Optional front paws, standing on the ground (not riding the body)
+        {"paw_right",   -1,            3},
         {"head",        CatRig::Body,  4},
         {"ear_left",    CatRig::Head,  3},
         {"ear_right",   CatRig::Head,  3},
@@ -223,17 +225,23 @@ void CatRig::buildBuiltInCat() {
         m_parts[p].loaded = true;
     };
 
-    // Body: small round chibi body with a cream chest and toe-bean paws
+    // Body: small round chibi body with a cream chest
     render({230, 206}, m_parts[Body].texture, [](sf::RenderTarget& rt) {
         drawEllipse(rt, {115, 108}, {92, 78}, FUR);
         drawEllipse(rt, {115, 124}, {50, 58}, FUR_LIGHT, 0.0f);             // Chest
-        for (float x : {84.0f, 146.0f}) {                                   // Front paws: plump, round beans
-            drawEllipse(rt, {x, 181}, {24, 21}, FUR_LIGHT);
-            for (float side : {-1.0f, 1.0f})                                // Toe lines, curving with the paw
-                drawStroke(rt, {{x + side * 8.0f, 185}, {x + side * 7.5f, 190}, {x + side * 6.5f, 194}}, 3.5f, OUTLINE);
-        }
     });
     setPart(Body, {0, 0}, {115, 200});
+
+    // Front paws: plump, round beans, each its own part standing on the
+    // ground, so they stay planted while the body breathes and can knead and tap
+    for (Part paw : {PawLeft, PawRight}) {
+        render({64, 60}, m_parts[paw].texture, [](sf::RenderTarget& rt) {
+            drawEllipse(rt, {32, 28}, {24, 21}, FUR_LIGHT);
+            for (float side : {-1.0f, 1.0f})                                // Toe lines, curving with the paw
+                drawStroke(rt, {{32 + side * 8.0f, 32}, {32 + side * 7.5f, 37}, {32 + side * 6.5f, 41}}, 3.5f, OUTLINE);
+        });
+        setPart(paw, {(paw == PawLeft) ? -31.0f : 31.0f, 2.0f}, {32, 49});   // Same spot as on the old body art
+    }
 
     // Tail: eight short tapered segments with small bends, so the tail
     // reads as one smooth curve and the sway ripples down it. Every segment
@@ -464,6 +472,7 @@ void CatRig::pet() {
     m_whisker[0].kick(150.0f);   // Whiskers spread up
     m_whisker[1].kick(-150.0f);
     m_mouth.kick(20.0f);         // A little meow
+    m_kneadTime = 2.6f;          // Happy kneading
 }
 
 void CatRig::update(float dt, const Inputs& in) {
@@ -613,11 +622,66 @@ void CatRig::update(float dt, const Inputs& in) {
         if (sleep < 0.5f) {
             m_shiftLean = uniform(-2.0f, 1.2f);   // Leaning right swings the tail toward the window edge
             m_squash.kick(-0.6f);
+            m_pawFidgetTimer = std::min(m_pawFidgetTimer, 0.3f);   // ...and resettles a paw
         }
     }
     const float leanTarget = awake * (m_shiftLean + 1.5f * look.x) + 0.35f * groove;
     m_bodyLean.update(std::clamp(leanTarget, -3.5f, 1.8f), 14.0f, 5.0f, dt);
     m_pose[Body].rotation = m_bodyLean.value;
+
+    // Front paws stand on the ground on their own, so they stay put while the
+    // body breathes, and move a little:
+    //  - kneading ("making biscuits"): pressing left, right, left... after a
+    //    pet, and now and then when it's content
+    //  - tapping along to music, alternating paws on the beat
+    //  - now and then lifting one to set it down a little differently, often
+    //    just after shifting its weight
+    //  - spreading out in the wake-up stretch, tucking in close asleep
+    //  - the paw on the side it leans toward takes a little more weight
+    m_kneadTimer -= dt;
+    if (m_kneadTimer <= 0.0f) {
+        m_kneadTimer = uniform(40.0f, 90.0f);
+        if (sleep < 0.3f && !in.musicActive && m_attention < 0.5f) m_kneadTime = uniform(1.8f, 3.0f);
+    }
+    float knead = 0.0f;
+    if (m_kneadTime > 0.0f) {
+        m_kneadTime -= dt;
+        m_kneadPhase += dt * 1.8f;   // Presses per second, per paw
+        knead = std::clamp(m_kneadTime / 0.4f, 0.0f, 1.0f) * awake;   // Eases off at the end
+    }
+    if (in.beat && energy > 0.3f && awake > 0.5f) {
+        m_pawHold[m_pawTapSide] = {0.11f, 4.0f + 3.0f * energy};   // Up for a moment, then down
+        m_pawTapSide = 1 - m_pawTapSide;
+    }
+    m_pawFidgetTimer -= dt;
+    if (m_pawFidgetTimer <= 0.0f) {
+        m_pawFidgetTimer = uniform(7.0f, 16.0f);
+        if (sleep < 0.5f && m_kneadTime <= 0.0f) {
+            const int e = (uniform(0.0f, 1.0f) < 0.5f) ? 0 : 1;
+            m_pawHold[e] = {0.2f, uniform(4.0f, 6.0f)};
+            m_pawRest[e] = uniform(-2.5f, 2.5f);
+        }
+    }
+    const float bodyWiden = m_pose[Body].scale.x - 1.0f;
+    for (int e = 0; e < 2; ++e) {
+        const float outward = (e == 0) ? -1.0f : 1.0f;
+        const float press   = std::sin(2.0f * PI * m_kneadPhase + e * PI);   // Paws take turns
+        m_pawHold[e].x -= dt;
+        const float liftTarget = ((m_pawHold[e].x > 0.0f) ? m_pawHold[e].y : 0.0f)
+                               + knead * (6.0f * std::max(press, 0.0f) - 2.0f * std::max(-press, 0.0f))
+                               - 1.5f * stretch
+                               - 0.25f * std::max(0.0f, outward * m_bodyLean.value);   // Weight on the leaning side
+        m_pawLift[e].update(liftTarget, 320.0f, 16.0f, dt);
+        const float slideTarget = awake * m_pawRest[e] - outward * 3.0f * sleep + outward * 5.0f * stretch;
+        m_pawSlide[e].update(slideTarget, 120.0f, 14.0f, dt);
+
+        const Part part = (e == 0) ? PawLeft : PawRight;
+        const float lift = std::clamp(m_pawLift[e].value, -4.0f, 12.0f);
+        Pose& pose = m_pose[part];
+        pose.offset   = {m_pawSlide[e].value + outward * 31.0f * bodyWiden, -std::max(lift, 0.0f)};
+        pose.rotation = -outward * 1.5f * std::max(lift, 0.0f);    // Toes tip inward as it lifts
+        if (lift < 0.0f) pose.scale = {1.0f - 0.03f * lift, 1.0f + 0.05f * lift};   // Pressing down squishes it
+    }
 
     // Tail: a wave rolls from base to tip, so it swishes in an S. What makes it
     // feel alive rather than mechanical:
