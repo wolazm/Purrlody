@@ -121,6 +121,13 @@ private:
     float m_curiousTilt   = 0.0f;      // Degrees; the occasional cute head tilt
     float m_grooveSide    = 1.0f;      // Head sways to alternate sides on beats
     float m_nodTimer      = 6.0f;      // Until the next nod while dozing off
+    float m_breathPhase   = 0.0f;      // 0..1 through the current breath
+    bool  m_sighBreath    = false;     // This breath is a deep sigh
+    float m_sighTimer     = 25.0f;     // Until the next sigh
+    float m_shiftTimer    = 6.0f;      // Until it shifts its weight
+    float m_shiftLean     = 0.0f;      // Degrees it's settled leaning
+    float m_stretchTime   = -1.0f;     // Seconds into a wake-up stretch, -1 = none
+    bool  m_wasAsleep     = false;
     float m_tipFlickTimer = 4.0f;      // Until the tail tip's next little flick
     float m_petTimer      = 0.0f;      // Happy closed eyes after a pet
     float m_energy        = 0.0f;      // Music energy, eased so changes blend in
@@ -131,6 +138,7 @@ private:
     Spring m_headBob;                  // Head dip, art px (+ = down)
     Spring m_headTilt;                 // Degrees
     Spring m_headSide;                 // Sideways lean toward where it looks, art px
+    Spring m_bodyLean;                 // Degrees, around the feet
     Spring m_earLeft, m_earRight;      // Degrees
     std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
     Spring m_umbrellaSway;             // Degrees

@@ -419,12 +419,39 @@ void CatRig::update(float dt, const Inputs& in) {
 
     for (auto& pose : m_pose) pose = Pose{};
 
-    // Body: breathing (slower and deeper asleep) plus springy squash & stretch
-    const float breath = std::sin(t * 2.0f * PI / (3.4f + 1.8f * sleep));
+    // Body: breathing shaped like a real breath (in, a longer out, a short
+    // pause) at a pace that drifts; slower and deeper asleep, and every so
+    // often one deep sigh
+    const float breathPeriod = (3.4f + 1.8f * sleep) * (1.0f + 0.08f * std::sin(t * 0.13f));
+    m_breathPhase += dt / breathPeriod;
+    if (m_breathPhase >= 1.0f) {
+        m_breathPhase -= 1.0f;
+        m_sighTimer -= breathPeriod;
+        m_sighBreath = m_sighTimer <= 0.0f;
+        if (m_sighBreath) m_sighTimer = uniform(20.0f, 40.0f);
+    }
+    auto smooth = [](float x) { x = std::clamp(x, 0.0f, 1.0f); return x * x * (3.0f - 2.0f * x); };
+    const float p = m_breathPhase;
+    const float lungs = (p < 0.38f) ? smooth(p / 0.38f)                        // Breathe in
+                      : (p < 0.85f) ? 1.0f - smooth((p - 0.38f) / 0.47f)        // Breathe out, slower
+                                    : 0.0f;                                     // Pause
+    const float breath = (2.0f * lungs - 1.0f) * (m_sighBreath ? 2.0f : 1.0f);
+
+    // Waking up from a nap: one big stretch, up tall and back down
+    if (sleep > 0.8f) m_wasAsleep = true;
+    if (m_wasAsleep && sleep < 0.4f) { m_wasAsleep = false; m_stretchTime = 0.0f; }
+    float stretch = 0.0f;
+    if (m_stretchTime >= 0.0f) {
+        m_stretchTime += dt;
+        constexpr float STRETCH_SECONDS = 2.2f;
+        if (m_stretchTime >= STRETCH_SECONDS) m_stretchTime = -1.0f;
+        else stretch = std::pow(std::sin(PI * m_stretchTime / STRETCH_SECONDS), 2.0f);
+    }
+
     m_squash.update(0.0f, 170.0f, 7.5f, dt);
     const float squash = std::clamp(m_squash.value, -0.25f, 0.25f);
-    m_pose[Body].scale = {1.0f - 0.006f * breath - 0.7f * squash,
-                          1.0f + (0.016f + 0.014f * sleep) * breath + squash};
+    m_pose[Body].scale = {1.0f - 0.006f * breath - 0.7f * squash - 0.035f * stretch,
+                          1.0f + (0.016f + 0.014f * sleep) * breath + squash + 0.07f * stretch};
 
     // Where the cursor is relative to the head, -1..1 each way
     sf::Vector2f cursorDir;
@@ -474,9 +501,24 @@ void CatRig::update(float dt, const Inputs& in) {
                            + (m_petTimer > 0.0f ? 6.0f : 0.0f);
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
-    m_headBob.update(12.0f * sleep + awake * 6.0f * look.y + 1.2f * breath, 160.0f, 10.0f, dt);
+    m_headBob.update(12.0f * sleep + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch, 160.0f, 10.0f, dt);
     m_pose[Head].rotation = m_headTilt.value;
     m_pose[Head].offset   = {m_headSide.value, std::clamp(m_headBob.value, -12.0f, 22.0f)};
+
+    // Body lean, around the feet: now and then it shifts its weight and settles
+    // with a little wiggle; it turns a touch after the head toward where it
+    // looks, and rocks along with the head's beat sway
+    m_shiftTimer -= dt;
+    if (m_shiftTimer <= 0.0f) {
+        m_shiftTimer = uniform(5.0f, 13.0f);
+        if (sleep < 0.5f) {
+            m_shiftLean = uniform(-2.0f, 1.2f);   // Leaning right swings the tail toward the window edge
+            m_squash.kick(-0.6f);
+        }
+    }
+    const float leanTarget = awake * (m_shiftLean + 1.5f * look.x) + 0.35f * groove;
+    m_bodyLean.update(std::clamp(leanTarget, -3.5f, 1.8f), 14.0f, 5.0f, dt);
+    m_pose[Body].rotation = m_bodyLean.value;
 
     // Tail: a wave rolls from base to tip, so it swishes in an S. What makes it
     // feel alive rather than mechanical:
