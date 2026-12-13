@@ -254,17 +254,17 @@ void CatRig::buildBuiltInCat() {
     // Short pieces with small bends, so no joint shows as a corner
     const TailSegment shape[TAIL_SEGMENTS] = {
         {64.0f,  46.0f, true},
-        {17.0f,  -7.0f, false},
-        {17.0f,  -8.0f, false},
-        {17.0f,  -9.0f, true},
-        {17.0f,  -8.0f, false},
         {17.0f,  -6.0f, false},
-        {17.0f,  -3.0f, true},
-        {17.0f,   2.0f, false},
-        {17.0f,   6.0f, false},
-        {17.0f,   8.0f, false},
-        {17.0f,   9.0f, false},   // Cream starts halfway along this piece...
-        {17.0f,   9.0f, false},   // ...and fills the tip, so the white end bends in the middle
+        {17.0f,  -7.0f, false},
+        {17.0f,  -7.0f, true},
+        {17.0f,  -6.0f, false},
+        {17.0f,  -4.0f, false},
+        {17.0f,  -1.0f, true},
+        {17.0f,   1.0f, false},
+        {17.0f,   3.0f, false},
+        {17.0f,   4.0f, false},
+        {17.0f,   4.0f, false},   // Cream starts halfway along this piece...
+        {17.0f,   4.0f, false},   // ...and fills the tip, so the white end bends in the middle
     };
     constexpr int CREAM_START = TAIL_SEGMENTS - 2;
     constexpr float pad = 26.0f, w = 70.0f, cx = w / 2.0f;   // Room for the round ends
@@ -630,13 +630,14 @@ void CatRig::update(float dt, const Inputs& in) {
         m_tipFlickTimer = in.musicActive ? uniform(1.2f, 3.0f) : uniform(2.5f, 7.0f);
         if (sleep < 0.5f) {
             const float dir = (uniform(0.0f, 1.0f) < 0.5f) ? -1.0f : 1.0f;
-            const float flick = dir * uniform(110.0f, 160.0f);
-            m_tail[TAIL_SEGMENTS - 1].kick(flick);           // Flick the end (both halves of the white tip)...
-            m_tail[TAIL_SEGMENTS - 2].kick(flick);
-            m_tail[TAIL_SEGMENTS - 4].kick(-dir * uniform(60.0f, 100.0f));   // ...with a small counter-bend
+            // Flick the end, spread over its last few joints so it curves rather than kinks...
+            const float flick = dir * uniform(75.0f, 105.0f);
+            const float spread[4] = {1.0f, 0.8f, 0.55f, 0.3f};
+            for (int j = 0; j < 4; ++j) m_tail[TAIL_SEGMENTS - 1 - j].kick(flick * spread[j]);
+            m_tail[TAIL_SEGMENTS - 6].kick(-dir * uniform(50.0f, 80.0f));   // ...with a small counter-bend
         }
     }
-    const float curl = tailAmp * 3.75f * std::sin(t * 0.37f + 1.0f);         // Slow curl of the hook
+    const float curl = tailAmp * 2.2f * std::sin(t * 0.37f + 1.0f);          // Slow curl of the hook, per joint
 
     // Per-joint motion is scaled for the joint count, so more (shorter) pieces
     // give the same overall swing, just a smoother curve
@@ -647,7 +648,7 @@ void CatRig::update(float dt, const Inputs& in) {
         const float lag    = 3.85f * k + 2.94f * k * k;                     // Further out, later
         const float amp    = (i == 0) ? 5.0f : (2.8f + 5.0f * k * k) * perJoint;
         const float target = tailAmp * (amp * std::sin(ph - lag) + amp * 0.35f * std::sin(ph * 1.83f - lag * 1.3f + 0.7f))
-                           + ((k >= 0.7f) ? curl : 0.0f)
+                           + curl * smoothstep((k - 0.4f) / 0.6f)       // Ramps in along the outer half
                            + energy * ((i == 0) ? 9.0f : (3.0f + 4.0f * k) * perJoint) * std::sin(t * 6.0f - lag);
         m_tail[i].update(target, 30.0f - 16.0f * k, 6.0f - 3.6f * k, dt);
 
