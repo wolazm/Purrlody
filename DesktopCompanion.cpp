@@ -446,6 +446,10 @@ void DesktopCompanion::handleTrayCommands() {
         applyAlwaysOnTop();
         changed = true;
     }
+    if (commands & TrayController::CmdTogglePurr) {
+        m_settings.purrSound = !m_settings.purrSound;   // (The audio fades out on its own)
+        changed = true;
+    }
     if (commands & TrayController::CmdResetPositions) {
         m_settings.catPosition.reset();
         m_settings.clockPosition.reset();
@@ -465,7 +469,8 @@ void DesktopCompanion::syncTrayMenu() {
     m_tray.setMenuState(m_settings.musicSource == MusicSource::Local,
                         m_settings.showCat,
                         m_settings.showClock && m_clockWindow.isOpen(),
-                        m_settings.alwaysOnTop);
+                        m_settings.alwaysOnTop,
+                        m_settings.purrSound);
 }
 
 /**
@@ -1174,12 +1179,20 @@ size_t DesktopCompanion::randomTrackIndex() {
  * @param clickPos Mouse click coordinate relative to window.
  */
 /**
- *  Keeps the cat purring for at least `seconds` more (fades in if it wasn't).
+ *  Whether the purr is heard: the sound is on, loud enough, and loaded.
+ */
+bool DesktopCompanion::purrAudible() const {
+    return m_purr && m_settings.purrSound && m_settings.purrVolume > 0;
+}
+
+/**
+ *  Keeps the cat purring for at least `seconds` more (the sound fades in if it
+ * wasn't playing; with the purr sound off, it purrs silently).
  */
 void DesktopCompanion::purr(float seconds) {
-    if (!m_purr || m_settings.purrVolume <= 0 || m_cat.grumpy() > 0.0f) return;
+    if (m_cat.grumpy() > 0.0f) return;
     m_purrTime = std::max(m_purrTime, seconds);
-    if (m_purr->getStatus() != sf::Sound::Status::Playing) {   // From a random spot, so each purr differs
+    if (purrAudible() && m_purr->getStatus() != sf::Sound::Status::Playing) {   // From a random spot, so each purr differs
         const float length = m_purrBuffer.getDuration().asSeconds();
         m_purr->play();
         m_purr->setPlayingOffset(sf::seconds(std::uniform_real_distribution<float>(0.0f, length * 0.9f)(m_rng)));
@@ -1368,9 +1381,9 @@ std::string DesktopCompanion::currentTrackLabel() const {
 void DesktopCompanion::updateSystemAudio(float dt) {
     // The purr: fades in quickly when petted, keeps going a few seconds after
     // the last pet, then fades out and stops
+    m_purrTime = std::max(0.0f, m_purrTime - dt);   // (With the sound off it still purrs, silently)
     if (m_purr) {
-        m_purrTime = std::max(0.0f, m_purrTime - dt);
-        const bool purring = m_purrTime > 0.0f && m_settings.purrVolume > 0;
+        const bool purring = m_purrTime > 0.0f && purrAudible();
         m_purrLevel += ((purring ? 1.0f : 0.0f) - m_purrLevel) * std::min(1.0f, (purring ? 8.0f : 1.8f) * dt);
         const bool playing = m_purr->getStatus() == sf::Sound::Status::Playing;
         if (!purring && m_purrLevel < 0.01f) {
@@ -1702,7 +1715,7 @@ void DesktopCompanion::updateAnimation(float dt) {
             const HWND under = WindowFromPoint(POINT{mousePixel.x, mousePixel.y});
             if (under && GetAncestor(under, GA_ROOT) == m_window.getNativeHandle()) {
                 purr(1.0f);
-                in.purring = m_purrTime > 0.0f;   // (Not with purr_volume 0: then it isn't purring)
+                in.purring = m_purrTime > 0.0f;   // (Heard or not: the purr sound can be off)
             }
         }
 

@@ -141,6 +141,7 @@ Settings Settings::load(const fs::path& path) {
         }
         else if (key == "folder")                 { if (!value.empty()) s.musicFolder = value; }
         else if (key == "audio_threshold")        parseFloat(key, value, 0.0005f, 0.5f, s.audioThreshold);
+        else if (key == "purr")                   parseBool(key, value, s.purrSound);
         else if (key == "purr_volume")            parseInt(key, value, 0, 100, s.purrVolume);
         else if (key == "meow_volume")            parseInt(key, value, 0, 100, s.meowVolume);
         else if (key == "play_pause")             parseHotkey(key, value, s.hotkeyPlayPause);
@@ -187,6 +188,8 @@ bool Settings::save(const fs::path& path) const {
            "audio_threshold = " << audioThreshold << "\n"
            "\n"
            "[cat]\n"
+           "# Purr sound while the mouse is over the cat (false: it still purrs, silently)\n"
+           "purr = " << (purrSound ? "true" : "false") << "\n"
            "# How loud the cat purrs while the mouse is over it, 0-100 (0 = silent)\n"
            "purr_volume = " << purrVolume << "\n"
            "# How loud it meows when you click (pet) it, 0-100 (0 = silent)\n"

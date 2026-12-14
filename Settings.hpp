@@ -23,6 +23,7 @@ struct Settings {
     float       audioThreshold = 0.01f;              // System audio RMS counted as sound
 
     // Cat
+    bool        purrSound      = true;               // Purr sound on/off (off: it still purrs, silently)
     int         purrVolume     = 60;                 // Purr while the mouse is over the cat, 0..100; 0 = silent
     int         meowVolume     = 70;                 // Meow when petted, 0..100; 0 = silent
 

@@ -65,6 +65,7 @@ private:
     void drawRain(bool nearLayer);
     void triggerPetEffect(sf::Vector2f clickPos);
     void purr(float seconds);
+    bool purrAudible() const;
 
     // Audio & Playlist Management
     void scanPlaylist();
