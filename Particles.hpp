@@ -18,6 +18,22 @@ struct FlowerParticle {
     sf::Color centerColor{255, 225, 100};
 };
 
+// A glint from a music note the cat batted: a tiny four-point star that flies
+// out, slows, twinkles and fades (the first of a burst is a bigger flash
+// that stays put)
+struct StarBit {
+    sf::Vector2f position;
+    sf::Vector2f velocity;
+    float size     = 4.0f;          // Half-width at full size, px
+    float age      = 0.0f;
+    float life     = 0.6f;
+    float twinkle  = 0.0f;          // Phase, so the burst doesn't flicker in step
+    float rotation = 0.0f;          // Radians
+    float spin     = 0.0f;          // Radians per second
+    sf::Color color{255, 255, 255};
+    bool  flash    = false;         // The burst's first: swells and fades where the note was
+};
+
 // Sparkle (music note -> star) particle triggered by music beat detection
 struct Sparkle {
     sf::Vector2f position;

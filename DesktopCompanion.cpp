@@ -784,7 +784,7 @@ void DesktopCompanion::run() {
 bool DesktopCompanion::isMainWindowAnimating() const {
     return m_musicActive || m_isRaining || m_mouseMovedTimer > 0.0f ||
            (m_trackText && m_sourcePlaying) ||
-           !m_flowers.empty() || !m_sparkles.empty() ||
+           !m_flowers.empty() || !m_sparkles.empty() || !m_starBits.empty() ||
            !m_raindrops.empty() || !m_splashes.empty() || !m_ripples.empty() ||
            m_purrTime > 0.0f || m_purrLevel > 0.0f || (m_settings.showCat && m_cat.busy());
 }
@@ -1610,6 +1610,16 @@ void DesktopCompanion::updateAnimation(float dt) {
         return note.lifetime <= 0.0f;
     });
 
+    // Glints from batted notes: fly out, slow down quickly, drift down a touch
+    eraseIf(m_starBits, [dt](StarBit& bit) {
+        bit.age      += dt;
+        bit.velocity *= std::exp(-3.5f * dt);
+        bit.velocity.y += 25.0f * dt;
+        bit.position += bit.velocity * dt;
+        bit.rotation += bit.spin * dt;
+        return bit.age >= bit.life;
+    });
+
     // -------------------------------------------------------------------------
     // Marquee Scrolling & UI Hover Fading
     // -------------------------------------------------------------------------
@@ -1776,13 +1786,35 @@ void DesktopCompanion::updateAnimation(float dt) {
                 const sf::Vector2f d = toRig(note.position) - strike->first;
                 const float dist = std::hypot(d.x, d.y);
                 if (dist > strike->second + note.size * note.scale / Config::SCALE_FACTOR) continue;
-                // Knocked away from the paw (and a little up), spinning
+                // Pops into sparkles: a flash where it was, and a burst of
+                // glints in its colour (and white) flying out, mostly away
+                // from the paw
                 const sf::Vector2f away = (dist > 0.1f) ? d / dist : sf::Vector2f{0.0f, -1.0f};
-                note.velocity = (away + sf::Vector2f{0.0f, -0.4f}) * uniform(170.0f, 230.0f);
-                note.spin     = ((away.x < 0.0f) ? -1.0f : 1.0f) * uniform(7.0f, 11.0f);
-                note.scaleVel += 5.0f;
                 note.knocked  = true;
-                note.lifetime = std::min(note.lifetime, note.maxLifetime * 0.22f + 0.45f);   // Twinkles out soon after
+                note.lifetime = 0.0f;                        // Gone (erased next update)
+                StarBit flash;
+                flash.position = note.position;
+                flash.size     = note.size * 1.3f;
+                flash.life     = 0.22f;
+                flash.spin     = uniform(-3.0f, 3.0f);
+                flash.flash    = true;
+                flash.color    = note.starColor;
+                m_starBits.push_back(flash);
+                const int count = std::uniform_int_distribution<int>(8, 12)(m_rng);
+                for (int i = 0; i < count; ++i) {
+                    StarBit bit;
+                    const float angle = uniform(0.0f, 2.0f * PI);
+                    const sf::Vector2f dir{std::cos(angle), std::sin(angle)};
+                    bit.position = note.position + dir * uniform(0.0f, 3.0f);
+                    bit.velocity = dir * uniform(45.0f, 130.0f) + away * uniform(30.0f, 70.0f) + sf::Vector2f{0.0f, -20.0f};
+                    bit.size     = uniform(3.5f, 6.5f);
+                    bit.life     = uniform(0.45f, 0.85f);
+                    bit.twinkle  = uniform(0.0f, 2.0f * PI);
+                    bit.rotation = uniform(0.0f, PI);
+                    bit.spin     = uniform(-4.0f, 4.0f);
+                    bit.color    = (i % 3 == 0) ? sf::Color::White : note.starColor;
+                    m_starBits.push_back(bit);
+                }
             }
         }
         m_batWatch -= dt;
@@ -1883,6 +1915,46 @@ bool DesktopCompanion::isUserIdle() const {
     if (!GetLastInputInfo(&info)) return false;
     const DWORD idleMs = GetTickCount() - info.dwTime;
     return idleMs >= static_cast<DWORD>(Config::SLEEP_AFTER_SEC * 1000.0f);
+}
+
+/**
+ *  Draws a glint from a batted note: a four-point star that pops in, twinkles
+ * and shrinks away (the burst's flash just swells and fades).
+ */
+void DesktopCompanion::drawStarBit(const StarBit& bit) {
+    const float u = std::clamp(bit.age / bit.life, 0.0f, 1.0f);
+    const bool flash = bit.flash;
+    float size;
+    if (flash) {
+        size = bit.size * std::sin(PI * u);
+    } else {
+        const float popIn   = std::min(1.0f, bit.age / 0.06f);
+        const float twinkle = 0.65f + 0.35f * std::sin(bit.twinkle + bit.age * 30.0f);
+        size = bit.size * popIn * std::sqrt(1.0f - u) * twinkle;
+    }
+    if (size < 0.4f) return;
+
+    // Solid colours only: the window's transparency is a colour key, so
+    // anything see-through would fringe. A glint fades by shrinking away
+    auto drawStar = [&](float r, sf::Color color, float outline) {
+        sf::ConvexShape star(8);
+        for (int i = 0; i < 8; ++i) {
+            const float angle = bit.rotation + i * PI / 4.0f;
+            const float radius = (i % 2 == 0) ? r : r * 0.42f;
+            star.setPoint(i, {std::cos(angle) * radius, std::sin(angle) * radius});
+        }
+        star.setPosition(bit.position);
+        star.setFillColor(color);
+        if (outline > 0.0f) {   // A darker edge, so the glint shows on light backgrounds too
+            star.setOutlineColor(sf::Color(static_cast<std::uint8_t>(bit.color.r * 0.45f + 19),
+                                           static_cast<std::uint8_t>(bit.color.g * 0.45f + 12),
+                                           static_cast<std::uint8_t>(bit.color.b * 0.45f + 10)));
+            star.setOutlineThickness(outline);
+        }
+        m_target->draw(star);
+    };
+    drawStar(size, bit.color, 1.0f);
+    if (size > 2.0f) drawStar(size * 0.45f, sf::Color::White, 0.0f);   // Bright core
 }
 
 /**
@@ -2200,6 +2272,7 @@ void DesktopCompanion::render(bool redrawMain) {
     for (const auto& sparkle : m_sparkles) {
         drawSparkle(sparkle);
     }
+    for (const StarBit& bit : m_starBits) drawStarBit(bit);
 
     // Draw marquee music/weather ticker text
     if (m_trackText && m_sourcePlaying) {
