@@ -499,14 +499,14 @@ void DesktopCompanion::applyAlwaysOnTop() {
 
 void DesktopCompanion::setCatVisible(bool visible) {
     m_settings.showCat = visible;
-    m_window.setVisible(visible);
+    m_window.setVisible(visible && !m_fsHideCat);
     if (visible) m_mainDirty = true;
 }
 
 void DesktopCompanion::setClockVisible(bool visible) {
     m_settings.showClock = visible;
     if (!m_clockWindow.isOpen()) return;
-    m_clockWindow.setVisible(visible);
+    m_clockWindow.setVisible(visible && !m_fsHideClock);
     if (visible) m_clockDirty = true;
 }
 
@@ -892,17 +892,18 @@ void DesktopCompanion::run() {
         updateCatDrag(dt);
         if (!m_window.isOpen()) break;
         checkSettingsFile(dt);
+        updateFullscreen(dt);
         updateAnimation(dt);
 
         // The cat is always gently moving, so it redraws every tick while shown;
         // the tick rate drops when only calm idle motion is happening.
         // A hidden cat needs no frames; particles still advance at the idle rate
-        const bool busy = m_settings.showCat && isMainWindowAnimating();
-        render(m_settings.showCat || m_mainDirty);
+        const bool busy = catShown() && isMainWindowAnimating();
+        render(catShown() || m_mainDirty);
 
         unsigned int fps = Config::IDLE_TICK_HZ;
         if (busy)                               fps = Config::TARGET_FPS;
-        else if (m_settings.showCat)            fps = (m_cat.sleepAmount() > 0.95f) ? Config::CAT_SLEEP_FPS
+        else if (catShown())                    fps = (m_cat.sleepAmount() > 0.95f) ? Config::CAT_SLEEP_FPS
                                                                                      : Config::CAT_IDLE_FPS;
         const float tickRate = static_cast<float>(fps);
         const sf::Time remaining = sf::seconds(1.0f / tickRate) - frameClock.getElapsedTime();
@@ -2678,7 +2679,7 @@ void DesktopCompanion::render(bool redrawMain) {
     // -------------------------------------------------------------------------
     // 1. Render Clock Window (only when the sign text changes)
     // -------------------------------------------------------------------------
-    if (m_clockWindow.isOpen() && m_settings.showClock && m_clockDirty) {
+    if (m_clockWindow.isOpen() && m_settings.showClock && !m_fsHideClock && m_clockDirty) {
         m_clockDirty = false;
 
         // Same clean-edge path as the main window (see below)
@@ -2700,7 +2701,7 @@ void DesktopCompanion::render(bool redrawMain) {
     // -------------------------------------------------------------------------
     // 2. Render Primary Purrlody Window
     // -------------------------------------------------------------------------
-    if (!redrawMain || !m_settings.showCat) return;
+    if (!redrawMain || !catShown()) return;
     m_mainDirty = false;
 
     // Everything is drawn smoothly into the scene buffer, then copied into the
@@ -3038,4 +3039,63 @@ void DesktopCompanion::drawYarn() {
     shine.setPosition(m_yarnPos + sf::Vector2f{-4.5f, -4.5f});
     shine.setFillColor(YARN_SHINE);
     m_target->draw(shine);
+}
+
+// =============================================================================
+// Full Screen
+// =============================================================================
+
+/**
+ *  Steps aside for full screen: twice a second, checks whether the window in
+ * front fills its whole monitor (a game, a full-screen video, a slideshow),
+ * and hides the cat and the clock if they're on that monitor, bringing them
+ * back when it's gone. A maximised window with a title bar doesn't count,
+ * even with an auto-hidden taskbar, and neither does the desktop.
+ */
+void DesktopCompanion::updateFullscreen(float dt) {
+    m_fsTimer -= dt;
+    if (m_fsTimer > 0.0f) return;
+    m_fsTimer = 0.5f;
+
+    HMONITOR fullMonitor = nullptr;   // The monitor something fills, if any
+    const HWND cat   = static_cast<HWND>(m_window.getNativeHandle());
+    const HWND clock = m_clockWindow.isOpen() ? static_cast<HWND>(m_clockWindow.getNativeHandle()) : nullptr;
+    const HWND front = GetForegroundWindow();
+    if (m_settings.hideInFullscreen && front && front != cat && front != clock && IsWindowVisible(front) && !IsIconic(front)) {
+        wchar_t cls[64] = {};
+        GetClassNameW(front, cls, 64);
+        const std::wstring name(cls);
+        const bool desktop = name == L"Progman" || name == L"WorkerW" || name == L"Shell_TrayWnd" || name == L"Shell_SecondaryTrayWnd";
+        const HMONITOR monitor = MonitorFromWindow(front, MONITOR_DEFAULTTONULL);
+        MONITORINFO info{};
+        info.cbSize = sizeof(info);
+        RECT rect{};
+        if (!desktop && monitor && GetMonitorInfoW(monitor, &info) && GetWindowRect(front, &rect)) {
+            const RECT& m = info.rcMonitor;
+            const bool covers = rect.left <= m.left && rect.top <= m.top && rect.right >= m.right && rect.bottom >= m.bottom;
+            const bool framedMaximised = IsZoomed(front) && (GetWindowLongW(front, GWL_STYLE) & WS_CAPTION) == WS_CAPTION;
+            QUERY_USER_NOTIFICATION_STATE state{};
+            const bool exclusive = SUCCEEDED(SHQueryUserNotificationState(&state)) &&
+                                   (state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE);
+            if ((covers && !framedMaximised) || exclusive) fullMonitor = monitor;
+        }
+    }
+
+    auto onIt = [fullMonitor](HWND window) {
+        return fullMonitor && window && MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) == fullMonitor;
+    };
+    const bool hideCat   = onIt(cat) && !m_catGrabbed;   // (Not out from under the mouse)
+    const bool hideClock = onIt(clock);
+    if (hideCat != m_fsHideCat) {
+        m_fsHideCat = hideCat;
+        if (hideCat && m_yarnHeld) { m_yarnHeld = false; ReleaseCapture(); }
+        m_window.setVisible(m_settings.showCat && !hideCat);
+        if (!hideCat) m_mainDirty = true;
+        std::cout << "[Info] Full screen: cat " << (hideCat ? "steps aside" : "is back") << std::endl;
+    }
+    if (hideClock != m_fsHideClock && m_clockWindow.isOpen()) {
+        m_fsHideClock = hideClock;
+        m_clockWindow.setVisible(m_settings.showClock && !hideClock);
+        if (!hideClock) m_clockDirty = true;
+    }
 }

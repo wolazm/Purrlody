@@ -71,6 +71,9 @@ private:
     void yarnCatInputs(float dt, CatRig::Inputs& in);  // The cat watches it, and swats it when it comes within reach
     void yarnStrike();                                 // A swipe connecting knocks it rolling away
     void drawYarn();
+    // Full screen: hides the cat and clock while a game, video or presentation fills their monitor
+    void updateFullscreen(float dt);
+    bool catShown() const { return m_settings.showCat && !m_fsHideCat; }
     bool yarnShown() const { return m_settings.yarnBall && m_settings.showCat; }
     bool isSnowing() const { return m_weatherCondition == "Snow"; }
     bool isStormy() const  { return m_weatherCondition == "Thunderstorm"; }
@@ -283,6 +286,10 @@ private:
     float                       m_yarnPlayTimer = 30.0f;  // Until it bats the ball about on its own
     float                       m_yarnHitCooldown = 0.0f; // One knock per swipe
     sf::Vector2f                m_prevCarryVel;
+    // Stepped aside for something full screen (the settings still say shown)
+    bool                        m_fsHideCat   = false;
+    bool                        m_fsHideClock = false;
+    float                       m_fsTimer     = 0.0f;     // Until the next check
     std::vector<Sparkle>     m_sparkles;
     std::vector<RainDrop>       m_raindrops;
     std::vector<RainSplash>     m_splashes;

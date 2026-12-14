@@ -146,6 +146,7 @@ Settings Settings::load(const fs::path& path) {
         else if (key == "meow")                   parseBool(key, value, s.meowSound);
         else if (key == "music_notes")            parseBool(key, value, s.musicNotes);
         else if (key == "yarn_ball")              parseBool(key, value, s.yarnBall);
+        else if (key == "hide_in_fullscreen")     parseBool(key, value, s.hideInFullscreen);
         else if (key == "sleep_after_minutes")    parseInt(key, value, 0, 240, s.sleepAfterMinutes);
         else if (key == "meow_volume")            parseInt(key, value, 0, 100, s.meowVolume);
         else if (key == "play_pause")             parseHotkey(key, value, s.hotkeyPlayPause);
@@ -204,6 +205,8 @@ bool Settings::save(const fs::path& path) const {
            "music_notes = " << (musicNotes ? "true" : "false") << "\n"
            "# A ball of yarn beside the cat: toss it with the mouse and the cat bats it about\n"
            "yarn_ball = " << (yarnBall ? "true" : "false") << "\n"
+           "# Hide the cat and clock while a game, video or presentation is full screen on their monitor\n"
+           "hide_in_fullscreen = " << (hideInFullscreen ? "true" : "false") << "\n"
            "# Minutes with no keyboard or mouse input before it curls up for a nap (0 = never)\n"
            "sleep_after_minutes = " << sleepAfterMinutes << "\n"
            "\n"
