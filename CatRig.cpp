@@ -1152,6 +1152,16 @@ void CatRig::update(float dt, const Inputs& in) {
             m_tail[TAIL_SEGMENTS - 6].kick(-dir * soft * uniform(50.0f, 80.0f));   // ...with a small counter-bend
         }
     }
+    // A new song: for its first few seconds the tip flicks on every beat, side to side
+    if (m_songTime >= 0.0f) {
+        m_songTime += dt;
+        if (m_songTime > 8.0f) m_songTime = -1.0f;
+        else if (in.beat && m_songTime > 0.3f && sleep < 0.5f && m_held < 0.5f) {
+            m_songFlickDir = -m_songFlickDir;
+            const float spread[3] = {1.0f, 0.7f, 0.4f};
+            for (int j = 0; j < 3; ++j) m_tail[TAIL_SEGMENTS - 1 - j].kick(m_songFlickDir * 80.0f * spread[j]);
+        }
+    }
     const float curl = tailAmp * 2.2f * std::sin(t * 0.37f + 1.0f);          // Slow curl of the hook, per joint
 
     // Per-joint motion is scaled for the joint count, so more (shorter) pieces
@@ -1818,6 +1828,22 @@ bool CatRig::bat(sf::Vector2f target) {
     if (len > BAT_REACH) m_batReach *= BAT_REACH / len;
     m_kneadTime = std::min(m_kneadTime, 0.0f);   // Stops kneading to swipe
     return true;
+}
+
+void CatRig::noticeSong() {
+    auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+    m_songTime = 0.0f;
+    // Ears prick up to it (one twitches after), whiskers perk
+    m_earLeft.kick(380.0f);    // (Inward: upright and forward)
+    m_earRight.kick(-380.0f);
+    m_earSecondFlick[(uniform(0.0f, 1.0f) < 0.5f) ? 0 : 1] = 0.35f;
+    m_whisker[0].kick(220.0f);
+    m_whisker[1].kick(220.0f);
+    // ...and a glance off to one side with a curious tilt, as if to see where it's coming from
+    const float side = (uniform(0.0f, 1.0f) < 0.5f) ? -1.0f : 1.0f;
+    m_glance       = {side * uniform(0.75f, 1.0f), uniform(-0.45f, -0.2f)};
+    m_glanceTimer  = uniform(1.3f, 1.8f);
+    m_curiousTilt  = side * uniform(9.0f, 12.0f);
 }
 
 bool CatRig::reachToward(sf::Vector2f point) {

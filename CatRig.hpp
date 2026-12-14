@@ -108,6 +108,9 @@ public:
     bool reachToward(sf::Vector2f point);
     // A big stretch, up tall and back down, with a yawn
     void stretch() { m_stretchTime = 0.0f; m_yawnTime = 0.0f; }
+    // A new song came on: ears flick, a curious glance and head tilt, and for a
+    // few seconds the tail tip flicks on the beat
+    void noticeSong();
     std::optional<std::pair<sf::Vector2f, float>> batStrike() const;
 
     // A heavy drip from the leaf plopped down right beside it: ears flatten
@@ -239,6 +242,8 @@ private:
     float m_asleepFor     = 0.0f;      // Seconds it has been fully asleep
     float m_curl          = 0.0f;      // 0..1 curled up in a loaf, tail wrapped round its paws (deep asleep)
     float m_reachTime     = -1.0f;     // Seconds into reaching up and tapping toward something, <0 = none
+    float m_songTime      = -1.0f;     // Seconds since a new song came on (flicks its tail tip on the beat for a while), <0 = none
+    float m_songFlickDir  = 1.0f;      // Alternates each beat
     sf::Vector2f m_reachDir;           // Which way it reaches (unit, up)
     float m_held          = 0.0f;      // 0..1 dangling, picked up
     bool  m_wasHeld       = false;

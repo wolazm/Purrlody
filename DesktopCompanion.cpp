@@ -781,6 +781,24 @@ std::optional<sf::Vector2f> DesktopCompanion::clockInRig() const {
 }
 
 /**
+ *  A song title from either music source: if it's a different song from the
+ * last one (not a pause, which empties the title, nor a browser tab's
+ * "(3) " notification count), the cat perks up at it.
+ */
+void DesktopCompanion::noticeSong(const std::string& title) {
+    std::string song = title;
+    if (song.size() > 3 && song[0] == '(') {   // "(3) Song - YouTube"
+        const std::size_t close = song.find(") ");
+        if (close != std::string::npos && close > 1 &&
+            song.find_first_not_of("0123456789+", 1) == close)
+            song.erase(0, close + 2);
+    }
+    if (song.empty() || song == m_lastSong) return;
+    m_lastSong = song;
+    if (m_settings.showCat) m_cat.noticeSong();
+}
+
+/**
  *  Time's up: a meow, and a paw reached up tapping toward the clock (straight up when the
  * clock is hidden).
  */
@@ -1275,6 +1293,7 @@ bool DesktopCompanion::loadTrack(size_t index, bool startPlaying) {
     m_currentTrackIndex = index;
 
     m_localTrackName = path.stem().u8string();
+    if (startPlaying) noticeSong(m_localTrackName);
     updateMarqueeText();
     m_textXPos = m_mainLogicalSize.x;
 
@@ -1551,6 +1570,7 @@ void DesktopCompanion::updateSystemAudio(float dt) {
         m_nowPlayingTimer = Config::NOW_PLAYING_POLL_SEC;
         std::string title = getNowPlayingTitle();
         if (title != m_nowPlayingTitle) {
+            noticeSong(title);
             m_nowPlayingTitle = std::move(title);
             updateMarqueeText();
         }
