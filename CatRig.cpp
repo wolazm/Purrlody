@@ -90,6 +90,41 @@ namespace {
 
 using namespace ShapeArt;
 
+// ----------------------------------------------------------------------------
+// Batting at notes: a quick swipe with one front paw. The paw cocks back a
+// little, shoots out to the target, hangs there a beat and drops back down;
+// a foreleg is drawn from the shoulder to the raised paw
+// ----------------------------------------------------------------------------
+namespace {
+    constexpr float BAT_SECONDS  = 0.62f;
+    constexpr float BAT_REACH    = 140.0f;   // Furthest the paw goes from its resting spot, art px
+    constexpr float BAT_HIT_FROM = 0.17f;    // The part of the swipe that can hit something, seconds
+    constexpr float BAT_HIT_TO   = 0.40f;
+    constexpr float PAW_RADIUS   = 24.0f;
+
+    // Paw position along the swipe, as a fraction of the reach
+    float batCurve(float t, float& sideways) {
+        struct Key { float t, out, back; };   // out: toward the target; back: drawn in sideways
+        static const Key keys[] = {
+            {0.00f,       0.00f, 0.00f},
+            {0.14f,       0.30f, 0.18f},   // Cocked: up a little, drawn back in
+            {0.25f,       1.00f, 0.00f},   // Strike
+            {0.36f,       0.96f, 0.00f},   // Hangs there a moment
+            {BAT_SECONDS, 0.00f, 0.00f},   // Back down
+        };
+        for (size_t i = 1; i < std::size(keys); ++i) {
+            if (t <= keys[i].t) {
+                const float u = smoothstep((t - keys[i - 1].t) / (keys[i].t - keys[i - 1].t));
+                sideways = keys[i - 1].back + (keys[i].back - keys[i - 1].back) * u;
+                return keys[i - 1].out + (keys[i].out - keys[i - 1].out) * u;
+            }
+        }
+        sideways = 0.0f;
+        return 0.0f;
+    }
+}
+
+
 // =============================================================================
 // Loading
 // =============================================================================
@@ -690,6 +725,22 @@ void CatRig::update(float dt, const Inputs& in) {
     m_pose[Head].offset   = {m_headSide.value + 0.6f * grooveSway,
                              std::clamp(m_headBob.value + grooveBob, -12.0f, 22.0f)};
 
+    // Batting at a note: the swiping paw follows the swipe's curve, the body
+    // leans into it and the other paw takes the weight
+    float batOut = 0.0f;
+    if (m_batSide >= 0) {
+        m_batTime += dt;
+        if (m_batTime >= BAT_SECONDS) {
+            m_batSide = -1;
+            m_batPaw  = {0.0f, 0.0f};
+        } else {
+            float drawnIn = 0.0f;
+            batOut = batCurve(m_batTime, drawnIn);
+            const float side = (m_batSide == 0) ? -1.0f : 1.0f;
+            m_batPaw = m_batReach * batOut + sf::Vector2f{-side * 22.0f * drawnIn, 0.0f};        }
+    }
+    const float batSide = (m_batSide == 0) ? -1.0f : 1.0f;
+
     // Body lean, around the feet: now and then it shifts its weight and settles
     // with a little wiggle; it turns a touch after the head toward where it
     // looks, and rocks along with the head's beat sway
@@ -702,7 +753,7 @@ void CatRig::update(float dt, const Inputs& in) {
             m_pawFidgetTimer = std::min(m_pawFidgetTimer, 0.3f);   // ...and resettles a paw
         }
     }
-    const float leanTarget = awake * (m_shiftLean + 1.5f * look.x) + 0.35f * groove;
+    const float leanTarget = awake * (m_shiftLean + 1.5f * look.x) + 0.35f * groove + batSide * 2.5f * batOut;
     m_bodyLean.update(std::clamp(leanTarget, -3.5f, 1.8f), 14.0f, 5.0f, dt);
     m_pose[Body].rotation = m_bodyLean.value;
 
@@ -747,7 +798,8 @@ void CatRig::update(float dt, const Inputs& in) {
         const float liftTarget = ((m_pawHold[e].x > 0.0f) ? m_pawHold[e].y : 0.0f)
                                + knead * (6.0f * std::max(press, 0.0f) - 2.0f * std::max(-press, 0.0f))
                                - 1.5f * stretch
-                               - 0.25f * std::max(0.0f, outward * m_bodyLean.value);   // Weight on the leaning side
+                               - 0.25f * std::max(0.0f, outward * m_bodyLean.value)    // Weight on the leaning side
+                               - ((m_batSide >= 0 && m_batSide != e) ? 2.5f * batOut : 0.0f);   // Holds it up while the other swipes
         m_pawLift[e].update(liftTarget, 320.0f, 16.0f, dt);
         const float slideTarget = awake * m_pawRest[e] - outward * 3.0f * sleep + outward * 5.0f * stretch;
         m_pawSlide[e].update(slideTarget, 120.0f, 14.0f, dt);
@@ -758,6 +810,11 @@ void CatRig::update(float dt, const Inputs& in) {
         pose.offset   = {m_pawSlide[e].value + outward * 31.0f * bodyWiden, -std::max(lift, 0.0f)};
         pose.rotation = -outward * 1.5f * std::max(lift, 0.0f);    // Toes tip inward as it lifts
         if (lift < 0.0f) pose.scale = {1.0f - 0.03f * lift, 1.0f + 0.05f * lift};   // Pressing down squishes it
+        if (m_batSide == e) {   // Swiping: up and out, the toes turned toward the note
+            pose.offset   += m_batPaw;
+            pose.rotation += outward * 22.0f * batOut;
+            pose.scale     = {1.0f, 1.0f};
+        }
     }
 
     // Tail: a wave rolls from base to tip, so it swishes in an S. What makes it
@@ -1315,6 +1372,7 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         // The built-in tail is drawn as one continuous tube along its joints,
         // so it has no seams or corners where the pieces meet
         if (part == Umbrella && m_builtIn) { drawBuiltInLeaf(target, base); continue; }
+        if (part == Body && m_builtIn) drawBatLeg(target, base);   // A swiping foreleg comes out from behind the body
         if (layered && m_builtIn) {
             if (!outlinesDrawn) { drawBuiltInTail(target, base); outlinesDrawn = detailsDrawn = true; }
             continue;
@@ -1373,6 +1431,69 @@ std::optional<sf::Vector2f> CatRig::leafTip() const {
     if (!m_builtIn || !m_pose[Umbrella].visible || m_leafGrow.value < 0.85f || m_leaves[2].mid.empty())
         return std::nullopt;
     return m_leaves[2].mid.back();
+}
+
+sf::Vector2f CatRig::pawRestCentre(int side) const {
+    // Paws stand on the ground at x -+31; the bean's centre is 21 px above its pivot
+    return m_ground + sf::Vector2f{(side == 0) ? -31.0f : 31.0f, 2.0f - 21.0f};
+}
+
+bool CatRig::canReach(sf::Vector2f point) const {
+    if (!m_builtIn || !m_parts[PawLeft].loaded || !m_parts[PawRight].loaded) return false;
+    const int side = (point.x < m_ground.x) ? 0 : 1;
+    const sf::Vector2f d = point - pawRestCentre(side);
+    // Up and out in front of it: not down at the ground, not far overhead
+    return d.y < -25.0f && std::hypot(d.x, d.y) < BAT_REACH + 15.0f;
+}
+
+bool CatRig::bat(sf::Vector2f target) {
+    if (m_batSide >= 0 || m_sleepAmount > 0.2f || !canReach(target)) return false;
+    m_batSide  = (target.x < m_ground.x) ? 0 : 1;
+    m_batTime  = 0.0f;
+    m_batReach = target - pawRestCentre(m_batSide);
+    const float len = std::hypot(m_batReach.x, m_batReach.y);
+    if (len > BAT_REACH) m_batReach *= BAT_REACH / len;
+    m_kneadTime = std::min(m_kneadTime, 0.0f);   // Stops kneading to swipe
+    return true;
+}
+
+std::optional<std::pair<sf::Vector2f, float>> CatRig::batStrike() const {
+    if (m_batSide < 0 || m_batTime < BAT_HIT_FROM || m_batTime > BAT_HIT_TO) return std::nullopt;
+    return std::make_pair(worldTransform(m_batSide == 0 ? PawLeft : PawRight).transformPoint({32.0f, 28.0f}), PAW_RADIUS);
+}
+
+void CatRig::drawBatLeg(sf::RenderTarget& target, const sf::Transform& base) const {
+    if (m_batSide < 0) return;
+    const float side = (m_batSide == 0) ? -1.0f : 1.0f;
+    const sf::Vector2f paw = worldTransform(m_batSide == 0 ? PawLeft : PawRight).transformPoint({32.0f, 28.0f});
+    // Drawn behind the body from a shoulder well inside it, so the leg comes
+    // out from the body's edge (and hides behind it while the paw is low)
+    const sf::Vector2f shoulder = worldTransform(Body).transformPoint({115.0f + side * 45.0f, 135.0f});
+    sf::Vector2f along = shoulder - paw;
+    const float len = std::hypot(along.x, along.y);
+    if (len < 1.0f) return;
+    along /= len;
+    const sf::RenderStates states(base);
+
+    // A round-capped tube: outline, then the fur over it
+    auto tube = [&](float width, sf::Color color) {
+        sf::RectangleShape body({len, width});
+        body.setOrigin({0.0f, width / 2});
+        body.setPosition(paw);
+        body.setRotation(sf::radians(std::atan2(along.y, along.x)));
+        body.setFillColor(color);
+        target.draw(body, states);
+        for (sf::Vector2f end : {paw, shoulder}) {
+            sf::CircleShape cap(width / 2);
+            cap.setOrigin({width / 2, width / 2});
+            cap.setPosition(end);
+            cap.setFillColor(color);
+            target.draw(cap, states);
+        }
+    };
+    constexpr float FILL = 30.0f;
+    tube(FILL + 2.0f * LINE * 0.86f, OUTLINE);
+    tube(FILL, FUR);
 }
 
 bool CatRig::isOver(sf::Vector2f point) const {

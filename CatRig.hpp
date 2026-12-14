@@ -74,6 +74,14 @@ public:
     // not the empty space around it or the rain leaf
     bool isOver(sf::Vector2f point) const;
 
+    // Batting at things (music notes) with a front paw, built-in cat only.
+    // canReach: whether a point (canvas art px) is within a paw's swipe.
+    // bat: swipes at it (false if busy, sleepy or out of reach).
+    // batStrike: while the swipe can hit, the paw's centre and radius (art px)
+    bool canReach(sf::Vector2f point) const;
+    bool bat(sf::Vector2f target);
+    std::optional<std::pair<sf::Vector2f, float>> batStrike() const;
+
     // The wind blowing the built-in rain plant, -1..1 (+ = toward the right; 0 for custom art)
     float wind() const { return m_gust; }
     // Tip of the built-in rain leaf, canvas art px, while it is up (drops run off it)
@@ -209,6 +217,12 @@ private:
     float  m_kneadTime      = -1.0f;   // Seconds of kneading left, <= 0 = none
     float  m_kneadPhase     = 0.0f;
     float  m_kneadRest      = 0.0f;    // While purring: until the next bout of kneading may start
+    int          m_batSide  = -1;      // Paw swiping (0 left, 1 right), -1 = none
+    float        m_batTime  = 0.0f;    // Seconds into the swipe
+    sf::Vector2f m_batReach;           // Where the swipe goes, from the paw's resting centre (art px)
+    sf::Vector2f m_batPaw;             // Paw's offset from rest right now (art px)
+    sf::Vector2f pawRestCentre(int side) const;
+    void drawBatLeg(sf::RenderTarget& target, const sf::Transform& base) const;
     Spring m_earLeft, m_earRight;      // Degrees
     std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
     Spring m_umbrellaSway;             // Degrees (built-in leaf plant: how far the stem bends)

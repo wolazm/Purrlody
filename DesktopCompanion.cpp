@@ -1577,7 +1577,12 @@ void DesktopCompanion::updateAnimation(float dt) {
         note.velocity.x += (driftX - note.velocity.x) * std::min(1.0f, 2.5f * dt);
         note.velocity.y += (-note.riseSpeed - note.velocity.y) * std::min(1.0f, 1.8f * dt);
         note.position   += note.velocity * dt;
-        note.tilt       += (std::clamp(note.velocity.x * 0.012f, -0.45f, 0.45f) - note.tilt) * std::min(1.0f, 6.0f * dt);
+        if (note.knocked) {   // Spins off, slowing
+            note.tilt += note.spin * dt;
+            note.spin *= std::exp(-2.5f * dt);
+        } else {
+            note.tilt += (std::clamp(note.velocity.x * 0.012f, -0.45f, 0.45f) - note.tilt) * std::min(1.0f, 6.0f * dt);
+        }
         note.scaleVel   += ((1.0f - note.scale) * 170.0f - note.scaleVel * 11.0f) * dt;
         note.scale      += note.scaleVel * dt;
         note.lifetime   -= dt;
@@ -1682,7 +1687,63 @@ void DesktopCompanion::updateAnimation(float dt) {
             if (step < loudness.size()) in.voice = loudness[step] * (0.5f + 0.5f * m_meowGain);   // A soft meow opens less
         }
 
+        // Batting at notes: now and then, when a note floats within reach of
+        // a front paw, it swipes at where the note is about to be (watching
+        // it as it does); a note the paw hits is knocked spinning away and
+        // twinkles out
+        const sf::Vector2f catOrigin(Config::SIDE_PADDING, Config::TOP_PADDING);
+        auto toRig = [&](sf::Vector2f p) { return (p - catOrigin) / Config::SCALE_FACTOR; };
+        m_batCooldown -= dt;
+        if (m_batCooldown <= 0.0f && !in.purring) {
+            auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+            std::vector<const Sparkle*> inReach;
+            for (const Sparkle& note : m_sparkles)
+                if (!note.knocked && note.scale > 0.6f && note.lifetime / note.maxLifetime > 0.35f &&
+                    m_cat.canReach(toRig(note.position + note.velocity * 0.25f)))
+                    inReach.push_back(&note);
+            if (inReach.empty()) {
+                m_batCooldown = 0.25f;                       // Keeps an eye out
+            } else if (uniform(0.0f, 1.0f) < 0.45f) {
+                const Sparkle& note = *inReach[std::uniform_int_distribution<size_t>(0, inReach.size() - 1)(m_rng)];
+                // Aims at where it will be at the strike; about one swipe in four misses
+                const float miss = (uniform(0.0f, 1.0f) < 0.25f) ? uniform(55.0f, 70.0f) : 0.0f;
+                const float missAngle = uniform(0.0f, 2.0f * PI);
+                const sf::Vector2f aim = toRig(note.position + note.velocity * 0.25f)
+                                       + sf::Vector2f{std::cos(missAngle), std::sin(missAngle)} * miss;
+                if (m_cat.bat(aim)) {
+                    m_batNoteId   = note.id;
+                    m_batWatch    = 0.9f;
+                    m_batCooldown = uniform(3.0f, 8.0f);
+                }
+            } else {
+                m_batCooldown = uniform(0.6f, 1.6f);         // Lets this one go by
+            }
+        }
+        if (m_batNoteId != 0) {
+            for (const Sparkle& note : m_sparkles)
+                if (note.id == m_batNoteId) { in.watchPoint = toRig(note.position); break; }
+        }
+
         m_cat.update(dt, in);
+
+        if (const auto strike = m_cat.batStrike()) {
+            auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+            for (Sparkle& note : m_sparkles) {
+                if (note.knocked) continue;
+                const sf::Vector2f d = toRig(note.position) - strike->first;
+                const float dist = std::hypot(d.x, d.y);
+                if (dist > strike->second + note.size * note.scale / Config::SCALE_FACTOR) continue;
+                // Knocked away from the paw (and a little up), spinning
+                const sf::Vector2f away = (dist > 0.1f) ? d / dist : sf::Vector2f{0.0f, -1.0f};
+                note.velocity = (away + sf::Vector2f{0.0f, -0.4f}) * uniform(170.0f, 230.0f);
+                note.spin     = ((away.x < 0.0f) ? -1.0f : 1.0f) * uniform(7.0f, 11.0f);
+                note.scaleVel += 5.0f;
+                note.knocked  = true;
+                note.lifetime = std::min(note.lifetime, note.maxLifetime * 0.22f + 0.45f);   // Twinkles out soon after
+            }
+        }
+        m_batWatch -= dt;
+        if (m_batWatch <= 0.0f) m_batNoteId = 0;   // Swipe's over: back to its usual watching
     }
 
     // Flower particle lifecycle & blooming

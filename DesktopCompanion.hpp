@@ -223,6 +223,9 @@ private:
     unsigned                    m_nextNoteId  = 0;
     unsigned                    m_watchNoteId = 0;        // Note the cat is watching, 0 = none
     float                       m_watchTimer  = 0.0f;     // Until it watches another note
+    unsigned                    m_batNoteId   = 0;        // Note the cat is swiping at, 0 = none
+    float                       m_batCooldown = 2.0f;     // Until it may think about swiping again
+    float                       m_batWatch    = 0.0f;     // Seconds more it keeps its eyes on that note
     float                       m_rainSpawn     = 0.0f;   // Drops owed to the spawner (fractional)
     float                       m_rainHeaviness = 0.8f;   // Drifts, so showers come heavier and lighter
     float                       m_rainHeavyTarget = 0.8f;

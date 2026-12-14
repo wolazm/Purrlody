@@ -35,6 +35,8 @@ struct Sparkle {
     float scale       = 0.0f;           // Pops in from 0 with a springy overshoot
     float scaleVel    = 0.0f;
     unsigned id       = 0;              // So the cat can keep watching the same note
+    bool  knocked     = false;          // Batted by the cat's paw: flies off spinning
+    float spin        = 0.0f;           // Radians per second, while knocked
 };
 
 // A raindrop: a thin streak falling along its velocity. Far drops (depth near
