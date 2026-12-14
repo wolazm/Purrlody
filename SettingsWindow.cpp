@@ -22,6 +22,7 @@ namespace {
         IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS, IDC_HOTKEY_SOURCE,
         IDC_FOCUS, IDC_BREAK,
         IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES,
+        IDC_SLEEP_AFTER,
         IDC_EDIT_AS_TEXT,
         IDC_HINT = 900 // Gray helper text
     };
@@ -176,7 +177,7 @@ namespace {
 
     constexpr int TEXT_FIELDS[] = {IDC_CITY, IDC_DISPLAY_CITY, IDC_API_KEY, IDC_UPDATE_MINUTES, IDC_FOLDER,
                                    IDC_THRESHOLD, IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS,
-                                   IDC_HOTKEY_SOURCE, IDC_FOCUS, IDC_BREAK};
+                                   IDC_HOTKEY_SOURCE, IDC_FOCUS, IDC_BREAK, IDC_SLEEP_AFTER};
     constexpr int COMBO_FIELDS[] = {IDC_UNITS, IDC_SOURCE};
     constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES};
 
@@ -342,6 +343,9 @@ namespace {
         addCheckbox(IDC_MEOW_SOUND, L"Meow sound", LABEL_X + 300, row, 140);
         row += 28;
         addCheckbox(IDC_MUSIC_NOTES, L"Music notes", LABEL_X, row, 130);
+        addLabel(L"Nap after:", LABEL_X + 140, row, 70);
+        addEdit(IDC_SLEEP_AFTER, LABEL_X + 212, row, 40, ES_NUMBER);
+        addHint(L"min idle (0 = never)", LABEL_X + 258, row, 140);
         y += GROUP_TOP + 3 * 28 + 6 + 12;
 
         // Buttons ----------------------------------------------------------
@@ -369,6 +373,7 @@ namespace {
         setText(IDC_HOTKEY_SOURCE, hotkey(s.hotkeyToggleSource));
 
         setText(IDC_FOCUS, std::to_wstring(s.focusMinutes));
+        setText(IDC_SLEEP_AFTER, std::to_wstring(s.sleepAfterMinutes));
         setText(IDC_BREAK, std::to_wstring(s.breakMinutes));
 
         CheckDlgButton(g.hwnd, IDC_SHOW_CAT, s.showCat ? BST_CHECKED : BST_UNCHECKED);
@@ -422,7 +427,7 @@ namespace {
         // (window positions from dragging) are kept
         Settings s = Settings::load(g.settingsPath);
 
-        int updateMinutes = 0, focus = 0, breakLength = 0;
+        int updateMinutes = 0, focus = 0, breakLength = 0, sleepAfter = 0;
         if (!readInt(IDC_UPDATE_MINUTES, 5, 24 * 60, L"Weather update interval", updateMinutes)) return false;
 
         float threshold = 0.0f;
@@ -450,6 +455,7 @@ namespace {
 
         if (!readInt(IDC_FOCUS, 1, 240, L"Focus length", focus)) return false;
         if (!readInt(IDC_BREAK, 1, 120, L"Break length", breakLength)) return false;
+        if (!readInt(IDC_SLEEP_AFTER, 0, 240, L"Nap after", sleepAfter)) return false;
 
         const std::wstring folder = getText(IDC_FOLDER);
         if (folder.empty()) return fail(IDC_FOLDER, L"Choose a music folder.");
@@ -475,6 +481,7 @@ namespace {
         s.purrSound            = IsDlgButtonChecked(g.hwnd, IDC_PURR_SOUND) == BST_CHECKED;
         s.meowSound            = IsDlgButtonChecked(g.hwnd, IDC_MEOW_SOUND) == BST_CHECKED;
         s.musicNotes           = IsDlgButtonChecked(g.hwnd, IDC_MUSIC_NOTES) == BST_CHECKED;
+        s.sleepAfterMinutes    = sleepAfter;
 
         if (!s.save(g.settingsPath)) {
             MessageBoxW(g.hwnd, L"Couldn't save settings.ini. Check that the folder is writable.",

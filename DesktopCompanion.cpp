@@ -799,7 +799,7 @@ void DesktopCompanion::run() {
 bool DesktopCompanion::isMainWindowAnimating() const {
     return m_musicActive || m_isRaining || m_mouseMovedTimer > 0.0f ||
            (m_trackText && m_sourcePlaying) ||
-           !m_flowers.empty() || !m_sparkles.empty() || !m_starBits.empty() ||
+           !m_flowers.empty() || !m_sparkles.empty() || !m_starBits.empty() || !m_sleepZs.empty() ||
            !m_raindrops.empty() || !m_splashes.empty() || !m_ripples.empty() ||
            m_purrTime > 0.0f || m_purrLevel > 0.0f || (m_settings.showCat && m_cat.busy());
 }
@@ -1649,6 +1649,29 @@ void DesktopCompanion::updateAnimation(float dt) {
         return bit.age >= bit.life;
     });
 
+    // Fast asleep: a "z" now and then, rising from above its ear, small and
+    // big in turn
+    if (m_settings.showCat && m_cat.sleepAmount() > 0.95f) {
+        m_sleepZTimer -= dt;
+        if (m_sleepZTimer <= 0.0f) {
+            m_sleepZTimer = std::uniform_real_distribution<float>(1.6f, 2.4f)(m_rng);
+            SleepZ z;
+            const sf::Vector2f catOrigin(Config::SIDE_PADDING, Config::TOP_PADDING);
+            z.position = catOrigin + m_cat.snoozePoint() * Config::SCALE_FACTOR;
+            m_sleepZBig = !m_sleepZBig;
+            z.size     = m_sleepZBig ? 17.0f : 12.0f;
+            z.phase    = std::uniform_real_distribution<float>(0.0f, 2.0f * PI)(m_rng);
+            m_sleepZs.push_back(z);
+        }
+    } else {
+        m_sleepZTimer = 1.0f;   // The first comes soon after it drops off
+    }
+    eraseIf(m_sleepZs, [dt](SleepZ& z) {
+        z.age += dt;
+        z.position += sf::Vector2f{9.0f + 7.0f * std::sin(z.phase + z.age * 2.2f), -15.0f} * dt;   // Up and away, swaying
+        return z.age >= z.life;
+    });
+
     // -------------------------------------------------------------------------
     // Marquee Scrolling & UI Hover Fading
     // -------------------------------------------------------------------------
@@ -1943,7 +1966,8 @@ bool DesktopCompanion::isUserIdle() const {
     info.cbSize = sizeof(info);
     if (!GetLastInputInfo(&info)) return false;
     const DWORD idleMs = GetTickCount() - info.dwTime;
-    return idleMs >= static_cast<DWORD>(Config::SLEEP_AFTER_SEC * 1000.0f);
+    if (m_settings.sleepAfterMinutes <= 0) return false;   // Never naps
+    return idleMs >= static_cast<DWORD>(m_settings.sleepAfterMinutes) * 60u * 1000u;
 }
 
 /**
@@ -1984,6 +2008,46 @@ void DesktopCompanion::drawStarBit(const StarBit& bit) {
     };
     drawStar(size, bit.color, 1.0f);
     if (size > 2.0f) drawStar(size * 0.45f, sf::Color::White, 0.0f);   // Bright core
+}
+
+/**
+ *  Draws a sleepy "z": three thick strokes, cream with the cat's dark outline.
+ * Solid colours only (the window's transparency is a colour key), so it grows
+ * in and shrinks away instead of fading.
+ */
+void DesktopCompanion::drawSleepZ(const SleepZ& z) {
+    const float u = std::clamp(z.age / z.life, 0.0f, 1.0f);
+    auto ease = [](float x) { x = std::clamp(x, 0.0f, 1.0f); return x * x * (3.0f - 2.0f * x); };
+    const float grow = (u < 0.2f) ? ease(u / 0.2f) : (u > 0.65f) ? 1.0f - ease((u - 0.65f) / 0.35f) : 1.0f;
+    const float h = z.size * grow;
+    if (h < 1.5f) return;
+
+    const float tilt = (-12.0f + 8.0f * std::sin(z.phase + z.age * 1.7f)) * PI / 180.0f;   // Rocks a little as it rises
+    auto at = [&](float x, float y) {   // Z shape (-0.5..0.5 square) to the window, tilted
+        const sf::Vector2f p{x * h * 0.9f, y * h};
+        return z.position + sf::Vector2f{p.x * std::cos(tilt) - p.y * std::sin(tilt), p.x * std::sin(tilt) + p.y * std::cos(tilt)};
+    };
+    const sf::Vector2f pts[4] = {at(-0.5f, -0.5f), at(0.5f, -0.5f), at(-0.5f, 0.5f), at(0.5f, 0.5f)};
+
+    const float stroke = std::max(1.5f, h * 0.2f);
+    auto pen = [&](float width, sf::Color color) {   // Round-jointed strokes along the Z
+        sf::CircleShape dot(width / 2.0f, 16);
+        dot.setOrigin({width / 2.0f, width / 2.0f});
+        dot.setFillColor(color);
+        for (int s = 0; s < 3; ++s) {
+            const sf::Vector2f a = pts[s], b = pts[s + 1], d = b - a;
+            const float len = std::hypot(d.x, d.y);
+            sf::RectangleShape bar({len, width});
+            bar.setOrigin({0.0f, width / 2.0f});
+            bar.setPosition(a);
+            bar.setRotation(sf::radians(std::atan2(d.y, d.x)));
+            bar.setFillColor(color);
+            m_target->draw(bar);
+        }
+        for (const sf::Vector2f& p : pts) { dot.setPosition(p); m_target->draw(dot); }
+    };
+    pen(stroke + 3.0f, ShapeArt::OUTLINE);
+    pen(stroke, sf::Color(255, 246, 228));
 }
 
 /**
@@ -2302,6 +2366,7 @@ void DesktopCompanion::render(bool redrawMain) {
         drawSparkle(sparkle);
     }
     for (const StarBit& bit : m_starBits) drawStarBit(bit);
+    for (const SleepZ& z : m_sleepZs) drawSleepZ(z);
 
     // Draw marquee music/weather ticker text
     if (m_trackText && m_sourcePlaying) {

@@ -22,6 +22,11 @@ namespace {
     constexpr float TAIL_JOINT_Y           = 26.0f;
     constexpr float TAIL_CREAM_START       = 10.7f;
     constexpr int   TAIL_STRIPE_SEGMENTS[] = {1, 4, 7};
+    // Curled up asleep: extra bend per joint, base out, so the tail goes out,
+    // arcs down round its hip and lies along the ground across its paws
+    constexpr float TAIL_CURL[] = {43.0f, 23.0f, 36.0f, 37.0f, 36.0f, 32.0f, 27.0f, 13.0f, -6.0f, -9.0f, 12.0f, 19.0f};
+    constexpr float TAIL_CURL_RAISE = 60.0f;   // Its base rises behind the body, so the tail has room to wrap down round
+    constexpr float TAIL_FRONT_FROM = 4.5f;    // Curled, the tail is drawn again in front of the paws from this joint out
 
     struct PartInfo {
         const char* name;
@@ -599,6 +604,11 @@ void CatRig::update(float dt, const Inputs& in) {
     m_sleepAmount = approach(m_sleepAmount, in.sleepy ? 1.0f : 0.0f, 0.6f, dt);
     const float sleep = m_sleepAmount;
     const float awake = 1.0f - sleep;
+    // Deep asleep, it settles down: lower and rounder, chin sunk, tail wrapped
+    // round its paws. Slowly in, quickly out when it wakes
+    m_asleepFor = (in.sleepy && sleep > 0.9f) ? m_asleepFor + dt : 0.0f;
+    m_curl = (m_asleepFor > 4.0f) ? std::min(1.0f, m_curl + dt / 6.0f) : std::max(0.0f, m_curl - dt / 1.2f);   // Steady, so the tail sweeps round on cue
+    const float curled = smoothstep(m_curl);
     m_energy = approach(m_energy, in.musicActive ? std::clamp(in.audioEnergy / 0.15f, 0.0f, 1.0f) : 0.0f, 3.0f, dt);
     const float energy = m_energy;
 
@@ -823,6 +833,8 @@ void CatRig::update(float dt, const Inputs& in) {
                           1.0f + (0.016f + 0.014f * sleep) * breath + squash + 0.07f * stretch};
     m_pose[Body].scale.x *= 1.0f + 0.04f * crouch;   // Crouching low (or, mid-pounce, stretched tall)
     m_pose[Body].scale.y *= (1.0f - 0.08f * crouch) * (1.0f - 0.06f * roll);
+    m_pose[Body].scale.x *= 1.0f + 0.07f * curled;    // Curled up: a low, round loaf
+    m_pose[Body].scale.y *= 1.0f - 0.13f * curled;
     m_pose[Body].offset   = {1.2f * wiggle + rollShift, -hop + 10.0f * roll};   // Rolling over, it sinks and shifts to stay in view
 
     // What holds its attention: a moving cursor first; with the cursor idle,
@@ -917,12 +929,12 @@ void CatRig::update(float dt, const Inputs& in) {
     // down and lifts to look up, rides the breath. Slightly springy, so turns
     // ease in and settle like a real head instead of sliding
     const float tiltTarget = awake * (6.0f * look.x + curious)
-                           + sleep * 8.0f
+                           + sleep * 8.0f + 5.0f * curled
                            + (m_petTimer > 0.0f ? 6.0f : 0.0f)
                            + 4.0f * m_content;   // Leans into it, purring
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
-    m_headBob.update(12.0f * sleep + 6.0f * crouch + 4.0f * m_windSquint + groomLick * (5.0f + 3.0f * groomTongue) + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
+    m_headBob.update(12.0f * sleep + 14.0f * curled + 6.0f * crouch + 4.0f * m_windSquint + groomLick * (5.0f + 3.0f * groomTongue) + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
                      - 4.0f * std::clamp(in.voice, 0.0f, 1.0f),   // Chin lifts as it meows
                      160.0f, 10.0f, dt);
     // The groove goes on top, in time (not through the springs, which would lag it)
@@ -930,7 +942,7 @@ void CatRig::update(float dt, const Inputs& in) {
                           + groomSide * (5.0f * groomLick + 13.0f * groomWipe)          // Grooming: leans into the paw
                           + 5.0f * windAway;                                          // Turning from a gust
     m_pose[Head].offset   = {m_headSide.value + 0.6f * grooveSway,
-                             std::clamp(m_headBob.value + grooveBob, -12.0f, 22.0f)};
+                             std::clamp(m_headBob.value + grooveBob, -12.0f, 22.0f + 16.0f * curled)};
 
     // Batting at a note: the swiping paw follows the swipe's curve, the body
     // leans into it and the other paw takes the weight
@@ -1024,7 +1036,8 @@ void CatRig::update(float dt, const Inputs& in) {
                            - sf::Vector2f{0.0f, roll * (14.0f + 6.0f * std::max(0.0f, std::sin(m_time * 6.0f + e * PI)))};
             pose.rotation += rollAngle - outward * 18.0f * roll;
         }
-        if (lift < 0.0f) pose.scale = {1.0f - 0.03f * lift, 1.0f + 0.05f * lift};   // Pressing down squishes it
+        pose.scale = (lift < 0.0f) ? sf::Vector2f{1.0f - 0.03f * lift, 1.0f + 0.05f * lift} : sf::Vector2f{1.0f, 1.0f};   // Pressing down squishes it
+        pose.scale.y *= 1.0f - 0.22f * curled;   // Curled up: tucked in under the chest
         if (e == m_groomSide) {
             // Grooming paw: up to just under the mouth to be licked, then wiping
             // from behind the ear down over the cheek; spots on the head, so the
@@ -1071,7 +1084,7 @@ void CatRig::update(float dt, const Inputs& in) {
     //  - joints further out are softer, bouncier springs (follow-through)
     //  - the tip has a life of its own: its hook slowly curls and uncurls, and
     //    now and then it gives a quick flick (more often to music)
-    const float tailAmp = 1.0f - 0.8f * sleep;
+    const float tailAmp = (1.0f - 0.8f * sleep) * (1.0f - 0.6f * curled);
     m_tailPhase += dt * (1.35f + 0.35f * std::sin(t * 0.23f) + 0.15f * std::sin(t * 0.61f)) * (1.0f - 0.5f * sleep);
     const float ph = m_tailPhase;
 
@@ -1109,7 +1122,8 @@ void CatRig::update(float dt, const Inputs& in) {
                                * (amp * std::sin(ph - lag) + amp * 0.35f * std::sin(ph * 1.83f - lag * 1.3f + 0.7f))
                            + curl * smoothstep((k - 0.4f) / 0.6f)       // Ramps in along the outer half
                            + m_groove * swish * std::cos(groovePhase - 1.7f * k)
-                           + m_hunt * 7.0f * std::sin(t * 13.0f - 3.0f * k) * smoothstep((k - 0.55f) / 0.45f);   // Twitchy tip, hunting
+                           + m_hunt * 7.0f * std::sin(t * 13.0f - 3.0f * k) * smoothstep((k - 0.55f) / 0.45f)   // Twitchy tip, hunting
+                           + (m_builtIn ? smoothstep((m_curl - 0.7f * (1.0f - k)) / 0.3f) * TAIL_CURL[i] : 0.0f);   // Wrapped round its paws, tip first (the built-in tail)
         // Never folding back over the head: the bend toward it, added up from
         // the base, is held at a limit (it gently stops there instead)
         const float held = std::max(target, -34.0f - towardHead);
@@ -1120,6 +1134,12 @@ void CatRig::update(float dt, const Inputs& in) {
         if (!m_parts[part].loaded) { carried += m_tail[i].value; continue; }
         m_pose[part].rotation = m_tail[i].value + carried;
         carried = 0.0f;
+    }
+    if (m_builtIn) {
+        m_pose[Tail].offset = {0.0f, -TAIL_CURL_RAISE * m_curl};   // (Hidden behind the body)
+        // Sweeping round toward you, it looks shorter (and so clears the ground)
+        const float foreshorten = 1.0f - 0.3f * std::sin(PI * m_curl);
+        for (Part part : TAIL_PARTS) m_pose[part].scale = {1.0f, foreshorten};
     }
 
     // Ears. "Outward" is negative rotation for the left ear, positive for the right.
@@ -1520,7 +1540,7 @@ sf::FloatRect CatRig::worldBounds(int part) const {
  * end and the stripes along it. Drawn piece by piece, the tail showed small
  * notches at each joint, most of all where the cream begins.
  */
-void CatRig::drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base) const {
+void CatRig::drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base, float from) const {
     auto norm = [](sf::Vector2f v) { const float l = std::hypot(v.x, v.y); return (l > 0.0f) ? v / l : v; };
 
     // Joints in rig space: the base pivot, then the top joint of every piece
@@ -1591,11 +1611,14 @@ void CatRig::drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base
             target.draw(cap, states);
         }
     };
-    tube(0.0f, 2.0f * LINE * 0.86f, OUTLINE, true);
-    tube(0.0f, 0.0f, FUR, true);
-    tube(TAIL_CREAM_START, 0.0f, FUR_LIGHT, false);   // Cream end, cut straight across
+    // (Drawn from a joint out, it starts cut straight across: the whole tail,
+    // drawn first behind, carries on under that end)
+    tube(from, 2.0f * LINE * 0.86f, OUTLINE, from <= 0.0f);
+    tube(from, 0.0f, FUR, from <= 0.0f);
+    tube(std::max(from, TAIL_CREAM_START), 0.0f, FUR_LIGHT, false);   // Cream end, cut straight across
 
     for (int i : TAIL_STRIPE_SEGMENTS) {               // Stripes: bands around the middle of their piece
+        if (i < from) continue;
         const float mid = i + 0.5f, half = 4.0f / std::hypot(joint[i + 1].x - joint[i].x, joint[i + 1].y - joint[i].y);
         sf::VertexArray band(sf::PrimitiveType::TriangleStrip);
         for (int s = 0; s <= 4; ++s) {
@@ -1662,6 +1685,7 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         target.draw(sf::Sprite(m_parts[part].texture), states);
     }
     if (outlinesDrawn && !detailsDrawn) drawLayers(&PartDef::detailLayer);
+    if (m_builtIn && m_curl > 0.9f) drawBuiltInTail(target, base, TAIL_FRONT_FROM);   // Curled up: wrapped in front of its paws
     if (m_builtIn && std::hypot(m_groomX.value, m_groomY.value) > 1.0f) drawGroomPaw(target, base);   // In front of the face
 }
 
@@ -1690,6 +1714,12 @@ std::optional<float> CatRig::rainSurfaceY(float x) const {
     // Dome: highest in the middle, dropping toward the edges
     const float drop = umbrella ? 0.25f : 0.45f;
     return b.position.y + n * n * b.size.y * drop + (umbrella ? 0.0f : b.size.y * 0.08f);
+}
+
+sf::Vector2f CatRig::snoozePoint() const {
+    if (!m_parts[Head].loaded) return {m_ground.x + 60.0f, m_ground.y - 300.0f};
+    const sf::Vector2f size(m_parts[Head].texture.getSize());
+    return worldTransform(Head).transformPoint({size.x * 0.98f, size.y * -0.02f});   // Head moves, so the z's start from where it is
 }
 
 sf::FloatRect CatRig::headBounds() const {

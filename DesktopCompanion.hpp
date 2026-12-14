@@ -60,6 +60,7 @@ private:
     void drawFlower(const FlowerParticle& flower);
     void drawSparkle(const Sparkle& sparkle);
     void drawStarBit(const StarBit& bit);
+    void drawSleepZ(const SleepZ& z);
     void drawCircle(sf::Vector2f center, float radius, sf::Color color);
     void spawnRainSplash(sf::Vector2f hitPos, float bounceDirX = 0.0f, bool onGround = false);
     void drawRain(bool nearLayer);
@@ -224,6 +225,9 @@ private:
     // Active Particle Collections
     std::vector<FlowerParticle> m_flowers;
     std::vector<StarBit>        m_starBits;      // Glints from notes the cat batted
+    std::vector<SleepZ>         m_sleepZs;       // "z"s floating up while it sleeps
+    float                       m_sleepZTimer = 1.0f;     // Until the next one
+    bool                        m_sleepZBig   = false;    // Small and big in turn
     std::vector<Sparkle>     m_sparkles;
     std::vector<RainDrop>       m_raindrops;
     std::vector<RainSplash>     m_splashes;

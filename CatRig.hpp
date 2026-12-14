@@ -67,6 +67,10 @@ public:
 
     // 0 = wide awake, 1 = fully asleep (eases between the two)
     float sleepAmount() const { return m_sleepAmount; }
+    // 0..1 curled up in a deep sleep (lower, tail wrapped round its paws)
+    float curl() const { return m_curl; }
+    // Just above its right ear, rig coordinates: where its sleepy "z"s rise from
+    sf::Vector2f snoozePoint() const;
 
     // Canvas in art pixels; the ground point is where the body pivot stands
     sf::Vector2f canvasSize() const { return m_canvas; }
@@ -134,7 +138,7 @@ private:
     void buildBuiltInCat();
     sf::Transform worldTransform(int part) const;
     sf::FloatRect worldBounds(int part) const;
-    void drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base) const;
+    void drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base, float from = 0.0f) const;   // from > 0: only from that joint out
 
     // A leaf of the built-in rain plant, in canvas art px
     struct LeafShape {
@@ -223,6 +227,8 @@ private:
     std::array<sf::Vector2f, 2> m_pupilCentre{};   // Each pupil's centre in the pupils image (it dilates around it)
     float m_energy        = 0.0f;      // Music energy, eased so changes blend in
     float m_sleepAmount   = 0.0f;      // Eases 0 (awake) .. 1 (asleep)
+    float m_asleepFor     = 0.0f;      // Seconds it has been fully asleep
+    float m_curl          = 0.0f;      // 0..1 curled up in a loaf, tail wrapped round its paws (deep asleep)
     sf::Vector2f m_microFlick;         // Tiny gaze offset while holding a look, art px
     float m_microTimer    = 0.5f;      // Until the next tiny flick
 

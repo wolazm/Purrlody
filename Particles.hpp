@@ -82,3 +82,13 @@ struct RainRipple {
     float life   = 0.35f;
     float radius = 6.0f;            // Final half-width
 };
+
+// A "z" floating up from the sleeping cat: grows in, drifts up and away with a
+// gentle sway, then shrinks to nothing
+struct SleepZ {
+    sf::Vector2f position;
+    float size  = 10.0f;            // Height at full size, px
+    float age   = 0.0f;
+    float life  = 3.4f;
+    float phase = 0.0f;             // Sway phase, radians
+};

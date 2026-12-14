@@ -26,7 +26,6 @@ namespace Config {
     constexpr unsigned int CAT_IDLE_FPS       = 30; // Calm idle motion (breathing, tail, blinks)
     constexpr unsigned int CAT_SLEEP_FPS      = 12; // Asleep: only slow breathing
     constexpr unsigned int IDLE_TICK_HZ       = 30; // Input/audio polling rate while the cat is hidden
-    constexpr float SLEEP_AFTER_SEC           = 300.0f; // No keyboard/mouse input this long -> the cat dozes off
     constexpr float SCROLL_SPEED              = 45.0f;
     constexpr float CLOCK_STANDALONE_WIDTH    = 260.0f;
 
