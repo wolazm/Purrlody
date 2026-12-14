@@ -43,6 +43,7 @@ public:
         std::optional<sf::Vector2f> watchPoint; // Something to watch while the cursor is idle (a music note), rig coordinates
         bool  purring     = false;          // Purring (the mouse is over it): eyes close happily
         float voice       = 0.0f;           // Meowing: how open the mouth is, 0..1, following the sound
+        float jitter      = 0.0f;           // 0..1 how fast and zig-zaggy the cursor is moving (prey!)
     };
 
     // Loads custom art from a folder's rig.ini, or draws the built-in cat when there is none.
@@ -79,6 +80,8 @@ public:
     // bat: swipes at it (false if busy, sleepy or out of reach).
     // batStrike: while the swipe can hit, the paw's centre and radius (art px)
     bool canReach(sf::Vector2f point) const;
+    // Still in the middle of something that moves on its own (a swipe, a pounce, big pupils)
+    bool busy() const { return m_batSide >= 0 || m_pounceTime >= 0.0f || m_dilate > 0.01f || m_hunt > 0.01f; }
     bool bat(sf::Vector2f target);
     std::optional<std::pair<sf::Vector2f, float>> batStrike() const;
 
@@ -185,6 +188,13 @@ private:
     float m_content       = 0.0f;      // 0..1 relaxed posture (tilt, ears) for the whole purr
     float m_blissTimer    = 0.0f;      // Until the eyes next drift shut or open while purring
     bool  m_blissClosed   = false;     // In a closed-eyes stretch of the purr
+    float m_hunt          = 0.0f;      // 0..1 worked up by a jittery cursor: crouched, watching it
+    float m_dilate        = 0.0f;      // 0..1 how big the pupils are (excited)
+    float m_stalkTime     = 0.0f;      // Seconds it has been crouched, wiggling, before the pounce
+    float m_stalkNeed     = 1.2f;      // How long this wiggle lasts before it pounces
+    float m_pounceTime    = -1.0f;     // Seconds into a pounce, <0 = none
+    float m_pounceRest    = 0.0f;      // Until it may pounce again
+    std::array<sf::Vector2f, 2> m_pupilCentre{};   // Each pupil's centre in the pupils image (it dilates around it)
     float m_energy        = 0.0f;      // Music energy, eased so changes blend in
     float m_sleepAmount   = 0.0f;      // Eases 0 (awake) .. 1 (asleep)
     sf::Vector2f m_microFlick;         // Tiny gaze offset while holding a look, art px

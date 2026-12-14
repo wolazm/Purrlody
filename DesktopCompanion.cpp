@@ -769,7 +769,7 @@ bool DesktopCompanion::isMainWindowAnimating() const {
            (m_trackText && m_sourcePlaying) ||
            !m_flowers.empty() || !m_sparkles.empty() ||
            !m_raindrops.empty() || !m_splashes.empty() || !m_ripples.empty() ||
-           m_purrTime > 0.0f || m_purrLevel > 0.0f;
+           m_purrTime > 0.0f || m_purrLevel > 0.0f || (m_settings.showCat && m_cat.busy());
 }
 
 // =============================================================================
@@ -1636,6 +1636,28 @@ void DesktopCompanion::updateAnimation(float dt) {
         const sf::Vector2f mouse = m_window.mapPixelToCoords(sf::Mouse::getPosition(m_window));
         in.lookAt = (mouse - sf::Vector2f(Config::SIDE_PADDING, Config::TOP_PADDING)) / Config::SCALE_FACTOR;
         in.cursorActive = m_mouseMovedTimer > 0.0f;
+
+        // A cursor darting fast and changing direction a lot (wiggled, like a
+        // toy) is prey: how much it moved lately, and how often it turned back
+        {
+            const sf::Vector2f move(mousePixel - m_prevMousePixel);
+            m_prevMousePixel = mousePixel;
+            const float dist = std::hypot(move.x, move.y);
+            m_cursorBuzz = m_cursorBuzz * std::exp(-4.0f * dt) + std::min(dist, 400.0f);
+            if (dist > 3.0f) {
+                const sf::Vector2f dir = move / dist;
+                if (dir.x * m_lastMoveDir.x + dir.y * m_lastMoveDir.y < -0.3f) m_cursorZigzag += 1.0f;
+                m_lastMoveDir = dir;
+            }
+            m_cursorZigzag *= std::exp(-1.5f * dt);
+            // Only when it's near enough for the cat to care (its window's centre)
+            const sf::Vector2f catCentre = sf::Vector2f(m_window.getPosition()) + sf::Vector2f(m_window.getSize()) * 0.5f;
+            const sf::Vector2f off = sf::Vector2f(mousePixel) - catCentre;
+            auto ramp = [](float x) { x = std::clamp(x, 0.0f, 1.0f); return x * x * (3.0f - 2.0f * x); };
+            in.jitter = (std::hypot(off.x, off.y) < 900.0f)
+                            ? ramp((m_cursorBuzz - 150.0f) / 350.0f) * ramp((m_cursorZigzag - 1.5f) / 2.5f)
+                            : 0.0f;
+        }
 
         // Purrs while the mouse is over it: on the cat itself (not the space
         // around it), and only if no other window is on top of it there

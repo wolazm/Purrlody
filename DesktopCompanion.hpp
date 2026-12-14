@@ -134,6 +134,10 @@ private:
     sf::Vector2i               m_dragClockStart;
     sf::Vector2i               m_lastMouse;            // To notice the cursor moving (smoother eye tracking)
     float                      m_mouseMovedTimer = 0.0f;
+    sf::Vector2i               m_prevMousePixel;       // Last frame's cursor, to measure how it darts about
+    sf::Vector2f               m_lastMoveDir;          // Direction it last moved (unit)
+    float                      m_cursorBuzz   = 0.0f;  // Recent distance moved, fading (physical px)
+    float                      m_cursorZigzag = 0.0f;  // Recent direction reversals, fading
 
     sf::Texture                m_clockTexture;
     std::optional<sf::Sprite>  m_clockSprite;

@@ -451,6 +451,7 @@ void CatRig::buildBuiltInCat() {
         }
     });
     setPart(Pupils, eyesPivot, eyesPivot);
+    m_pupilCentre = {eyeL + sf::Vector2f(0, 4), eyeR + sf::Vector2f(0, 4)};
 
     render(eyesSize, m_parts[EyesHalf].texture, [&](sf::RenderTarget& rt) {
         for (sf::Vector2f c : {eyeL, eyeR}) {
@@ -557,6 +558,52 @@ void CatRig::update(float dt, const Inputs& in) {
     m_content = approach(m_content, in.purring ? 1.0f : 0.0f, in.purring ? 2.2f : 4.0f, dt);
     m_bliss = approach(m_bliss, (in.purring && m_blissClosed && sleep < 0.65f) ? 1.0f : 0.0f, m_blissClosed ? 1.6f : 3.0f, dt);
 
+    // Playing: a fast, zig-zagging cursor is prey. Its pupils go big, it
+    // crouches low and watches, its haunches wiggle (faster and faster), the
+    // tail tip twitches, and then: a little pounce, a hop with both front
+    // paws up, and a squishy landing. Then it gets ready to go again
+    constexpr float POUNCE_GATHER = 0.14f, POUNCE_LAND = 0.38f, POUNCE_SECONDS = 0.62f;
+    const bool prey = in.jitter > 0.35f && sleep < 0.3f && !in.purring && m_batSide < 0;
+    m_hunt = approach(m_hunt, prey ? 1.0f : 0.0f, prey ? 4.0f : 1.2f, dt);
+    m_pounceRest -= dt;
+    float crouch = smoothstep(m_hunt), wiggle = 0.0f, hop = 0.0f, pawUp = 0.0f, pawIn = 0.0f;
+    if (m_pounceTime >= 0.0f) {
+        const float before = m_pounceTime;
+        m_pounceTime += dt;
+        const float p = m_pounceTime;
+        if (p < POUNCE_GATHER) {                       // Gathers itself, lower still
+            crouch = 1.0f + 0.6f * smoothstep(p / POUNCE_GATHER);
+        } else if (p < POUNCE_LAND) {                  // Up it goes, paws first, stretching out
+            const float u = (p - POUNCE_GATHER) / (POUNCE_LAND - POUNCE_GATHER);
+            hop    = 26.0f * std::sin(PI * u);
+            pawUp  = 22.0f * std::sin(PI * std::min(1.0f, u * 1.25f));
+            pawIn  = 10.0f * std::sin(PI * u);
+            crouch = 1.6f * (1.0f - smoothstep(u * 3.0f)) - 0.6f * std::sin(PI * u);
+        } else {                                       // Lands with a squish, settles
+            if (before < POUNCE_LAND) {
+                m_squash.kick(-3.0f);
+                m_pawLift[0].kick(-60.0f);
+                m_pawLift[1].kick(-60.0f);
+            }
+            crouch = std::max(crouch, 1.0f - smoothstep((p - POUNCE_LAND) / (POUNCE_SECONDS - POUNCE_LAND)) * (1.0f - crouch));
+        }
+        if (p >= POUNCE_SECONDS) {
+            m_pounceTime = -1.0f;
+            m_pounceRest = uniform(2.0f, 4.5f);
+            m_stalkTime  = 0.0f;
+            m_stalkNeed  = uniform(0.8f, 1.8f);
+        }
+    } else if (m_hunt > 0.7f) {
+        m_stalkTime += dt;
+        const float build = smoothstep(m_stalkTime / 0.6f);   // The wiggle builds up
+        wiggle = build * 2.8f * std::sin(2.0f * PI * (3.2f + 1.5f * build) * m_stalkTime);
+        if (m_stalkTime > m_stalkNeed && m_pounceRest <= 0.0f) m_pounceTime = 0.0f;
+    } else {
+        m_stalkTime = std::max(0.0f, m_stalkTime - 2.0f * dt);
+    }
+    const bool pouncing = m_pounceTime >= 0.0f;
+    m_dilate = approach(m_dilate, pouncing ? 1.0f : m_hunt, (pouncing || prey) ? 6.0f : 0.6f, dt);   // Stays big a while after
+
     // Yawns: now and then while dozing off, and on waking (with the stretch).
     // Open wide, hold, close; eyes shut, head lifts, ears go back a little
     m_yawnTimer -= dt;
@@ -619,6 +666,9 @@ void CatRig::update(float dt, const Inputs& in) {
     const float squash = std::clamp(m_squash.value, -0.25f, 0.25f);
     m_pose[Body].scale = {1.0f - 0.006f * breath - 0.7f * squash - 0.035f * stretch,
                           1.0f + (0.016f + 0.014f * sleep) * breath + squash + 0.07f * stretch};
+    m_pose[Body].scale.x *= 1.0f + 0.04f * crouch;   // Crouching low (or, mid-pounce, stretched tall)
+    m_pose[Body].scale.y *= 1.0f - 0.08f * crouch;
+    m_pose[Body].offset   = {1.2f * wiggle, -hop};
 
     // What holds its attention: a moving cursor first; with the cursor idle,
     // whatever it's been given to watch (a floating music note); otherwise
@@ -717,7 +767,7 @@ void CatRig::update(float dt, const Inputs& in) {
                            + 4.0f * m_content;   // Leans into it, purring
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
-    m_headBob.update(12.0f * sleep + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
+    m_headBob.update(12.0f * sleep + 6.0f * crouch + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
                      - 4.0f * std::clamp(in.voice, 0.0f, 1.0f),   // Chin lifts as it meows
                      160.0f, 10.0f, dt);
     // The groove goes on top, in time (not through the springs, which would lag it)
@@ -755,7 +805,7 @@ void CatRig::update(float dt, const Inputs& in) {
     }
     const float leanTarget = awake * (m_shiftLean + 1.5f * look.x) + 0.35f * groove + batSide * 2.5f * batOut;
     m_bodyLean.update(std::clamp(leanTarget, -3.5f, 1.8f), 14.0f, 5.0f, dt);
-    m_pose[Body].rotation = m_bodyLean.value;
+    m_pose[Body].rotation = m_bodyLean.value + wiggle;   // (the haunch wiggle rocks it side to side)
 
     // Front paws stand on the ground on their own, so they stay put while the
     // body breathes, and move a little:
@@ -807,7 +857,7 @@ void CatRig::update(float dt, const Inputs& in) {
         const Part part = (e == 0) ? PawLeft : PawRight;
         const float lift = std::clamp(m_pawLift[e].value, -4.0f, 12.0f);
         Pose& pose = m_pose[part];
-        pose.offset   = {m_pawSlide[e].value + outward * 31.0f * bodyWiden, -std::max(lift, 0.0f)};
+        pose.offset   = {m_pawSlide[e].value + outward * 31.0f * bodyWiden - outward * pawIn, -std::max(lift, 0.0f) - hop - pawUp};
         pose.rotation = -outward * 1.5f * std::max(lift, 0.0f);    // Toes tip inward as it lifts
         if (lift < 0.0f) pose.scale = {1.0f - 0.03f * lift, 1.0f + 0.05f * lift};   // Pressing down squishes it
         if (m_batSide == e) {   // Swiping: up and out, the toes turned toward the note
@@ -862,7 +912,8 @@ void CatRig::update(float dt, const Inputs& in) {
         const float target = tailAmp * (1.0f - 0.55f * m_groove)
                                * (amp * std::sin(ph - lag) + amp * 0.35f * std::sin(ph * 1.83f - lag * 1.3f + 0.7f))
                            + curl * smoothstep((k - 0.4f) / 0.6f)       // Ramps in along the outer half
-                           + m_groove * swish * std::cos(groovePhase - 1.7f * k);
+                           + m_groove * swish * std::cos(groovePhase - 1.7f * k)
+                           + m_hunt * 7.0f * std::sin(t * 13.0f - 3.0f * k) * smoothstep((k - 0.55f) / 0.45f);   // Twitchy tip, hunting
         // Never folding back over the head: the bend toward it, added up from
         // the base, is held at a limit (it gently stops there instead)
         const float held = std::max(target, -34.0f - towardHead);
@@ -895,7 +946,7 @@ void CatRig::update(float dt, const Inputs& in) {
         }
     }
 
-    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention) + 6.0f * yawn
+    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention - 4.0f * m_hunt) + 6.0f * yawn
                         + 5.0f * m_content;   // Relaxed, a little out to the sides
     const float headDrag = -0.05f * m_headTilt.velocity;   // Ears trail quick head turns
     for (int e = 0; e < 2; ++e) {
@@ -992,6 +1043,7 @@ void CatRig::update(float dt, const Inputs& in) {
     // contented "cat kiss" blink. Closed while asleep or just petted.
     enum { Open, Half, Closed } eyes = Open;
     m_blinkTimer -= dt;
+    if (m_hunt > 0.3f) m_blinkTimer = std::max(m_blinkTimer, 0.4f);   // Never takes its eyes off prey
     if (m_blinkPhase < 0.0f && m_blinkTimer <= 0.0f) {
         m_blinkPhase  = 0.0f;
         m_doubleBlink = uniform(0.0f, 1.0f) < 0.2f;
@@ -1010,7 +1062,7 @@ void CatRig::update(float dt, const Inputs& in) {
     m_slowBlinkTimer -= dt;
     if (m_slowBlinkPhase < 0.0f && m_slowBlinkTimer <= 0.0f) {
         m_slowBlinkTimer = uniform(18.0f, 40.0f);
-        if (sleep < 0.1f && energy < 0.1f) m_slowBlinkPhase = 0.0f;
+        if (sleep < 0.1f && energy < 0.1f && m_hunt < 0.1f) m_slowBlinkPhase = 0.0f;
     }
     if (m_slowBlinkPhase >= 0.0f) {
         m_slowBlinkPhase += dt;
@@ -1059,7 +1111,8 @@ void CatRig::update(float dt, const Inputs& in) {
     // it gets ahead
     m_eyeX.update(lookTarget.x, 900.0f, 37.0f, dt);
     m_eyeY.update(lookTarget.y, 900.0f, 37.0f, dt);
-    m_pose[Pupils].offset = {std::clamp(m_eyeX.value, -11.0f, 11.0f), std::clamp(m_eyeY.value, -7.0f, 7.0f)};
+    m_pose[Pupils].offset = sf::Vector2f{std::clamp(m_eyeX.value, -11.0f, 11.0f), std::clamp(m_eyeY.value, -7.0f, 7.0f)}
+                          * (1.0f - 0.45f * m_dilate);   // Big pupils have less room to move
 
     if (!m_builtIn) {
         // Umbrella: gentle sway in the wind
@@ -1380,6 +1433,21 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         if (layered && !outlinesDrawn) { drawLayers(&PartDef::outlineLayer); outlinesDrawn = true; }
         if (!layered && outlinesDrawn && !detailsDrawn) { drawLayers(&PartDef::detailLayer); detailsDrawn = true; }
 
+        // Excited pupils grow, each around its own centre (the picture holds both)
+        if (part == Pupils && m_builtIn && m_dilate > 0.01f) {
+            const sf::Vector2u size = m_parts[Pupils].texture.getSize();
+            const float s = 1.0f + 0.28f * m_dilate;
+            for (int e = 0; e < 2; ++e) {
+                const int half = static_cast<int>(size.x / 2);
+                sf::Sprite sprite(m_parts[Pupils].texture, sf::IntRect({e * half, 0}, {half, static_cast<int>(size.y)}));
+                sprite.setPosition({static_cast<float>(e * half), 0.0f});
+                sf::Transform grow;
+                grow.translate(m_pupilCentre[e]).scale({s, s}).translate(-m_pupilCentre[e]);
+                states.transform = base * worldTransform(part) * grow;
+                target.draw(sprite, states);
+            }
+            continue;
+        }
         states.transform = base * worldTransform(part);
         target.draw(sf::Sprite(m_parts[part].texture), states);
     }
