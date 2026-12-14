@@ -462,6 +462,12 @@ void CatRig::Spring::update(float target, float stiffness, float damping, float 
 
 void CatRig::pet(bool withVoice) {
     m_petTimer = 0.9f;
+    // Eyes pop open to look at you, even mid-purr; they stay open a while
+    // before drifting shut again
+    m_bliss = 0.0f;
+    m_blissClosed = false;
+    m_blissTimer = std::uniform_real_distribution<float>(2.0f, 4.0f)(m_rng);
+    m_slowBlinkPhase = -1.0f;
     m_squash.kick(-4.5f);     // Squish down, then spring back up past rest
     m_headBob.kick(90.0f);
     m_headTilt.kick(60.0f);
@@ -490,7 +496,7 @@ void CatRig::update(float dt, const Inputs& in) {
     // don't stay shut: they drift closed for a few seconds, open again to
     // gaze at you (often with a slow blink), and so on
     if (in.purring) {
-        if (m_purringFor <= 0.0f) { m_blissClosed = false; m_blissTimer = uniform(0.4f, 1.5f); }
+        if (m_purringFor <= 0.0f) { m_blissClosed = false; m_blissTimer = std::max(m_blissTimer, uniform(0.4f, 1.5f)); }
         m_purringFor += dt;
         m_blissTimer -= dt;
         if (m_blissTimer <= 0.0f) {
@@ -501,6 +507,7 @@ void CatRig::update(float dt, const Inputs& in) {
     } else {
         m_purringFor = 0.0f;
         m_blissClosed = false;
+        m_blissTimer = std::max(0.0f, m_blissTimer - dt);   // A pet just before the purr still keeps them open
     }
     m_content = approach(m_content, in.purring ? 1.0f : 0.0f, in.purring ? 2.2f : 4.0f, dt);
     m_bliss = approach(m_bliss, (in.purring && m_blissClosed && sleep < 0.65f) ? 1.0f : 0.0f, m_blissClosed ? 1.6f : 3.0f, dt);
