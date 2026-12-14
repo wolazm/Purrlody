@@ -97,7 +97,7 @@ using namespace ShapeArt;
 // ----------------------------------------------------------------------------
 namespace {
     constexpr float BAT_SECONDS  = 0.62f;
-    constexpr float BAT_REACH    = 140.0f;   // Furthest the paw goes from its resting spot, art px
+    constexpr float BAT_REACH    = 175.0f;   // Furthest the paw goes from its resting spot, art px
     constexpr float BAT_HIT_FROM = 0.17f;    // The part of the swipe that can hit something, seconds
     constexpr float BAT_HIT_TO   = 0.40f;
     constexpr float PAW_RADIUS   = 24.0f;
