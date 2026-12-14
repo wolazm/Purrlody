@@ -540,6 +540,7 @@ bool CatRig::pet(bool withVoice) {
         else m_kneadTime = 4.5f;
     } else if (m_petStreak == 6 && m_rollTime < 0.0f) {
         m_rollTime = 0.0f;
+        m_rollSide = (uniform(0.0f, 1.0f) < 0.5f) ? -1.0f : 1.0f;   // Either side
     }
 
     m_petTimer = 0.9f;
@@ -674,7 +675,8 @@ void CatRig::update(float dt, const Inputs& in) {
         roll = smoothstep(m_rollTime / 0.55f) * (1.0f - smoothstep((m_rollTime - (ROLL_SECONDS - 0.7f)) / 0.7f));
         if (m_rollTime >= ROLL_SECONDS) m_rollTime = -1.0f;
     }
-    const float rollAngle = -24.0f * roll + roll * 2.0f * std::sin(m_time * 4.0f);   // Degrees, onto its left side
+    const float rollAngle = m_rollSide * 24.0f * roll + roll * 2.0f * std::sin(m_time * 4.0f);   // Degrees, onto its side
+    const float rollShift = -m_rollSide * ((m_rollSide > 0.0f) ? 46.0f : 38.0f) * roll;   // Art px it slides the other way, to stay in view (the tail needs more room)
 
     // Yawns: now and then while dozing off, and on waking (with the stretch).
     // Open wide, hold, close; eyes shut, head lifts, ears go back a little
@@ -740,7 +742,7 @@ void CatRig::update(float dt, const Inputs& in) {
                           1.0f + (0.016f + 0.014f * sleep) * breath + squash + 0.07f * stretch};
     m_pose[Body].scale.x *= 1.0f + 0.04f * crouch;   // Crouching low (or, mid-pounce, stretched tall)
     m_pose[Body].scale.y *= (1.0f - 0.08f * crouch) * (1.0f - 0.06f * roll);
-    m_pose[Body].offset   = {1.2f * wiggle + 26.0f * roll, -hop + 10.0f * roll};   // Rolling over, it sinks and shifts to stay in view
+    m_pose[Body].offset   = {1.2f * wiggle + rollShift, -hop + 10.0f * roll};   // Rolling over, it sinks and shifts to stay in view
 
     // What holds its attention: a moving cursor first; with the cursor idle,
     // whatever it's been given to watch (a floating music note); otherwise
@@ -843,7 +845,7 @@ void CatRig::update(float dt, const Inputs& in) {
                      - 4.0f * std::clamp(in.voice, 0.0f, 1.0f),   // Chin lifts as it meows
                      160.0f, 10.0f, dt);
     // The groove goes on top, in time (not through the springs, which would lag it)
-    m_pose[Head].rotation = m_headTilt.value + grooveSway - 8.0f * roll;   // Lying on its side, the cheek goes further down
+    m_pose[Head].rotation = m_headTilt.value + grooveSway + m_rollSide * 8.0f * roll;   // Lying on its side, the cheek goes further down
     m_pose[Head].offset   = {m_headSide.value + 0.6f * grooveSway,
                              std::clamp(m_headBob.value + grooveBob, -12.0f, 22.0f)};
 
@@ -935,7 +937,7 @@ void CatRig::update(float dt, const Inputs& in) {
             const sf::Vector2f rest{outward * 31.0f, 2.0f};
             const float a = rollAngle * PI / 180.0f;
             const sf::Vector2f turned{rest.x * std::cos(a) - rest.y * std::sin(a), rest.x * std::sin(a) + rest.y * std::cos(a)};
-            pose.offset   += turned - rest + sf::Vector2f{26.0f * roll + outward * 7.0f * roll, 10.0f * roll}
+            pose.offset   += turned - rest + sf::Vector2f{rollShift + outward * 7.0f * roll, 10.0f * roll}
                            - sf::Vector2f{0.0f, roll * (14.0f + 6.0f * std::max(0.0f, std::sin(m_time * 6.0f + e * PI)))};
             pose.rotation += rollAngle - outward * 18.0f * roll;
         }

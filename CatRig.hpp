@@ -205,6 +205,7 @@ private:
     float m_grumpyTime    = 0.0f;      // Seconds left of being grumpy
     float m_happyWiggle   = -1.0f;     // Seconds into a happy wiggle, <0 = none
     float m_rollTime      = -1.0f;     // Seconds into flopping on its side, <0 = none
+    float m_rollSide      = -1.0f;     // Which side it flops onto: -1 left, +1 right
     float m_hunt          = 0.0f;      // 0..1 worked up by a jittery cursor: crouched, watching it
     float m_dilate        = 0.0f;      // 0..1 how big the pupils are (excited)
     float m_stalkTime     = 0.0f;      // Seconds it has been crouched, wiggling, before the pounce
