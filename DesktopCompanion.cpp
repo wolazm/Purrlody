@@ -450,6 +450,10 @@ void DesktopCompanion::handleTrayCommands() {
         m_settings.purrSound = !m_settings.purrSound;   // (The audio fades out on its own)
         changed = true;
     }
+    if (commands & TrayController::CmdToggleMeow) {
+        m_settings.meowSound = !m_settings.meowSound;
+        changed = true;
+    }
     if (commands & TrayController::CmdResetPositions) {
         m_settings.catPosition.reset();
         m_settings.clockPosition.reset();
@@ -470,7 +474,8 @@ void DesktopCompanion::syncTrayMenu() {
                         m_settings.showCat,
                         m_settings.showClock && m_clockWindow.isOpen(),
                         m_settings.alwaysOnTop,
-                        m_settings.purrSound);
+                        m_settings.purrSound,
+                        m_settings.meowSound);
 }
 
 /**
@@ -1202,7 +1207,7 @@ void DesktopCompanion::purr(float seconds) {
 void DesktopCompanion::triggerPetEffect(sf::Vector2f clickPos) {
     // A meow, picked at random (not the same one twice running); a pet while
     // one is still going doesn't cut it off
-    const bool canMeow = m_meow && m_settings.meowVolume > 0;
+    const bool canMeow = m_meow && m_settings.meowSound && m_settings.meowVolume > 0;   // (Off: no meow, mouth stays shut)
     // Over-petted: no meow, no flowers, and the purr stops for a moment
     if (!m_cat.pet(canMeow)) { m_purrTime = 0.0f; return; }
     const bool meowing = canMeow && m_meow->getStatus() == sf::Sound::Status::Playing && m_meowIndex >= 0
