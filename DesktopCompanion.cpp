@@ -761,10 +761,34 @@ void DesktopCompanion::cyclePomodoro() {
         m_pomodoroMode = PomodoroMode::Break;
         m_pomodoroTimeRemaining = m_settings.breakMinutes * 60.0f;
         m_pomodoroRunning = true;
+        m_cat.stretch();   // Break time: up out of its loaf with a big stretch and a yawn
     } else {
         m_pomodoroMode = PomodoroMode::Clock;
         m_pomodoroRunning = false;
     }
+    m_nudgesLeft = 0;      // You've seen to it: no more pawing at the clock
+}
+
+/**
+ *  The clock window's centre in the cat's rig coordinates (where to paw and
+ * look), if the clock is showing.
+ */
+std::optional<sf::Vector2f> DesktopCompanion::clockInRig() const {
+    if (!m_clockWindow.isOpen() || !m_settings.showClock) return std::nullopt;
+    const sf::Vector2f centre = sf::Vector2f(m_clockWindow.getPosition()) + sf::Vector2f(m_clockWindow.getSize()) * 0.5f;
+    const sf::Vector2f inCatWindow = (centre - sf::Vector2f(m_window.getPosition())) / m_mainScale;   // Logical units
+    return (inCatWindow - sf::Vector2f(Config::SIDE_PADDING, Config::TOP_PADDING)) / Config::SCALE_FACTOR;
+}
+
+/**
+ *  Time's up: a meow, and a paw reached up tapping toward the clock (straight up when the
+ * clock is hidden).
+ */
+void DesktopCompanion::nudgeClock() {
+    if (!m_settings.showCat || m_carrying) return;
+    meow(0.75f);
+    const sf::Vector2f ground = m_cat.groundPoint();
+    m_cat.reachToward(clockInRig().value_or(ground + sf::Vector2f{60.0f, -400.0f}));
 }
 
 void DesktopCompanion::quit() {
@@ -903,12 +927,27 @@ void DesktopCompanion::updateMarqueeText() {
  * @param dt Delta time in seconds since the last frame.
  */
 void DesktopCompanion::updatePomodoro(float dt) {
+    // Once a session runs out the cat lets you know: it gets up, meows and
+    // paws at the clock, again every so often until you move the timer on
+    m_pomodoroAlert = std::max(0.0f, m_pomodoroAlert - dt);
+    if (m_nudgesLeft > 0) {
+        m_pomodoroAlert = std::max(m_pomodoroAlert, 3.0f);   // Stays up, watching the clock
+        m_nudgeTimer -= dt;
+        if (m_nudgeTimer <= 0.0f) {
+            nudgeClock();
+            m_nudgeTimer = 15.0f;
+            if (--m_nudgesLeft == 0) m_pomodoroAlert = 6.0f;
+        }
+    }
+
     if (m_pomodoroMode == PomodoroMode::Clock || !m_pomodoroRunning) return;
 
     m_pomodoroTimeRemaining -= dt;
     if (m_pomodoroTimeRemaining <= 0.0f) {
         m_pomodoroTimeRemaining = 0.0f;
         m_pomodoroRunning = false;
+        m_nudgesLeft = 4;
+        m_nudgeTimer = 1.5f;   // Time to get up out of its loaf (or wake) first
     }
 }
 
@@ -1280,24 +1319,34 @@ void DesktopCompanion::purr(float seconds) {
     }
 }
 
+/**
+ *  Plays one of the meows (not the same one twice running) at a random
+ * loudness from minGain up, unless one is still going or the meow is off.
+ * The cat's mouth follows the sound.
+ */
+bool DesktopCompanion::meow(float minGain) {
+    if (!m_meow || !m_settings.meowSound || m_settings.meowVolume <= 0) return false;
+    const bool meowing = m_meow->getStatus() == sf::Sound::Status::Playing && m_meowIndex >= 0
+                      && m_meow->getPlayingOffset().asSeconds() < m_meowEnd[m_meowIndex];
+    if (meowing) return false;
+    const int count = static_cast<int>(m_meowBuffers.size());
+    int pick = std::uniform_int_distribution<int>(0, count - 1)(m_rng);
+    if (count > 1 && pick == m_meowIndex) pick = (pick + 1 + std::uniform_int_distribution<int>(0, count - 2)(m_rng)) % count;
+    m_meowIndex = pick;
+    m_meow->setBuffer(m_meowBuffers[pick]);
+    m_meowGain = std::uniform_real_distribution<float>(minGain, 1.0f)(m_rng);   // Some soft, some loud
+    m_meow->setVolume(m_meowGain * static_cast<float>(m_settings.meowVolume));
+    m_meow->play();
+    return true;
+}
+
 void DesktopCompanion::triggerPetEffect(sf::Vector2f clickPos) {
     // A meow, picked at random (not the same one twice running); a pet while
     // one is still going doesn't cut it off
     const bool canMeow = m_meow && m_settings.meowSound && m_settings.meowVolume > 0;   // (Off: no meow, mouth stays shut)
     // Over-petted: no meow, no flowers, and the purr stops for a moment
     if (!m_cat.pet(canMeow)) { m_purrTime = 0.0f; return; }
-    const bool meowing = canMeow && m_meow->getStatus() == sf::Sound::Status::Playing && m_meowIndex >= 0
-                      && m_meow->getPlayingOffset().asSeconds() < m_meowEnd[m_meowIndex];
-    if (canMeow && !meowing) {
-        const int count = static_cast<int>(m_meowBuffers.size());
-        int pick = std::uniform_int_distribution<int>(0, count - 1)(m_rng);
-        if (count > 1 && pick == m_meowIndex) pick = (pick + 1 + std::uniform_int_distribution<int>(0, count - 2)(m_rng)) % count;
-        m_meowIndex = pick;
-        m_meow->setBuffer(m_meowBuffers[pick]);
-        m_meowGain = std::uniform_real_distribution<float>(0.55f, 1.0f)(m_rng);   // Some soft, some loud
-        m_meow->setVolume(m_meowGain * static_cast<float>(m_settings.meowVolume));
-        m_meow->play();
-    }
+    meow(0.55f);
 
     static const sf::Color PETAL_PALETTE[] = {
         sf::Color(255, 183, 197),
@@ -1785,7 +1834,8 @@ void DesktopCompanion::updateAnimation(float dt) {
         in.audioEnergy = m_audioEnergy;
         in.beat        = m_beatThisFrame;
         in.raining     = m_isRaining;
-        in.sleepy      = !m_musicActive && isUserIdle();
+        in.sleepy      = !m_musicActive && isUserIdle() && m_pomodoroAlert <= 0.0f;   // (Time's up: it stays awake to tell you)
+        in.loaf        = m_pomodoroMode == PomodoroMode::Focus && m_pomodoroRunning;   // Keeps you company while you focus
         in.held          = m_carrying;            // Picked up: dangles and swings
         in.carryVelocity = m_carryVel;
         in.grabPoint     = m_grabRig;
@@ -1906,6 +1956,10 @@ void DesktopCompanion::updateAnimation(float dt) {
         if (m_batNoteId != 0) {
             for (const Sparkle& note : m_sparkles)
                 if (note.id == m_batNoteId) { in.watchPoint = toRig(note.position); break; }
+        }
+        // Time's up: it keeps its eyes on the clock (unless you move the mouse)
+        if (m_pomodoroAlert > 0.0f && !in.cursorActive) {
+            if (const auto clock = clockInRig()) in.watchPoint = *clock;
         }
 
         m_cat.update(dt, in);

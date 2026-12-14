@@ -65,6 +65,9 @@ private:
     void spawnRainSplash(sf::Vector2f hitPos, float bounceDirX = 0.0f, bool onGround = false);
     void drawRain(bool nearLayer);
     void triggerPetEffect(sf::Vector2f clickPos);
+    bool meow(float minGain);
+    void nudgeClock();
+    std::optional<sf::Vector2f> clockInRig() const;
     void purr(float seconds);
     bool purrAudible() const;
 
@@ -170,6 +173,9 @@ private:
     PomodoroMode               m_pomodoroMode = PomodoroMode::Clock;
     float                      m_pomodoroTimeRemaining = 0.0f;
     bool                       m_pomodoroRunning = false;
+    int                        m_nudgesLeft    = 0;     // Session over: times the cat still paws at the clock to tell you
+    float                      m_nudgeTimer    = 0.0f;  // Until the next nudge
+    float                      m_pomodoroAlert = 0.0f;  // Seconds it stays awake and watching the clock
 
     // Font & UI Text
     sf::Font                   m_font;

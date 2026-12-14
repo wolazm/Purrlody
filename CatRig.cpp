@@ -614,7 +614,9 @@ void CatRig::update(float dt, const Inputs& in) {
     // Deep asleep, it settles down: lower and rounder, chin sunk, tail wrapped
     // round its paws. Slowly in, quickly out when it wakes
     m_asleepFor = (in.sleepy && sleep > 0.9f) ? m_asleepFor + dt : 0.0f;
-    m_curl = (m_asleepFor > 4.0f) ? std::min(1.0f, m_curl + dt / 6.0f) : std::max(0.0f, m_curl - dt / 1.2f);   // Steady, so the tail sweeps round on cue
+    const bool settle = m_asleepFor > 4.0f || (in.loaf && !in.held);   // Fast asleep, or loafing beside you while you focus
+    m_curl = settle ? std::min(1.0f, m_curl + dt / 6.0f) : std::max(0.0f, m_curl - dt / 1.2f);   // Steady, so the tail sweeps round on cue
+    const float sunk = 0.35f + 0.65f * sleep;   // Awake in a loaf, the chin stays up
     const float curled = smoothstep(m_curl);
 
     // Picked up: it dangles from where it's held, legs and tail hanging, and
@@ -769,7 +771,8 @@ void CatRig::update(float dt, const Inputs& in) {
     constexpr float GROOM_LICK = 0.55f, GROOM_WIPE = 1.9f, GROOM_DOWN = 3.7f, GROOM_SECONDS = 4.25f;
     m_groomTimer -= dt;
     const bool calm = sleep < 0.3f && !in.purring && m_attention < 0.3f && m_batSide < 0 && m_rollTime < 0.0f
-                   && m_hunt < 0.05f && m_pounceTime < 0.0f && m_happyWiggle < 0.0f && m_grumpyTime <= 0.0f;
+                   && m_hunt < 0.05f && m_pounceTime < 0.0f && m_happyWiggle < 0.0f && m_grumpyTime <= 0.0f
+                   && m_curl < 0.05f && m_reachTime < 0.0f;   // (Not tucked up in a loaf, or reaching)
     if (m_groomTimer <= 0.0f) {
         if (calm && m_groomTime < 0.0f && m_kneadTime <= 0.0f) {
             m_groomTime  = 0.0f;
@@ -792,6 +795,12 @@ void CatRig::update(float dt, const Inputs& in) {
             groomTongue = std::max(0.0f, std::sin(2.0f * PI * (g - GROOM_LICK) / 0.45f));
         if (g >= GROOM_SECONDS) m_groomTime = -1.0f;
         m_kneadTime = std::min(m_kneadTime, 0.0f);
+    }
+    // Reaching up toward something (the clock, when time's up): up, a few taps, back down
+    constexpr float REACH_SECONDS = 1.9f;
+    if (m_reachTime >= 0.0f) {
+        m_reachTime += dt;
+        if (m_reachTime >= REACH_SECONDS || m_held > 0.05f) m_reachTime = -1.0f;
     }
     const float groomSide = (m_groomSide == 0) ? -1.0f : 1.0f;
 
@@ -957,12 +966,12 @@ void CatRig::update(float dt, const Inputs& in) {
     // down and lifts to look up, rides the breath. Slightly springy, so turns
     // ease in and settle like a real head instead of sliding
     const float tiltTarget = awake * (6.0f * look.x + curious)
-                           + sleep * 8.0f + 5.0f * curled
+                           + sleep * 8.0f + 5.0f * curled * sunk
                            + (m_petTimer > 0.0f ? 6.0f : 0.0f)
                            + 4.0f * m_content;   // Leans into it, purring
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
-    m_headBob.update(12.0f * sleep + 14.0f * curled + 6.0f * crouch + 4.0f * m_windSquint + groomLick * (5.0f + 3.0f * groomTongue) + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
+    m_headBob.update(12.0f * sleep + 14.0f * curled * sunk + 6.0f * crouch + 4.0f * m_windSquint + groomLick * (5.0f + 3.0f * groomTongue) + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
                      - 4.0f * std::clamp(in.voice, 0.0f, 1.0f),   // Chin lifts as it meows
                      160.0f, 10.0f, dt);
     // The groove goes on top, in time (not through the springs, which would lag it)
@@ -1097,6 +1106,11 @@ void CatRig::update(float dt, const Inputs& in) {
                     spot = head.transformPoint(p);
                 }
                 target = spot - pawRestCentre(e);
+            } else if (m_reachTime >= 0.0f && m_reachTime < 1.45f) {
+                // Reaching: up that way, then tap-tap-tap at it
+                const float r = m_reachTime;
+                const float tap = (r > 0.4f) ? 0.5f - 0.5f * std::cos(2.0f * PI * 2.6f * (r - 0.4f)) : 0.0f;
+                target = m_reachDir * (150.0f + 30.0f * tap);
             }
             m_groomX.update(target.x, 230.0f, 22.0f, dt);
             m_groomY.update(target.y, 230.0f, 22.0f, dt);
@@ -1796,13 +1810,31 @@ bool CatRig::canReach(sf::Vector2f point) const {
 }
 
 bool CatRig::bat(sf::Vector2f target) {
-    if (m_batSide >= 0 || m_rollTime >= 0.0f || m_sleepAmount > 0.2f || !canReach(target)) return false;
+    if (m_batSide >= 0 || m_rollTime >= 0.0f || m_sleepAmount > 0.2f || m_curl > 0.3f || m_reachTime >= 0.0f || !canReach(target)) return false;   // (Not from a loaf)
     m_batSide  = (target.x < m_ground.x) ? 0 : 1;
     m_batTime  = 0.0f;
     m_batReach = target - pawRestCentre(m_batSide);
     const float len = std::hypot(m_batReach.x, m_batReach.y);
     if (len > BAT_REACH) m_batReach *= BAT_REACH / len;
     m_kneadTime = std::min(m_kneadTime, 0.0f);   // Stops kneading to swipe
+    return true;
+}
+
+bool CatRig::reachToward(sf::Vector2f point) {
+    if (!m_builtIn || m_batSide >= 0 || m_groomTime >= 0.0f || m_rollTime >= 0.0f || m_reachTime >= 0.0f || m_held > 0.05f)
+        return false;
+    const int side = (point.x < m_ground.x) ? 0 : 1;
+    sf::Vector2f dir = point - pawRestCentre(side);
+    const float len = std::hypot(dir.x, dir.y);
+    dir = (len > 1.0f) ? dir / len : sf::Vector2f{0.0f, -1.0f};
+    if (dir.y > -0.75f) {   // Up, however low or far to the side it is
+        dir.y = -0.75f;
+        dir.x = std::copysign(std::sqrt(1.0f - dir.y * dir.y), (dir.x != 0.0f) ? dir.x : (side == 0 ? -1.0f : 1.0f));
+    }
+    m_groomSide = side;     // The raised paw is drawn like the grooming one, in front, pads out
+    m_reachDir  = dir;
+    m_reachTime = 0.0f;
+    m_kneadTime = std::min(m_kneadTime, 0.0f);
     return true;
 }
 
