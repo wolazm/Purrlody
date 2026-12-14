@@ -280,6 +280,15 @@ void CatRig::buildBuiltInCat() {
         setPart(paw, {(paw == PawLeft) ? -31.0f : 31.0f, 2.0f}, {32, 49});   // Same spot as on the old body art
     }
 
+    // The underside of a front paw, toes up: shown while it's raised to the
+    // face to groom (the front view would look back to front there)
+    render({64, 64}, m_padTexture, [](sf::RenderTarget& rt) {
+        drawEllipse(rt, {32, 34}, {24, 24}, FUR_LIGHT);
+        drawEllipse(rt, {32, 41}, {11, 8.5f}, PINK, 0.0f);              // Main pad
+        for (sf::Vector2f toe : {sf::Vector2f{19, 26}, sf::Vector2f{28, 20}, sf::Vector2f{37, 20}, sf::Vector2f{45, 26}})
+            drawEllipse(rt, toe, {4.6f, 5.2f}, PINK, 0.0f);              // Toe beans
+    });
+
     // Tail: eight short tapered segments with small bends, so the tail
     // reads as one smooth curve and the sway ripples down it. Every segment
     // runs from its pivot to its top joint with round ends of matching width,
@@ -1784,8 +1793,17 @@ void CatRig::drawGroomPaw(sf::RenderTarget& target, const sf::Transform& base) c
         tube(FILL + 2.0f * LINE * 0.86f, OUTLINE);
         tube(FILL, FUR);
     }
-    sf::RenderStates pawStates(base * worldTransform(paw));
-    target.draw(sf::Sprite(m_parts[paw].texture), pawStates);
+    // Once it's up, the paw turns to show its pads, toes up toward the face;
+    // lifting off and setting down it's still the ordinary front view
+    const float raised = std::hypot(m_groomX.value, m_groomY.value) / 60.0f;
+    if (raised > 0.3f && m_padTexture.getSize().x > 0) {
+        sf::Transform t = base;
+        t.translate(to).rotate(sf::degrees(m_pose[paw].rotation)).translate({-32.0f, -34.0f});
+        target.draw(sf::Sprite(m_padTexture), sf::RenderStates(t));
+    } else {
+        sf::RenderStates pawStates(base * worldTransform(paw));
+        target.draw(sf::Sprite(m_parts[paw].texture), pawStates);
+    }
     if (m_pose[Tongue].visible && m_parts[Tongue].loaded) {
         sf::RenderStates tongueStates(base * worldTransform(Tongue));
         target.draw(sf::Sprite(m_parts[Tongue].texture), tongueStates);
