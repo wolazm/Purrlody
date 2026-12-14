@@ -63,6 +63,7 @@ struct RainDrop {
     float length = 12.0f;
     float depth  = 1.0f;            // 0 = far .. 1 = near
     bool  drip   = false;           // Runs off the leaf tip: round, falls from rest under gravity
+    bool  heavy  = false;           // A big drip: bigger, and it plops loud enough to startle the cat
 };
 
 // A droplet thrown up where a drop lands; arcs and shrinks away

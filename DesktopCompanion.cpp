@@ -909,14 +909,15 @@ void DesktopCompanion::drawRain(bool nearLayer) {
     const sf::Color dripColor(205, 228, 255);
     for (const RainDrop& drop : m_raindrops) {
         if (!drop.drip) continue;
-        const float trail = std::min(drop.velocity.y * 0.025f, 9.0f);
+        const float k     = drop.heavy ? 1.55f : 1.0f;   // Heavy drips are bigger
+        const float trail = std::min(drop.velocity.y * 0.025f, 9.0f) * (drop.heavy ? 1.3f : 1.0f);
         sf::VertexArray streak(sf::PrimitiveType::Triangles);
         const sf::Vector2f p = drop.position;
-        for (sf::Vector2f v : {p + sf::Vector2f{-0.2f, -trail}, p + sf::Vector2f{0.2f, -trail}, p + sf::Vector2f{1.3f, 0.0f},
-                               p + sf::Vector2f{1.3f, 0.0f}, p + sf::Vector2f{-0.2f, -trail}, p + sf::Vector2f{-1.3f, 0.0f}})
+        for (sf::Vector2f v : {p + sf::Vector2f{-0.2f * k, -trail}, p + sf::Vector2f{0.2f * k, -trail}, p + sf::Vector2f{1.3f * k, 0.0f},
+                               p + sf::Vector2f{1.3f * k, 0.0f}, p + sf::Vector2f{-0.2f * k, -trail}, p + sf::Vector2f{-1.3f * k, 0.0f}})
             streak.append(sf::Vertex{v, dripColor});
         m_target->draw(streak);
-        drawCircle(p, 1.6f, dripColor);
+        drawCircle(p, 1.6f * k, dripColor);
     }
 
     // Splash droplets shrink as they fly
@@ -1479,6 +1480,7 @@ void DesktopCompanion::updateAnimation(float dt) {
                 drip.drip     = true;
                 drip.position = {Config::SIDE_PADDING + tip->x * Config::SCALE_FACTOR, Config::TOP_PADDING + tip->y * Config::SCALE_FACTOR + 2.0f};
                 drip.velocity = {0.0f, 15.0f};
+                drip.heavy    = uniform(0.0f, 1.0f) < 0.15f;
                 m_raindrops.push_back(drip);
             }
         }
@@ -1508,6 +1510,10 @@ void DesktopCompanion::updateAnimation(float dt) {
         const float groundY = floorY - (drop.drip ? 0.0f : 5.0f * (1.0f - drop.depth));
         if (drop.position.y >= groundY) {
             if (drop.drip || drop.depth > 0.35f) spawnRainSplash({drop.position.x, groundY}, 0.0f, true);
+            if (drop.heavy) {   // A big plop right beside it: ears go flat
+                spawnRainSplash({drop.position.x, groundY}, 0.0f, true);
+                if (std::abs(drop.position.x - catCenterX) < 130.0f) m_cat.dripStartle();
+            }
             return true;
         }
         return false;

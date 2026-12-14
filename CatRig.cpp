@@ -656,6 +656,25 @@ void CatRig::update(float dt, const Inputs& in) {
     m_grumpyTime = std::max(0.0f, m_grumpyTime - dt);
     const float grumpy = smoothstep(std::min(1.0f, m_grumpyTime / 0.4f));   // Eases out at the end
 
+    // The weather: while a strong gust blows through the leaf it squints,
+    // ducks a little and leans its head away, ears pressed back; the moment
+    // one picks up, it flinches. (A heavy drip's plop flattens the ears: dripStartle)
+    const bool windy = m_builtIn && in.raining && m_leafGrow.value > 0.6f && sleep < 0.5f;
+    m_windSquint = approach(m_windSquint, windy ? smoothstep((std::abs(m_gust) - 0.55f) / 0.3f) : 0.0f, 3.0f, dt);
+    if (windy && std::abs(m_gust) > 0.65f && std::abs(m_prevGust) <= 0.65f) {
+        m_squash.kick(-1.2f);
+        m_headBob.kick(70.0f);
+        m_blinkTimer = 0.0f;
+        m_earLeft.kick(-300.0f);
+        m_earRight.kick(300.0f);
+        m_whisker[0].kick(-200.0f);
+        m_whisker[1].kick(200.0f);
+    }
+    m_prevGust = m_gust;
+    const float windAway = ((m_gust >= 0.0f) ? -1.0f : 1.0f) * m_windSquint;   // Head leans away from the wind
+    m_dripTime = std::max(0.0f, m_dripTime - dt);
+    const float dripFlat = smoothstep(std::min(1.0f, m_dripTime / 0.5f));
+
     // A happy wiggle: a quick wriggle side to side, eyes squeezed shut
     float happySway = 0.0f;
     if (m_happyWiggle >= 0.0f) {
@@ -874,12 +893,13 @@ void CatRig::update(float dt, const Inputs& in) {
                            + 4.0f * m_content;   // Leans into it, purring
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
-    m_headBob.update(12.0f * sleep + 6.0f * crouch + groomLick * (5.0f + 3.0f * groomTongue) + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
+    m_headBob.update(12.0f * sleep + 6.0f * crouch + 4.0f * m_windSquint + groomLick * (5.0f + 3.0f * groomTongue) + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
                      - 4.0f * std::clamp(in.voice, 0.0f, 1.0f),   // Chin lifts as it meows
                      160.0f, 10.0f, dt);
     // The groove goes on top, in time (not through the springs, which would lag it)
     m_pose[Head].rotation = m_headTilt.value + grooveSway + m_rollSide * 8.0f * roll   // Lying on its side, the cheek goes further down
-                          + groomSide * (5.0f * groomLick + 13.0f * groomWipe);         // Grooming: leans into the paw
+                          + groomSide * (5.0f * groomLick + 13.0f * groomWipe)          // Grooming: leans into the paw
+                          + 5.0f * windAway;                                          // Turning from a gust
     m_pose[Head].offset   = {m_headSide.value + 0.6f * grooveSway,
                              std::clamp(m_headBob.value + grooveBob, -12.0f, 22.0f)};
 
@@ -1093,7 +1113,7 @@ void CatRig::update(float dt, const Inputs& in) {
         }
     }
 
-    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention - 4.0f * m_hunt) + 6.0f * yawn + 16.0f * grumpy
+    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention - 4.0f * m_hunt) + 6.0f * yawn + 16.0f * grumpy + 9.0f * m_windSquint + 15.0f * dripFlat
                         + 5.0f * m_content;   // Relaxed, a little out to the sides
     const float headDrag = -0.05f * m_headTilt.velocity;   // Ears trail quick head turns
     for (int e = 0; e < 2; ++e) {
@@ -1221,6 +1241,7 @@ void CatRig::update(float dt, const Inputs& in) {
     }
 
     if (sleep > 0.65f || yawn > 0.4f || m_bliss > 0.8f || m_happyWiggle >= 0.0f || roll > 0.5f || groomWipe > 0.5f || groomLick > 0.5f) eyes = Closed;   // (squeezed shut, happy)
+    else if (m_windSquint > 0.5f) eyes = Half;   // Squinting into the wind
     else if (grumpy > 0.3f) eyes = Half;   // Narrowed, unimpressed
     else if (m_bliss > 0.6f) eyes = Half;   // A moment on the way shut (or open), like a slow blink
     else if (sleep > 0.3f) eyes = Half;
@@ -1769,4 +1790,20 @@ void CatRig::drawGroomPaw(sf::RenderTarget& target, const sf::Transform& base) c
         sf::RenderStates tongueStates(base * worldTransform(Tongue));
         target.draw(sf::Sprite(m_parts[Tongue].texture), tongueStates);
     }
+}
+
+// A heavy drip from the leaf plopped down right beside it: the ears go flat
+// at once (and stay back a moment), with a blink and a little duck
+void CatRig::dripStartle() {
+    if (m_sleepAmount > 0.8f) return;                 // Sleeps through it
+    if (m_time - m_dripStartleAt < 10.0f) return;     // Just had one: used to it for a while
+    m_dripStartleAt = m_time;
+    m_dripTime = 1.3f;
+    m_earLeft.kick(-520.0f);
+    m_earRight.kick(520.0f);
+    m_headBob.kick(55.0f);
+    m_squash.kick(-0.8f);
+    m_blinkTimer = 0.0f;
+    m_whisker[0].kick(-160.0f);
+    m_whisker[1].kick(160.0f);
 }

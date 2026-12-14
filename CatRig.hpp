@@ -91,10 +91,14 @@ public:
     // Still in the middle of something that moves on its own (a swipe, a pounce, big pupils)
     bool busy() const {
         return m_batSide >= 0 || m_pounceTime >= 0.0f || m_dilate > 0.01f || m_hunt > 0.01f ||
-               m_rollTime >= 0.0f || m_happyWiggle >= 0.0f || m_grumpyTime > 0.0f || m_groomTime >= 0.0f;
+               m_rollTime >= 0.0f || m_happyWiggle >= 0.0f || m_grumpyTime > 0.0f || m_groomTime >= 0.0f ||
+               m_dripTime > 0.0f;
     }
     bool bat(sf::Vector2f target);
     std::optional<std::pair<sf::Vector2f, float>> batStrike() const;
+
+    // A heavy drip from the leaf plopped down right beside it: ears flatten
+    void dripStartle();
 
     // The wind blowing the built-in rain plant, -1..1 (+ = toward the right; 0 for custom art)
     float wind() const { return m_gust; }
@@ -206,6 +210,10 @@ private:
     float m_happyWiggle   = -1.0f;     // Seconds into a happy wiggle, <0 = none
     float m_rollTime      = -1.0f;     // Seconds into flopping on its side, <0 = none
     float m_rollSide      = -1.0f;     // Which side it flops onto: -1 left, +1 right
+    float m_windSquint    = 0.0f;      // 0..1 squinting into a strong gust
+    float m_prevGust      = 0.0f;      // Last frame's wind, to catch a gust picking up
+    float m_dripTime      = 0.0f;      // Seconds left of ears flat from a drip's plop
+    float m_dripStartleAt = -100.0f;   // m_time of the last drip startle
     float m_hunt          = 0.0f;      // 0..1 worked up by a jittery cursor: crouched, watching it
     float m_dilate        = 0.0f;      // 0..1 how big the pupils are (excited)
     float m_stalkTime     = 0.0f;      // Seconds it has been crouched, wiggling, before the pounce
