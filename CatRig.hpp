@@ -41,6 +41,7 @@ public:
         std::optional<sf::Vector2f> lookAt; // Cursor in rig coordinates (art px)
         bool  cursorActive = false;         // The cursor moved recently (catches the cat's attention)
         std::optional<sf::Vector2f> watchPoint; // Something to watch while the cursor is idle (a music note), rig coordinates
+        bool  purring     = false;          // Purring (the mouse is over it): eyes close happily
     };
 
     // Loads custom art from a folder's rig.ini, or draws the built-in cat when there is none.
@@ -169,6 +170,8 @@ private:
     bool  m_wasAsleep     = false;
     float m_tipFlickTimer = 4.0f;      // Until the tail tip's next little flick
     float m_petTimer      = 0.0f;      // Happy closed eyes after a pet
+    float m_bliss         = 0.0f;      // 0..1 how blissed out it is while purring
+    float m_purringFor    = 0.0f;      // Seconds it has been purring
     float m_energy        = 0.0f;      // Music energy, eased so changes blend in
     float m_sleepAmount   = 0.0f;      // Eases 0 (awake) .. 1 (asleep)
     sf::Vector2f m_microFlick;         // Tiny gaze offset while holding a look, art px

@@ -486,6 +486,11 @@ void CatRig::update(float dt, const Inputs& in) {
 
     m_petTimer = std::max(0.0f, m_petTimer - dt);
 
+    // Purring: after a moment it melts into it (eyes close happily, head
+    // tilts, ears relax); it comes back quicker when the purring stops
+    m_purringFor = in.purring ? m_purringFor + dt : 0.0f;
+    m_bliss = approach(m_bliss, (m_purringFor > 0.25f && sleep < 0.65f) ? 1.0f : 0.0f, in.purring ? 2.2f : 5.0f, dt);
+
     // Yawns: now and then while dozing off, and on waking (with the stretch).
     // Open wide, hold, close; eyes shut, head lifts, ears go back a little
     m_yawnTimer -= dt;
@@ -642,7 +647,8 @@ void CatRig::update(float dt, const Inputs& in) {
     // ease in and settle like a real head instead of sliding
     const float tiltTarget = awake * (6.0f * look.x + curious)
                            + sleep * 8.0f
-                           + (m_petTimer > 0.0f ? 6.0f : 0.0f);
+                           + (m_petTimer > 0.0f ? 6.0f : 0.0f)
+                           + 4.0f * m_bliss;   // Leans into it, purring
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
     m_headBob.update(12.0f * sleep + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn, 160.0f, 10.0f, dt);
@@ -799,7 +805,8 @@ void CatRig::update(float dt, const Inputs& in) {
         }
     }
 
-    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention) + 6.0f * yawn;
+    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention) + 6.0f * yawn
+                        + 5.0f * m_bliss;   // Relaxed, a little out to the sides
     const float headDrag = -0.05f * m_headTilt.velocity;   // Ears trail quick head turns
     for (int e = 0; e < 2; ++e) {
         m_earListenTimer[e] -= dt;
@@ -920,7 +927,8 @@ void CatRig::update(float dt, const Inputs& in) {
         if (p >= 1.45f) m_slowBlinkPhase = -1.0f;
     }
 
-    if (sleep > 0.65f || m_petTimer > 0.0f || yawn > 0.4f) eyes = Closed;
+    if (sleep > 0.65f || m_petTimer > 0.0f || yawn > 0.4f || m_bliss > 0.8f) eyes = Closed;
+    else if (m_bliss > 0.6f) eyes = Half;   // A moment on the way shut (or open), like a slow blink
     else if (sleep > 0.3f) eyes = Half;
     if (eyes == Half && !m_parts[EyesHalf].loaded) eyes = Closed;
     if (eyes == Closed && !m_parts[EyesClosed].loaded) eyes = Open;

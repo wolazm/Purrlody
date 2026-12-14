@@ -1580,7 +1580,10 @@ void DesktopCompanion::updateAnimation(float dt) {
         // around it), and only if no other window is on top of it there
         if (m_settings.showCat && m_cat.isOver(*in.lookAt)) {
             const HWND under = WindowFromPoint(POINT{mousePixel.x, mousePixel.y});
-            if (under && GetAncestor(under, GA_ROOT) == m_window.getNativeHandle()) purr(1.0f);
+            if (under && GetAncestor(under, GA_ROOT) == m_window.getNativeHandle()) {
+                purr(1.0f);
+                in.purring = m_purrTime > 0.0f;   // (Not with purr_volume 0: then it isn't purring)
+            }
         }
 
         // With the mouse idle, the cat watches the music notes: it follows one
