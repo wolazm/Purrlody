@@ -17,6 +17,9 @@ namespace ShapeArt {
     inline const sf::Color BLUSH{255, 128, 148, 110};
     inline const sf::Color PUPIL{48, 34, 42};
     inline constexpr float LINE = 7.0f; // Outline width, art px
+    // Colour of the outlines drawEllipse, drawRoundedRect and drawConvex draw
+    // (the cat sets it to its coat's while it draws itself, then puts it back)
+    inline sf::Color edgeColor = OUTLINE;
 
     // Filled ellipse with an even outline (outline 0 = fill only)
     void drawEllipse(sf::RenderTarget& rt, sf::Vector2f center, sf::Vector2f radii,
@@ -64,5 +67,5 @@ namespace ShapeArt {
 
     // The Pomodoro clock: a cat-shaped chalkboard sign. textArea receives the
     // chalkboard rectangle (art px) where the time is written.
-    bool drawClockSign(sf::Texture& out, sf::FloatRect& textArea);
+    bool drawClockSign(sf::Texture& out, sf::FloatRect& textArea, sf::Color earLeft = FUR, sf::Color earRight = FUR);   // Ears in the cat's coat
 }

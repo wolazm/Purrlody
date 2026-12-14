@@ -143,6 +143,7 @@ bool DesktopCompanion::initialize() {
     // -------------------------------------------------------------------------
     // 1. Load the Cat Rig (the built-in cat, or custom art from assets/cat/rig.ini)
     // -------------------------------------------------------------------------
+    m_cat.setCoat(CatRig::coatNamed(m_settings.coat));   // (Used as it draws itself)
     if (!m_cat.load(Config::CAT_RIG_FOLDER)) {
         std::cerr << "[Error] Failed to load the cat from " << Config::CAT_RIG_FOLDER << "/rig.ini" << std::endl;
         return false;
@@ -207,7 +208,7 @@ bool DesktopCompanion::initialize() {
     // 2. Initialize Standalone Clock Window (a cat-shaped sign drawn in code)
     // -------------------------------------------------------------------------
     sf::FloatRect signTextArea;
-    if (ShapeArt::drawClockSign(m_clockTexture, signTextArea)) {
+    if (ShapeArt::drawClockSign(m_clockTexture, signTextArea, clockEar(true), clockEar(false))) {
         const sf::Vector2u clockSize = m_clockTexture.getSize();
         float clockScale  = Config::CLOCK_STANDALONE_WIDTH / static_cast<float>(clockSize.x);
         float clockHeight = static_cast<float>(clockSize.y) * clockScale;
@@ -405,6 +406,7 @@ void DesktopCompanion::applySettings(const Settings& previous) {
         placeWindows();
         updateDpiScales();
     }
+    if (s.coat != previous.coat) applyCoat();
     if (s.size != previous.size) {   // Bigger or smaller: resize in place and remember the new spots
         applySize();
         saveSettings();
@@ -694,6 +696,23 @@ void DesktopCompanion::onCatWindowMoved(sf::Vector2i catPos) {
     SetWindowPos(static_cast<HWND>(m_clockWindow.getNativeHandle()), nullptr,
                  clockPos.x, clockPos.y, 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+sf::Color DesktopCompanion::clockEar(bool left) const {
+    if (!m_cat.usingBuiltInArt()) return ShapeArt::FUR;
+    return left ? m_cat.coat().earLeft : m_cat.coat().earRight;
+}
+
+/**
+ *  The coat setting changed: the cat redraws itself in its new colours, and
+ * the clock sign's ears follow.
+ */
+void DesktopCompanion::applyCoat() {
+    m_cat.setCoat(CatRig::coatNamed(m_settings.coat));
+    sf::FloatRect textArea;
+    if (m_clockSprite && ShapeArt::drawClockSign(m_clockTexture, textArea, clockEar(true), clockEar(false)))
+        m_clockDirty = true;
+    m_mainDirty = true;
 }
 
 /**

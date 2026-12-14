@@ -75,7 +75,7 @@ void drawEllipse(sf::RenderTarget& rt, sf::Vector2f center, sf::Vector2f radii,
     shape.setPosition(center);
     if (outline > 0.0f) {
         shape.setScale(radii + sf::Vector2f(outline, outline) / 2.0f);
-        shape.setFillColor(OUTLINE);
+        shape.setFillColor(edgeColor);
         rt.draw(shape);
     }
     shape.setScale(radii - sf::Vector2f(outline, outline) / 2.0f);
@@ -89,7 +89,7 @@ void drawRoundedRect(sf::RenderTarget& rt, sf::Vector2f position, sf::Vector2f s
     if (outline > 0.0f) {
         sf::ConvexShape border = roundedRectShape(position - sf::Vector2f(half, half),
                                                   size + sf::Vector2f(outline, outline), radius + half);
-        border.setFillColor(OUTLINE);
+        border.setFillColor(edgeColor);
         rt.draw(border);
     }
     sf::ConvexShape inner = roundedRectShape(position + sf::Vector2f(half, half),
@@ -129,7 +129,7 @@ void drawConvex(sf::RenderTarget& rt, const std::vector<sf::Vector2f>& points, s
     for (std::size_t i = 0; i < points.size(); ++i) shape.setPoint(i, points[i]);
     shape.setFillColor(fill);
     if (outline > 0.0f) {
-        shape.setOutlineColor(OUTLINE);
+        shape.setOutlineColor(edgeColor);
         shape.setOutlineThickness(outline);
     }
     rt.draw(shape);
@@ -193,7 +193,7 @@ bool textureFromImage(sf::Image image, sf::Texture& texture) {
  * frame, whiskers stick out the sides and a pink nose sits on the bottom edge.
  * The time is written in chalk on the chalkboard in the middle.
  */
-bool drawClockSign(sf::Texture& out, sf::FloatRect& textArea) {
+bool drawClockSign(sf::Texture& out, sf::FloatRect& textArea, sf::Color earLeft, sf::Color earRight) {
     const sf::Color WOOD(200, 142, 96);
     const sf::Color WOOD_GRAIN(178, 120, 80);
     const sf::Color BOARD(58, 86, 78);
@@ -208,7 +208,7 @@ bool drawClockSign(sf::Texture& out, sf::FloatRect& textArea) {
             const float cx = 260.0f + side * 152.0f;
             const sf::Vector2f base1{cx - 46, 104}, base2{cx + 46, 104}, tip{cx + side * 20, 18};
             drawTriangle(rt, base1 + sf::Vector2f(-6, 2), base2 + sf::Vector2f(6, 2), tip + sf::Vector2f(side * 2, -9), OUTLINE);
-            drawTriangle(rt, base1, base2, tip, FUR);
+            drawTriangle(rt, base1, base2, tip, (side < 0.0f) ? earLeft : earRight);
             drawTriangle(rt, {cx - 26, 104}, {cx + 26, 104}, tip + sf::Vector2f(-side * 3, 24), PINK);
         }
 

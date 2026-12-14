@@ -55,6 +55,24 @@ public:
     // Returns false only when a rig.ini exists but is unusable.
     bool load(const std::string& folder);
 
+    // Fur colours of the built-in cat
+    struct Coat {
+        struct Patch { sf::Vector2f centre, radii; sf::Color color; };   // A patch of colour (calico), in its part's art px
+        sf::Color body, head, earLeft, earRight, tail, legs;   // Main fur of each part
+        sf::Color light;                                       // Paws, and the chest, muzzle and tail tip where they show
+        bool      chest = true, muzzle = true, tailTip = true;
+        sf::Color stripe;
+        bool      headStripes = false, tailStripes = false;
+        sf::Color line;                                        // Outlines
+        sf::Color eyeLine, whisker, mouth, toe;                // Lines drawn over the fur (light ones on dark fur)
+        std::vector<Patch> bodyPatches, headPatches;
+    };
+    // tabby (orange, the default), black, calico or tuxedo
+    static Coat coatNamed(const std::string& name);
+    // Changes the built-in cat's coat, redrawing it (custom art keeps its own)
+    void setCoat(const Coat& coat);
+    const Coat& coat() const { return m_coat; }
+
     void update(float dt, const Inputs& in);
     void draw(sf::RenderTarget& target, sf::RenderStates states) const;
 
@@ -161,6 +179,7 @@ private:
 
     bool loadFromFile(const std::string& folder);
     void buildBuiltInCat();
+    void refreshMasks();   // Copies of the textures, for "is the mouse over the cat"
     sf::Transform worldTransform(int part) const;
     sf::FloatRect worldBounds(int part) const;
     void drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base, float from = 0.0f) const;   // from > 0: only from that joint out
@@ -181,6 +200,7 @@ private:
     sf::Vector2f m_canvas{520.0f, 480.0f};
     sf::Vector2f m_ground{260.0f, 470.0f};
     bool         m_builtIn = false;
+    Coat         m_coat    = coatNamed("tabby");
 
     // A damped spring: chases its target with a little overshoot and settle,
     // which is what makes the motion feel soft and alive. kick() adds a push.

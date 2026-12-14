@@ -141,6 +141,61 @@ namespace {
 // Loading
 // =============================================================================
 
+void CatRig::refreshMasks() {
+    for (PartDef& part : m_parts)
+        if (part.loaded && part.texture.getSize().x > 0) part.mask = part.texture.copyToImage();
+}
+
+/**
+ *  The coats: an orange tabby (stripes, cream chest, muzzle, paws and tail
+ * tip), a black cat (all black, with pale lines where its face would vanish),
+ * a tuxedo (black, white chest, muzzle and paws) and a calico (white with
+ * orange and black patches, one ear of each, an orange tail banded black).
+ */
+CatRig::Coat CatRig::coatNamed(const std::string& name) {
+    const sf::Color black{60, 56, 68}, ink{20, 16, 24}, pale{222, 216, 230};
+    const sf::Color white{252, 249, 243}, orange{240, 152, 74};
+    Coat c;
+    if (name == "black") {
+        c.body = c.head = c.earLeft = c.earRight = c.tail = c.legs = c.light = black;
+        c.chest = c.muzzle = c.tailTip = false;
+        c.stripe = black;
+        c.line = ink;
+        c.eyeLine = c.whisker = c.mouth = c.toe = pale;
+    } else if (name == "tuxedo") {
+        c.body = c.head = c.earLeft = c.earRight = c.tail = c.legs = black;
+        c.light = white;
+        c.tailTip = false;
+        c.stripe = black;
+        c.line = ink;
+        c.eyeLine = c.whisker = pale;
+        c.mouth = c.toe = ink;
+    } else if (name == "calico") {
+        c.body = c.head = c.legs = c.light = white;
+        c.earLeft = c.tail = orange;
+        c.earRight = black;
+        c.stripe = black;
+        c.tailStripes = true;
+        c.line = c.eyeLine = c.whisker = c.mouth = c.toe = OUTLINE;
+        c.bodyPatches = {{{46, 98}, {40, 48}, orange}, {{186, 90}, {36, 42}, black}};
+        c.headPatches = {{{84, 66}, {64, 42}, orange}, {{212, 72}, {50, 40}, black}};
+    } else {   // Tabby
+        c.body = c.head = c.earLeft = c.earRight = c.tail = c.legs = FUR;
+        c.light = FUR_LIGHT;
+        c.stripe = STRIPE;
+        c.headStripes = c.tailStripes = true;
+        c.line = c.eyeLine = c.whisker = c.mouth = c.toe = OUTLINE;
+    }
+    return c;
+}
+
+void CatRig::setCoat(const Coat& coat) {
+    m_coat = coat;
+    if (!m_builtIn) return;   // (Not loaded yet: the coat is used when it is)
+    buildBuiltInCat();
+    refreshMasks();
+}
+
 bool CatRig::load(const std::string& folder) {
     for (int i = 0; i < PartCount; ++i) {
         m_parts[i].parent = PART_INFO[i].defaultParent;
@@ -155,8 +210,7 @@ bool CatRig::load(const std::string& folder) {
     for (int i = 0; i < PartCount; ++i) m_drawOrder[i] = i;
     std::stable_sort(m_drawOrder.begin(), m_drawOrder.end(),
                      [this](int a, int b) { return m_parts[a].z < m_parts[b].z; });
-    for (PartDef& part : m_parts)
-        if (part.loaded && part.texture.getSize().x > 0) part.mask = part.texture.copyToImage();
+    refreshMasks();
 
     std::uniform_real_distribution<float> start(1.5f, 4.0f);
     m_blinkTimer = start(m_rng);
@@ -268,6 +322,26 @@ void CatRig::buildBuiltInCat() {
     m_canvas = {520.0f, 480.0f};
     m_ground = {250.0f, 474.0f};
 
+    // Drawn in the coat's colours (outlines too, while it draws)
+    const Coat c = m_coat;
+    const sf::Color savedEdge = edgeColor;
+    edgeColor = c.line;
+    for (PartDef& part : m_parts) part.detailLayer.reset();   // (Redrawn: a coat without stripes has none)
+    // A patch of colour, kept inside the outline of the shape it's on
+    auto patch = [](sf::RenderTarget& rt, const Coat::Patch& p, sf::Vector2f clipCentre, sf::Vector2f clipRadii) {
+        std::vector<sf::Vector2f> pts;
+        for (int i = 0; i < 64; ++i) {
+            const float a = 2.0f * PI * i / 64.0f;
+            sf::Vector2f q = p.centre + sf::Vector2f{p.radii.x * std::cos(a), p.radii.y * std::sin(a)};
+            const sf::Vector2f d = q - clipCentre;
+            const float k = std::hypot(d.x / clipRadii.x, d.y / clipRadii.y);
+            if (k > 1.0f) q = clipCentre + d / k;
+            pts.push_back(q);
+        }
+        drawConvex(rt, pts, p.color);
+    };
+    const sf::Vector2f inset{LINE / 2.0f + 0.5f, LINE / 2.0f + 0.5f};   // The fill inside an outline
+
     auto setPart = [this](Part p, sf::Vector2f attach, sf::Vector2f pivot) {
         m_parts[p].attach = attach;
         m_parts[p].pivot  = pivot;
@@ -275,27 +349,28 @@ void CatRig::buildBuiltInCat() {
     };
 
     // Body: small round chibi body with a cream chest
-    render({230, 206}, m_parts[Body].texture, [](sf::RenderTarget& rt) {
-        drawEllipse(rt, {115, 108}, {92, 78}, FUR);
-        drawEllipse(rt, {115, 124}, {50, 58}, FUR_LIGHT, 0.0f);             // Chest
+    render({230, 206}, m_parts[Body].texture, [&](sf::RenderTarget& rt) {
+        drawEllipse(rt, {115, 108}, {92, 78}, c.body);
+        for (const Coat::Patch& p : c.bodyPatches) patch(rt, p, {115, 108}, sf::Vector2f{92, 78} - inset);
+        if (c.chest) drawEllipse(rt, {115, 124}, {50, 58}, c.light, 0.0f);   // Chest
     });
     setPart(Body, {0, 0}, {115, 200});
 
     // Front paws: plump, round beans, each its own part standing on the
     // ground, so they stay planted while the body breathes and can knead and tap
     for (Part paw : {PawLeft, PawRight}) {
-        render({64, 60}, m_parts[paw].texture, [](sf::RenderTarget& rt) {
-            drawEllipse(rt, {32, 28}, {24, 21}, FUR_LIGHT);
+        render({64, 60}, m_parts[paw].texture, [&](sf::RenderTarget& rt) {
+            drawEllipse(rt, {32, 28}, {24, 21}, c.light);
             for (float side : {-1.0f, 1.0f})                                // Toe lines, curving with the paw
-                drawStroke(rt, {{32 + side * 8.0f, 32}, {32 + side * 7.5f, 37}, {32 + side * 6.5f, 41}}, 3.5f, OUTLINE);
+                drawStroke(rt, {{32 + side * 8.0f, 32}, {32 + side * 7.5f, 37}, {32 + side * 6.5f, 41}}, 3.5f, c.toe);
         });
         setPart(paw, {(paw == PawLeft) ? -31.0f : 31.0f, 2.0f}, {32, 49});   // Same spot as on the old body art
     }
 
     // The underside of a front paw, toes up: shown while it's raised to the
     // face to groom (the front view would look back to front there)
-    render({64, 64}, m_padTexture, [](sf::RenderTarget& rt) {
-        drawEllipse(rt, {32, 34}, {24, 24}, FUR_LIGHT);
+    render({64, 64}, m_padTexture, [&](sf::RenderTarget& rt) {
+        drawEllipse(rt, {32, 34}, {24, 24}, c.light);
         drawEllipse(rt, {32, 41}, {11, 8.5f}, PINK, 0.0f);              // Main pad
         for (sf::Vector2f toe : {sf::Vector2f{19, 26}, sf::Vector2f{28, 20}, sf::Vector2f{37, 20}, sf::Vector2f{45, 26}})
             drawEllipse(rt, toe, {4.6f, 5.2f}, PINK, 0.0f);              // Toe beans
@@ -352,22 +427,23 @@ void CatRig::buildBuiltInCat() {
         const sf::Vector2u size{static_cast<unsigned>(w), static_cast<unsigned>(pivotY + pad)};
 
         render(size, m_parts[seg.part].outlineLayer.emplace(), [&](sf::RenderTarget& rt) {
-            taper(rt, pivot, joint, seg.wBottom + o, seg.wTop + o, OUTLINE);
+            taper(rt, pivot, joint, seg.wBottom + o, seg.wTop + o, c.line);
         });
         render(size, m_parts[seg.part].texture, [&](sf::RenderTarget& rt) {
-            taper(rt, pivot, joint, seg.wBottom, seg.wTop, FUR);
-            if (i == CREAM_START) {                   // Cream end, first half
+            taper(rt, pivot, joint, seg.wBottom, seg.wTop, c.tail);
+            if (!c.tailTip) {
+            } else if (i == CREAM_START) {                   // Cream end, first half
                 const float mid = (seg.wBottom + seg.wTop) / 2.0f;
-                taper(rt, (pivot + joint) * 0.5f, joint, mid, seg.wTop, FUR_LIGHT);
+                taper(rt, (pivot + joint) * 0.5f, joint, mid, seg.wTop, c.light);
             } else if (i > CREAM_START) {             // Cream end, second half
-                taper(rt, pivot, joint, seg.wBottom, seg.wTop, FUR_LIGHT);
+                taper(rt, pivot, joint, seg.wBottom, seg.wTop, c.light);
             }
         });
-        if (shape[i].stripe) {                        // Stripe across the middle, drawn over all the fills
+        if (shape[i].stripe && c.tailStripes) {                        // Stripe across the middle, drawn over all the fills
             render(size, m_parts[seg.part].detailLayer.emplace(), [&](sf::RenderTarget& rt) {
                 const float sw = (seg.wBottom + seg.wTop) / 4.0f - 4.0f;
                 const float sy = (jointY + pivotY) / 2.0f;
-                drawStroke(rt, {{cx - sw, sy}, {cx + sw, sy}}, 8.0f, STRIPE);
+                drawStroke(rt, {{cx - sw, sy}, {cx + sw, sy}}, 8.0f, c.stripe);
             });
         }
 
@@ -379,12 +455,15 @@ void CatRig::buildBuiltInCat() {
     }
 
     // Head: big and round (chibi), tabby stripes, blush, button nose, ω mouth
-    render({290, 250}, m_parts[Head].texture, [](sf::RenderTarget& rt) {
-        drawEllipse(rt, {145, 132}, {124, 100}, FUR);
-        drawStroke(rt, {{131, 46}, {135, 72}}, 9.0f, STRIPE);              // Forehead stripes
-        drawStroke(rt, {{145, 42}, {145, 76}}, 9.0f, STRIPE);
-        drawStroke(rt, {{159, 46}, {155, 72}}, 9.0f, STRIPE);
-        drawEllipse(rt, {145, 174}, {44, 28}, FUR_LIGHT, 0.0f);            // Muzzle
+    render({290, 250}, m_parts[Head].texture, [&](sf::RenderTarget& rt) {
+        drawEllipse(rt, {145, 132}, {124, 100}, c.head);
+        for (const Coat::Patch& p : c.headPatches) patch(rt, p, {145, 132}, sf::Vector2f{124, 100} - inset);
+        if (c.headStripes) {                                                 // Forehead stripes
+            drawStroke(rt, {{131, 46}, {135, 72}}, 9.0f, c.stripe);
+            drawStroke(rt, {{145, 42}, {145, 76}}, 9.0f, c.stripe);
+            drawStroke(rt, {{159, 46}, {155, 72}}, 9.0f, c.stripe);
+        }
+        if (c.muzzle) drawEllipse(rt, {145, 174}, {44, 28}, c.light, 0.0f);  // Muzzle
         drawEllipse(rt, {68, 166}, {25, 15}, BLUSH, 0.0f);                 // Blush
         drawEllipse(rt, {222, 166}, {25, 15}, BLUSH, 0.0f);
         drawEllipse(rt, {145, 161}, {12, 8}, PINK, 3.0f);                  // Nose
@@ -394,9 +473,9 @@ void CatRig::buildBuiltInCat() {
     // Mouth, in three pieces so it can move: the ω line on top; under it the
     // opening, stretched downward from its top edge to open the mouth any
     // amount (yawns, meows); and a tongue tip that pokes out below the ω
-    render({60, 30}, m_parts[Mouth].texture, [](sf::RenderTarget& rt) {
-        drawStroke(rt, arc({20, 8}, {10, 8}, 0.1f, PI - 0.1f), 4.5f, OUTLINE);
-        drawStroke(rt, arc({40, 8}, {10, 8}, 0.1f, PI - 0.1f), 4.5f, OUTLINE);
+    render({60, 30}, m_parts[Mouth].texture, [&](sf::RenderTarget& rt) {
+        drawStroke(rt, arc({20, 8}, {10, 8}, 0.1f, PI - 0.1f), 4.5f, c.mouth);
+        drawStroke(rt, arc({40, 8}, {10, 8}, 0.1f, PI - 0.1f), 4.5f, c.mouth);
     });
     setPart(Mouth, {145, 175}, {30, 8});
 
@@ -414,8 +493,8 @@ void CatRig::buildBuiltInCat() {
 
     // Whiskers: their own pieces, pivoting at the cheek so they can twitch.
     // Two gently curved whiskers per side, reaching a little past the face
-    auto whiskers = [](bool mirrored) {
-        return [mirrored](sf::RenderTarget& rt) {
+    auto whiskers = [&c](bool mirrored) {
+        return [mirrored, &c](sf::RenderTarget& rt) {
             auto curve = [mirrored](sf::Vector2f a, sf::Vector2f c, sf::Vector2f b) {
                 std::vector<sf::Vector2f> pts;
                 for (int i = 0; i <= 10; ++i) {
@@ -426,8 +505,8 @@ void CatRig::buildBuiltInCat() {
                 }
                 return pts;
             };
-            drawStroke(rt, curve({72, 20}, {42, 11}, {10, 10}), 3.5f, OUTLINE);
-            drawStroke(rt, curve({72, 30}, {42, 37}, {12, 42}), 3.5f, OUTLINE);
+            drawStroke(rt, curve({72, 20}, {42, 11}, {10, 10}), 3.5f, c.whisker);
+            drawStroke(rt, curve({72, 30}, {42, 37}, {12, 42}), 3.5f, c.whisker);
         };
     };
     render({80, 50}, m_parts[WhiskersLeft].texture, whiskers(false));
@@ -436,23 +515,24 @@ void CatRig::buildBuiltInCat() {
     setPart(WhiskersRight, {212, 172}, {6, 25});
 
     // Ears: rounded tips and softly curved sides, leaning outward, pivot at the base
-    auto ear = [](float lean) {
-        return [lean](sf::RenderTarget& rt) {
+    auto ear = [](float lean, sf::Color fur) {
+        return [lean, fur](sf::RenderTarget& rt) {
             // Soft rounded ear (outline drawn as the shape's edge), pink inside.
             // A wide base sunk into the head, so the ear grows out of it
-            drawConvex(rt, earShape({10, 112}, {110, 112}, {60 + lean, 9}, 16.0f, 6.0f), FUR, LINE);
+            drawConvex(rt, earShape({10, 112}, {110, 112}, {60 + lean, 9}, 16.0f, 6.0f), fur, LINE);
             drawConvex(rt, earShape({32, 112}, {88, 112}, {60 + lean * 0.8f, 32}, 11.0f, 3.0f), PINK);
         };
     };
     // Tilted outward along the head's curve, so each ear's outer edge
     // flows on from the side of the head
-    render({120, 120}, m_parts[EarLeft].texture, ear(-6.0f));
+    render({120, 120}, m_parts[EarLeft].texture, ear(-6.0f, c.earLeft));
     setPart(EarLeft, {74, 80}, {60, 100});
     m_parts[EarLeft].restRotation = -22.0f;
-    render({120, 120}, m_parts[EarRight].texture, ear(6.0f));
+    render({120, 120}, m_parts[EarRight].texture, ear(6.0f, c.earRight));
     setPart(EarRight, {216, 80}, {60, 100});
     m_parts[EarRight].restRotation = 22.0f;
 
+    const Coat& coat = c;   // (The eyes below use c for each eye's centre)
     // Eyes: big and sparkly. Whites, pupils (with two highlights), half and
     // closed variants share one 220x96 canvas so they line up exactly
     const sf::Vector2u eyesSize{220, 96};
@@ -481,15 +561,15 @@ void CatRig::buildBuiltInCat() {
             drawEllipse(rt, c + sf::Vector2f(-6, 8), {5, 5}, sf::Color::White, 0.0f);
         }
         eraseRect(rt, {0, 0}, {220, 50});                                    // Upper lids
-        for (sf::Vector2f c : {eyeL, eyeR}) {
-            drawStroke(rt, {c + sf::Vector2f(-33, 3), c + sf::Vector2f(33, 3)}, 6.0f, OUTLINE);
+        for (sf::Vector2f e : {eyeL, eyeR}) {
+            drawStroke(rt, {e + sf::Vector2f(-33, 3), e + sf::Vector2f(33, 3)}, 6.0f, coat.line);
         }
     });
     setPart(EyesHalf, eyesAttach, eyesPivot);
 
     render(eyesSize, m_parts[EyesClosed].texture, [&](sf::RenderTarget& rt) {
-        for (sf::Vector2f c : {eyeL, eyeR}) {
-            drawStroke(rt, arc(c + sf::Vector2f(0, -2), {24, 16}, 0.15f, PI - 0.15f), 6.5f, OUTLINE);
+        for (sf::Vector2f e : {eyeL, eyeR}) {
+            drawStroke(rt, arc(e + sf::Vector2f(0, -2), {24, 16}, 0.15f, PI - 0.15f), 6.5f, coat.eyeLine);
         }
     });
     setPart(EyesClosed, eyesAttach, eyesPivot);
@@ -506,11 +586,11 @@ void CatRig::buildBuiltInCat() {
             std::vector<sf::Vector2f> slit = upper;
             slit.insert(slit.end(), lower.begin(), lower.end());
             drawConvex(rt, slit, PUPIL);
-            drawStroke(rt, upper, 7.0f, OUTLINE);
-            drawStroke(rt, lower, 3.5f, OUTLINE);
+            drawStroke(rt, upper, 7.0f, coat.eyeLine);
+            drawStroke(rt, lower, 3.5f, coat.eyeLine);
             const sf::Vector2f corner = c + sf::Vector2f(out * 27.0f, 7.0f);
-            drawStroke(rt, {corner + sf::Vector2f(out * 5.0f, -3.0f), corner + sf::Vector2f(out * 12.0f, -7.0f)}, 3.0f, OUTLINE);
-            drawStroke(rt, {corner + sf::Vector2f(out * 5.0f, 2.0f), corner + sf::Vector2f(out * 12.0f, 4.5f)}, 3.0f, OUTLINE);
+            drawStroke(rt, {corner + sf::Vector2f(out * 5.0f, -3.0f), corner + sf::Vector2f(out * 12.0f, -7.0f)}, 3.0f, coat.eyeLine);
+            drawStroke(rt, {corner + sf::Vector2f(out * 5.0f, 2.0f), corner + sf::Vector2f(out * 12.0f, 4.5f)}, 3.0f, coat.eyeLine);
         }
     });
 
@@ -522,6 +602,7 @@ void CatRig::buildBuiltInCat() {
     setPart(Umbrella, {-150, 0}, {0, 0});   // Rooted on the ground, 150 px left of the cat's feet
     m_parts[Umbrella].parent = -1;
     m_parts[Umbrella].z = -1;
+    edgeColor = savedEdge;
 }
 
 // =============================================================================
@@ -1701,19 +1782,20 @@ void CatRig::drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base
     };
     // (Drawn from a joint out, it starts cut straight across: the whole tail,
     // drawn first behind, carries on under that end)
-    tube(from, 2.0f * LINE * 0.86f, OUTLINE, from <= 0.0f);
-    tube(from, 0.0f, FUR, from <= 0.0f);
-    tube(std::max(from, TAIL_CREAM_START), 0.0f, FUR_LIGHT, false);   // Cream end, cut straight across
+    tube(from, 2.0f * LINE * 0.86f, m_coat.line, from <= 0.0f);
+    tube(from, 0.0f, m_coat.tail, from <= 0.0f);
+    if (m_coat.tailTip) tube(std::max(from, TAIL_CREAM_START), 0.0f, m_coat.light, false);   // Cream end, cut straight across
 
     for (int i : TAIL_STRIPE_SEGMENTS) {               // Stripes: bands around the middle of their piece
+        if (!m_coat.tailStripes) break;
         if (i < from) continue;
         const float mid = i + 0.5f, half = 4.0f / std::hypot(joint[i + 1].x - joint[i].x, joint[i + 1].y - joint[i].y);
         sf::VertexArray band(sf::PrimitiveType::TriangleStrip);
         for (int s = 0; s <= 4; ++s) {
             const Sample p = at(mid - half + 2.0f * half * s / 4.0f);
             const float r = p.w / 2.0f - 2.0f;
-            band.append(sf::Vertex{p.p + p.n * r, STRIPE});
-            band.append(sf::Vertex{p.p - p.n * r, STRIPE});
+            band.append(sf::Vertex{p.p + p.n * r, m_coat.stripe});
+            band.append(sf::Vertex{p.p - p.n * r, m_coat.stripe});
         }
         target.draw(band, states);
     }
@@ -1954,8 +2036,8 @@ void CatRig::drawForeleg(sf::RenderTarget& target, const sf::Transform& base, in
         }
     };
     constexpr float FILL = 30.0f;
-    tube(FILL + 2.0f * LINE * 0.86f, OUTLINE);
-    tube(FILL, FUR);
+    tube(FILL + 2.0f * LINE * 0.86f, m_coat.line);
+    tube(FILL, m_coat.legs);
 }
 
 void CatRig::thunder() {
@@ -2027,8 +2109,8 @@ void CatRig::drawGroomPaw(sf::RenderTarget& target, const sf::Transform& base) c
             }
         };
         constexpr float FILL = 30.0f;
-        tube(FILL + 2.0f * LINE * 0.86f, OUTLINE);
-        tube(FILL, FUR);
+        tube(FILL + 2.0f * LINE * 0.86f, m_coat.line);
+        tube(FILL, m_coat.legs);
     }
     // Once it's up, the paw turns to show its pads, toes up toward the face;
     // lifting off and setting down it's still the ordinary front view

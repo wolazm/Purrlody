@@ -125,6 +125,8 @@ private:
     void updateDpiScales(bool keepCatBottom = false);   // keepCatBottom: a size change, the cat stays sitting where it is
     bool fitWindowToDpi(sf::RenderWindow& window, sf::Vector2f logicalSize, float& scale, bool keepBottom = false);
     void applySize();                                   // After the size setting changed: resize both windows and keep their spots
+    sf::Color clockEar(bool left) const;               // The clock sign's ears match the cat's (built-in art)
+    void applyCoat();                                   // After the coat setting changed: redraw the cat and the clock's ears
     void styleTextForScale(sf::Text& text, unsigned int baseSize, float outline, float scale);
     void refreshClockTextStyle();
     void cyclePomodoro();

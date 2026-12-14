@@ -147,6 +147,11 @@ Settings Settings::load(const fs::path& path) {
         else if (key == "music_notes")            parseBool(key, value, s.musicNotes);
         else if (key == "yarn_ball")              parseBool(key, value, s.yarnBall);
         else if (key == "hide_in_fullscreen")     parseBool(key, value, s.hideInFullscreen);
+        else if (key == "coat") {
+            const std::string v = toLower(value);
+            if (v == "tabby" || v == "black" || v == "calico" || v == "tuxedo") s.coat = v;
+            else warn(key, value);
+        }
         else if (key == "size") {
             const std::string v = toLower(value);
             if (v == "small" || v == "medium" || v == "large") s.size = (v == "small") ? 0 : (v == "large") ? 2 : 1;
@@ -214,6 +219,8 @@ bool Settings::save(const fs::path& path) const {
            "hide_in_fullscreen = " << (hideInFullscreen ? "true" : "false") << "\n"
            "# How big the cat and clock are: small, medium or large\n"
            "size = " << (size == 0 ? "small" : size == 2 ? "large" : "medium") << "\n"
+           "# The cat's coat: tabby (orange), black, calico or tuxedo\n"
+           "coat = " << coat << "\n"
            "# Minutes with no keyboard or mouse input before it curls up for a nap (0 = never)\n"
            "sleep_after_minutes = " << sleepAfterMinutes << "\n"
            "\n"
