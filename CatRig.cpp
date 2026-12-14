@@ -678,6 +678,37 @@ void CatRig::update(float dt, const Inputs& in) {
     const float rollAngle = m_rollSide * 24.0f * roll + roll * 2.0f * std::sin(m_time * 4.0f);   // Degrees, onto its side
     const float rollShift = -m_rollSide * ((m_rollSide > 0.0f) ? 46.0f : 38.0f) * roll;   // Art px it slides the other way, to stay in view (the tail needs more room)
 
+    // Grooming: now and then, when it's calm and nothing's going on, it
+    // raises a paw to its mouth and licks it a few times, then wipes it over
+    // its cheek and behind its ear, twice, eyes shut, and sets it down.
+    // Anything exciting (a pet, the mouse on it, prey) cuts it short
+    constexpr float GROOM_LICK = 0.55f, GROOM_WIPE = 1.9f, GROOM_DOWN = 3.7f, GROOM_SECONDS = 4.25f;
+    m_groomTimer -= dt;
+    const bool calm = sleep < 0.3f && !in.purring && m_attention < 0.3f && m_batSide < 0 && m_rollTime < 0.0f
+                   && m_hunt < 0.05f && m_pounceTime < 0.0f && m_happyWiggle < 0.0f && m_grumpyTime <= 0.0f;
+    if (m_groomTimer <= 0.0f) {
+        m_groomTimer = uniform(35.0f, 80.0f);
+        if (calm && m_groomTime < 0.0f && m_kneadTime <= 0.0f) {
+            m_groomTime = 0.0f;
+            m_groomSide = (uniform(0.0f, 1.0f) < 0.5f) ? 0 : 1;
+        }
+    }
+    float groomLick = 0.0f, groomWipe = 0.0f, groomTongue = 0.0f;
+    if (m_groomTime >= 0.0f) {
+        if ((in.purring || m_petTimer > 0.0f || m_hunt > 0.05f || m_batSide >= 0 || m_rollTime >= 0.0f) && m_groomTime < GROOM_DOWN)
+            m_groomTime = GROOM_DOWN;                     // Interrupted: paw back down
+        m_groomTime += dt;
+        const float g = m_groomTime;
+        const float up = smoothstep(g / 0.4f) * (1.0f - smoothstep((g - GROOM_DOWN) / 0.4f));
+        groomLick = up * (1.0f - smoothstep((g - GROOM_WIPE) / 0.25f));
+        groomWipe = up * smoothstep((g - GROOM_WIPE) / 0.25f);
+        if (g > GROOM_LICK && g < GROOM_WIPE)             // Three licks
+            groomTongue = std::max(0.0f, std::sin(2.0f * PI * (g - GROOM_LICK) / 0.45f));
+        if (g >= GROOM_SECONDS) m_groomTime = -1.0f;
+        m_kneadTime = std::min(m_kneadTime, 0.0f);
+    }
+    const float groomSide = (m_groomSide == 0) ? -1.0f : 1.0f;
+
     // Yawns: now and then while dozing off, and on waking (with the stretch).
     // Open wide, hold, close; eyes shut, head lifts, ears go back a little
     m_yawnTimer -= dt;
@@ -841,11 +872,12 @@ void CatRig::update(float dt, const Inputs& in) {
                            + 4.0f * m_content;   // Leans into it, purring
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
-    m_headBob.update(12.0f * sleep + 6.0f * crouch + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
+    m_headBob.update(12.0f * sleep + 6.0f * crouch + groomLick * (5.0f + 3.0f * groomTongue) + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
                      - 4.0f * std::clamp(in.voice, 0.0f, 1.0f),   // Chin lifts as it meows
                      160.0f, 10.0f, dt);
     // The groove goes on top, in time (not through the springs, which would lag it)
-    m_pose[Head].rotation = m_headTilt.value + grooveSway + m_rollSide * 8.0f * roll;   // Lying on its side, the cheek goes further down
+    m_pose[Head].rotation = m_headTilt.value + grooveSway + m_rollSide * 8.0f * roll   // Lying on its side, the cheek goes further down
+                          + groomSide * (5.0f * groomLick + 13.0f * groomWipe);         // Grooming: leans into the paw
     m_pose[Head].offset   = {m_headSide.value + 0.6f * grooveSway,
                              std::clamp(m_headBob.value + grooveBob, -12.0f, 22.0f)};
 
@@ -942,6 +974,37 @@ void CatRig::update(float dt, const Inputs& in) {
             pose.rotation += rollAngle - outward * 18.0f * roll;
         }
         if (lift < 0.0f) pose.scale = {1.0f - 0.03f * lift, 1.0f + 0.05f * lift};   // Pressing down squishes it
+        if (e == m_groomSide) {
+            // Grooming paw: up to just under the mouth to be licked, then wiping
+            // from behind the ear down over the cheek; spots on the head, so the
+            // paw stays with it as it tilts and bobs
+            sf::Vector2f target{0.0f, 0.0f};
+            if (m_groomTime >= 0.0f && m_groomTime < GROOM_DOWN) {
+                const sf::Transform head = worldTransform(Head);
+                const float s = groomSide;
+                const sf::Vector2f lickSpot = head.transformPoint({145.0f + s * 18.0f, 208.0f});
+                sf::Vector2f spot = lickSpot;
+                if (m_groomTime >= GROOM_WIPE) {
+                    const float w = std::fmod((m_groomTime - GROOM_WIPE) / ((GROOM_DOWN - GROOM_WIPE) / 2.0f), 1.0f);
+                    const sf::Vector2f ear{145.0f + s * 98.0f, 82.0f}, cheek{145.0f + s * 48.0f, 172.0f};
+                    sf::Vector2f p;
+                    if (w < 0.38f) {                         // Back up behind the ear
+                        const float u = smoothstep(w / 0.38f);
+                        p = cheek + (ear - cheek) * u + sf::Vector2f{s * 22.0f * std::sin(PI * u), 0.0f};
+                    } else {                                 // ...and down over the cheek, pressing in
+                        const float u = smoothstep((w - 0.38f) / 0.62f);
+                        p = ear + (cheek - ear) * u - sf::Vector2f{s * 14.0f * std::sin(PI * u), 0.0f};
+                    }
+                    spot = head.transformPoint(p);
+                }
+                target = spot - pawRestCentre(e);
+            }
+            m_groomX.update(target.x, 230.0f, 22.0f, dt);
+            m_groomY.update(target.y, 230.0f, 22.0f, dt);
+            const float raised = std::min(1.0f, std::hypot(m_groomX.value, m_groomY.value) / 60.0f);
+            pose.offset   += sf::Vector2f{m_groomX.value, m_groomY.value};
+            pose.rotation += -groomSide * 25.0f * raised;      // Pads turned in toward the face
+        }
         if (m_batSide == e) {   // Swiping: up and out, the toes turned toward the note
             pose.offset   += m_batPaw;
             pose.rotation += outward * 22.0f * batOut;
@@ -1112,6 +1175,8 @@ void CatRig::update(float dt, const Inputs& in) {
     }
     // Meowing: the mouth follows the sound, opening on the loud part
     const float voice = std::clamp(in.voice, 0.0f, 1.0f);
+    tongueTarget = std::max(tongueTarget, groomTongue);   // Licking its paw
+    lickOpen     = std::max(lickOpen, 0.15f * groomTongue);
     m_mouth.update(std::max(yawn + lickOpen, 0.8f * voice), 200.0f, 18.0f, dt);
     m_tongue.update(tongueTarget, 260.0f, 22.0f, dt);
     const float open   = std::clamp(m_mouth.value, 0.0f, 1.1f);
@@ -1153,7 +1218,7 @@ void CatRig::update(float dt, const Inputs& in) {
         if (p >= 1.45f) m_slowBlinkPhase = -1.0f;
     }
 
-    if (sleep > 0.65f || yawn > 0.4f || m_bliss > 0.8f || m_happyWiggle >= 0.0f || roll > 0.5f) eyes = Closed;   // (squeezed shut, happy)
+    if (sleep > 0.65f || yawn > 0.4f || m_bliss > 0.8f || m_happyWiggle >= 0.0f || roll > 0.5f || groomWipe > 0.5f || groomLick > 0.5f) eyes = Closed;   // (squeezed shut, happy)
     else if (grumpy > 0.3f) eyes = Half;   // Narrowed, unimpressed
     else if (m_bliss > 0.6f) eyes = Half;   // A moment on the way shut (or open), like a slow blink
     else if (sleep > 0.3f) eyes = Half;
@@ -1509,6 +1574,8 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         // so it has no seams or corners where the pieces meet
         if (part == Umbrella && m_builtIn) { drawBuiltInLeaf(target, base); continue; }
         if (part == Body && m_builtIn) drawBatLeg(target, base);   // A swiping foreleg comes out from behind the body
+        if ((part == PawLeft || part == PawRight) && m_builtIn && (part == PawLeft ? 0 : 1) == m_groomSide
+            && std::hypot(m_groomX.value, m_groomY.value) > 1.0f) continue;   // Grooming: drawn last, over the face
         if (layered && m_builtIn) {
             if (!outlinesDrawn) { drawBuiltInTail(target, base); outlinesDrawn = detailsDrawn = true; }
             continue;
@@ -1535,6 +1602,7 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         target.draw(sf::Sprite(m_parts[part].texture), states);
     }
     if (outlinesDrawn && !detailsDrawn) drawLayers(&PartDef::detailLayer);
+    if (m_builtIn && std::hypot(m_groomX.value, m_groomY.value) > 1.0f) drawGroomPaw(target, base);   // In front of the face
 }
 
 std::optional<float> CatRig::rainSurfaceY(float x) const {
@@ -1658,4 +1726,45 @@ bool CatRig::isOver(sf::Vector2f point) const {
             return true;
     }
     return false;
+}
+
+// The grooming paw, raised in front of the chest to the face: its foreleg
+// rises from where the paw sits on the ground, then the paw; while it licks,
+// the tongue shows over the paw
+void CatRig::drawGroomPaw(sf::RenderTarget& target, const sf::Transform& base) const {
+    const Part paw = (m_groomSide == 0) ? PawLeft : PawRight;
+    const sf::RenderStates states(base);
+    // From the elbow, on the chest at that side
+    const float side = (m_groomSide == 0) ? -1.0f : 1.0f;
+    const sf::Vector2f from = worldTransform(Body).transformPoint({115.0f + side * 46.0f, 132.0f});
+    const sf::Vector2f to   = worldTransform(paw).transformPoint({32.0f, 28.0f});
+    sf::Vector2f along = to - from;
+    const float len = std::hypot(along.x, along.y);
+    if (len > 8.0f) {
+        along /= len;
+        auto tube = [&](float width, sf::Color color) {
+            sf::RectangleShape leg({len, width});
+            leg.setOrigin({0.0f, width / 2});
+            leg.setPosition(from);
+            leg.setRotation(sf::radians(std::atan2(along.y, along.x)));
+            leg.setFillColor(color);
+            target.draw(leg, states);
+            for (sf::Vector2f end : {from, to}) {
+                sf::CircleShape cap(width / 2);
+                cap.setOrigin({width / 2, width / 2});
+                cap.setPosition(end);
+                cap.setFillColor(color);
+                target.draw(cap, states);
+            }
+        };
+        constexpr float FILL = 30.0f;
+        tube(FILL + 2.0f * LINE * 0.86f, OUTLINE);
+        tube(FILL, FUR);
+    }
+    sf::RenderStates pawStates(base * worldTransform(paw));
+    target.draw(sf::Sprite(m_parts[paw].texture), pawStates);
+    if (m_pose[Tongue].visible && m_parts[Tongue].loaded) {
+        sf::RenderStates tongueStates(base * worldTransform(Tongue));
+        target.draw(sf::Sprite(m_parts[Tongue].texture), tongueStates);
+    }
 }

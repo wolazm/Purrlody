@@ -91,7 +91,7 @@ public:
     // Still in the middle of something that moves on its own (a swipe, a pounce, big pupils)
     bool busy() const {
         return m_batSide >= 0 || m_pounceTime >= 0.0f || m_dilate > 0.01f || m_hunt > 0.01f ||
-               m_rollTime >= 0.0f || m_happyWiggle >= 0.0f || m_grumpyTime > 0.0f;
+               m_rollTime >= 0.0f || m_happyWiggle >= 0.0f || m_grumpyTime > 0.0f || m_groomTime >= 0.0f;
     }
     bool bat(sf::Vector2f target);
     std::optional<std::pair<sf::Vector2f, float>> batStrike() const;
@@ -234,6 +234,12 @@ private:
     float  m_blepTimer  = 40.0f;       // Until the tongue next pokes out
     float  m_blepTime   = -1.0f;       // Seconds left with the tongue out, -1 = none
     float  m_lickTime   = -1.0f;       // Seconds into a quick lick, -1 = none
+    float  m_groomTimer = 45.0f;       // Until it next grooms (licks a paw, wipes its face)
+    float  m_groomTime  = -1.0f;       // Seconds into grooming, <0 = none
+    int    m_groomSide  = 0;           // Paw it grooms with (0 left, 1 right)
+    Spring m_groomX, m_groomY;         // That paw's offset from its resting spot, art px
+    bool   groomingPaw(int side) const { return m_groomTime >= 0.0f && m_groomSide == side; }
+    void   drawGroomPaw(sf::RenderTarget& target, const sf::Transform& base) const;
     Spring m_bodyLean;                 // Degrees, around the feet
     Spring m_pawLift[2];               // Front paws, art px off the ground (- = pressing down)
     Spring m_pawSlide[2];              // Front paws, art px sideways from their spot
