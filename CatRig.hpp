@@ -264,6 +264,8 @@ private:
     sf::Vector2f m_batReach;           // Where the swipe goes, from the paw's resting centre (art px)
     sf::Vector2f m_batPaw;             // Paw's offset from rest right now (art px)
     sf::Texture  m_padTexture;         // Built-in paw seen from underneath (pads), for grooming
+    sf::Texture  m_squintTexture;      // Built-in eyes squeezed narrow (into the wind), drawn in place of the half-closed eyes
+    bool         m_squinting = false;
     sf::Vector2f pawRestCentre(int side) const;
     void drawBatLeg(sf::RenderTarget& target, const sf::Transform& base) const;
     Spring m_earLeft, m_earRight;      // Degrees

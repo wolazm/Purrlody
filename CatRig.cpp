@@ -482,6 +482,26 @@ void CatRig::buildBuiltInCat() {
     });
     setPart(EyesClosed, eyesAttach, eyesPivot);
 
+    // Squinting (into the wind): each eye squeezed to a thin slit, the upper
+    // lid pressed down heavy and curved, the lower lid pushed up by the
+    // cheek, and little crinkles fanning out from the outer corners
+    render(eyesSize, m_squintTexture, [&](sf::RenderTarget& rt) {
+        for (int e = 0; e < 2; ++e) {
+            const sf::Vector2f c = (e == 0) ? eyeL : eyeR;
+            const float out = (e == 0) ? -1.0f : 1.0f;   // Toward the outer corner
+            const std::vector<sf::Vector2f> upper = arc(c + sf::Vector2f(0, 7), {26, 7}, PI, 2.0f * PI, 14);
+            const std::vector<sf::Vector2f> lower = arc(c + sf::Vector2f(0, 7), {26, 2.5f}, 0.0f, PI, 12);
+            std::vector<sf::Vector2f> slit = upper;
+            slit.insert(slit.end(), lower.begin(), lower.end());
+            drawConvex(rt, slit, PUPIL);
+            drawStroke(rt, upper, 7.0f, OUTLINE);
+            drawStroke(rt, lower, 3.5f, OUTLINE);
+            const sf::Vector2f corner = c + sf::Vector2f(out * 27.0f, 7.0f);
+            drawStroke(rt, {corner + sf::Vector2f(out * 5.0f, -3.0f), corner + sf::Vector2f(out * 12.0f, -7.0f)}, 3.0f, OUTLINE);
+            drawStroke(rt, {corner + sf::Vector2f(out * 5.0f, 2.0f), corner + sf::Vector2f(out * 12.0f, 4.5f)}, 3.0f, OUTLINE);
+        }
+    });
+
     // The "umbrella" of the built-in cat is a plant rooted in the ground at
     // the cat's left: a stem grows up past its head into one big leaf that
     // arches over it. It bends and flutters, so it's drawn fresh every frame
@@ -1249,8 +1269,9 @@ void CatRig::update(float dt, const Inputs& in) {
         if (p >= 1.45f) m_slowBlinkPhase = -1.0f;
     }
 
+    bool squinting = false;
     if (sleep > 0.65f || yawn > 0.4f || m_bliss > 0.8f || m_happyWiggle >= 0.0f || roll > 0.5f || groomWipe > 0.5f || groomLick > 0.5f) eyes = Closed;   // (squeezed shut, happy)
-    else if (m_windSquint > 0.5f) eyes = Half;   // Squinting into the wind
+    else if (m_windSquint > 0.5f) { eyes = Half; squinting = true; }   // Squinting into the wind (its own art)
     else if (grumpy > 0.3f) eyes = Half;   // Narrowed, unimpressed
     else if (m_bliss > 0.6f) eyes = Half;   // A moment on the way shut (or open), like a slow blink
     else if (sleep > 0.3f) eyes = Half;
@@ -1261,6 +1282,7 @@ void CatRig::update(float dt, const Inputs& in) {
     m_pose[Pupils].visible     = eyes == Open;
     m_pose[EyesHalf].visible   = eyes == Half;
     m_pose[EyesClosed].visible = eyes == Closed;
+    m_squinting = squinting && eyes == Half && m_squintTexture.getSize().x > 0;
 
     // Pupils: look where the cat is glancing, or at the cursor (or the note it's watching) while it holds
     // their attention. They move faster than the head, so the eyes lead a turn
@@ -1615,6 +1637,11 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         if (layered && !outlinesDrawn) { drawLayers(&PartDef::outlineLayer); outlinesDrawn = true; }
         if (!layered && outlinesDrawn && !detailsDrawn) { drawLayers(&PartDef::detailLayer); detailsDrawn = true; }
 
+        if (part == EyesHalf && m_squinting) {   // Squinting: its own narrow eyes in place of the half-closed ones
+            states.transform = base * worldTransform(part);
+            target.draw(sf::Sprite(m_squintTexture), states);
+            continue;
+        }
         // Excited pupils grow, each around its own centre (the picture holds both)
         if (part == Pupils && m_builtIn && m_dilate > 0.01f) {
             const sf::Vector2u size = m_parts[Pupils].texture.getSize();
