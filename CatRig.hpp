@@ -174,6 +174,9 @@ private:
     float m_petTimer      = 0.0f;      // Happy closed eyes after a pet
     float m_bliss         = 0.0f;      // 0..1 how blissed out it is while purring
     float m_purringFor    = 0.0f;      // Seconds it has been purring
+    float m_content       = 0.0f;      // 0..1 relaxed posture (tilt, ears) for the whole purr
+    float m_blissTimer    = 0.0f;      // Until the eyes next drift shut or open while purring
+    bool  m_blissClosed   = false;     // In a closed-eyes stretch of the purr
     float m_energy        = 0.0f;      // Music energy, eased so changes blend in
     float m_sleepAmount   = 0.0f;      // Eases 0 (awake) .. 1 (asleep)
     sf::Vector2f m_microFlick;         // Tiny gaze offset while holding a look, art px

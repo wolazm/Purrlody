@@ -486,10 +486,24 @@ void CatRig::update(float dt, const Inputs& in) {
 
     m_petTimer = std::max(0.0f, m_petTimer - dt);
 
-    // Purring: after a moment it melts into it (eyes close happily, head
-    // tilts, ears relax); it comes back quicker when the purring stops
-    m_purringFor = in.purring ? m_purringFor + dt : 0.0f;
-    m_bliss = approach(m_bliss, (m_purringFor > 0.25f && sleep < 0.65f) ? 1.0f : 0.0f, in.purring ? 2.2f : 5.0f, dt);
+    // Purring: head tilts and ears relax for the whole purr, but the eyes
+    // don't stay shut: they drift closed for a few seconds, open again to
+    // gaze at you (often with a slow blink), and so on
+    if (in.purring) {
+        if (m_purringFor <= 0.0f) { m_blissClosed = false; m_blissTimer = uniform(0.4f, 1.5f); }
+        m_purringFor += dt;
+        m_blissTimer -= dt;
+        if (m_blissTimer <= 0.0f) {
+            m_blissClosed = !m_blissClosed;
+            m_blissTimer = m_blissClosed ? uniform(2.5f, 6.0f) : uniform(1.5f, 4.0f);
+            if (!m_blissClosed && uniform(0.0f, 1.0f) < 0.4f) m_slowBlinkTimer = uniform(0.6f, 1.5f);
+        }
+    } else {
+        m_purringFor = 0.0f;
+        m_blissClosed = false;
+    }
+    m_content = approach(m_content, in.purring ? 1.0f : 0.0f, in.purring ? 2.2f : 4.0f, dt);
+    m_bliss = approach(m_bliss, (in.purring && m_blissClosed && sleep < 0.65f) ? 1.0f : 0.0f, m_blissClosed ? 1.6f : 3.0f, dt);
 
     // Yawns: now and then while dozing off, and on waking (with the stretch).
     // Open wide, hold, close; eyes shut, head lifts, ears go back a little
@@ -648,7 +662,7 @@ void CatRig::update(float dt, const Inputs& in) {
     const float tiltTarget = awake * (6.0f * look.x + curious)
                            + sleep * 8.0f
                            + (m_petTimer > 0.0f ? 6.0f : 0.0f)
-                           + 4.0f * m_bliss;   // Leans into it, purring
+                           + 4.0f * m_content;   // Leans into it, purring
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
     m_headBob.update(12.0f * sleep + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
@@ -808,7 +822,7 @@ void CatRig::update(float dt, const Inputs& in) {
     }
 
     const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention) + 6.0f * yawn
-                        + 5.0f * m_bliss;   // Relaxed, a little out to the sides
+                        + 5.0f * m_content;   // Relaxed, a little out to the sides
     const float headDrag = -0.05f * m_headTilt.velocity;   // Ears trail quick head turns
     for (int e = 0; e < 2; ++e) {
         m_earListenTimer[e] -= dt;
