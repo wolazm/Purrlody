@@ -66,8 +66,10 @@ public:
         sf::Color line;                                        // Outlines
         sf::Color eyeLine, whisker, mouth, toe;                // Lines drawn over the fur (light ones on dark fur)
         std::vector<Patch> bodyPatches, headPatches;
+        bool      bodyStripes = false;                         // Tabby stripes down its sides
+        sf::Color eyes = sf::Color::White;                     // Colour of the eyes around the pupils
     };
-    // tabby (orange, the default), black, calico or tuxedo
+    // tabby (orange, the default), black, calico, tuxedo or torbie (brown tabby with ginger patches)
     static Coat coatNamed(const std::string& name);
     // Changes the built-in cat's coat, redrawing it (custom art keeps its own)
     void setCoat(const Coat& coat);

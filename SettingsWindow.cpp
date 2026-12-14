@@ -354,7 +354,7 @@ namespace {
         addCombo(IDC_CAT_SIZE, LABEL_X + 336, row - 2, 96, {L"Small", L"Medium", L"Large"});
         row += 28;
         addLabel(L"Coat:", LABEL_X, row, 40);
-        addCombo(IDC_COAT, LABEL_X + 44, row - 2, 110, {L"Tabby", L"Black", L"Calico", L"Tuxedo"});
+        addCombo(IDC_COAT, LABEL_X + 44, row - 2, 110, {L"Tabby", L"Black", L"Calico", L"Tuxedo", L"Torbie"});
         y += GROUP_TOP + 5 * 28 + 6 + 12;
 
         // Buttons ----------------------------------------------------------
@@ -395,9 +395,9 @@ namespace {
         CheckDlgButton(g.hwnd, IDC_HIDE_FULLSCREEN, s.hideInFullscreen ? BST_CHECKED : BST_UNCHECKED);
         SendMessageW(item(IDC_CAT_SIZE), CB_SETCURSEL, std::clamp(s.size, 0, 2), 0);
         {
-            static const char* COATS[] = {"tabby", "black", "calico", "tuxedo"};
+            static const char* COATS[] = {"tabby", "black", "calico", "tuxedo", "torbie"};
             int coat = 0;
-            for (int i = 0; i < 4; ++i) if (s.coat == COATS[i]) coat = i;
+            for (int i = 0; i < 5; ++i) if (s.coat == COATS[i]) coat = i;
             SendMessageW(item(IDC_COAT), CB_SETCURSEL, coat, 0);
         }
         CheckDlgButton(g.hwnd, IDC_START_WITH_WINDOWS,
@@ -503,8 +503,8 @@ namespace {
         s.hideInFullscreen     = IsDlgButtonChecked(g.hwnd, IDC_HIDE_FULLSCREEN) == BST_CHECKED;
         s.size                 = std::clamp(static_cast<int>(SendMessageW(item(IDC_CAT_SIZE), CB_GETCURSEL, 0, 0)), 0, 2);
         {
-            static const char* COATS[] = {"tabby", "black", "calico", "tuxedo"};
-            s.coat = COATS[std::clamp(static_cast<int>(SendMessageW(item(IDC_COAT), CB_GETCURSEL, 0, 0)), 0, 3)];
+            static const char* COATS[] = {"tabby", "black", "calico", "tuxedo", "torbie"};
+            s.coat = COATS[std::clamp(static_cast<int>(SendMessageW(item(IDC_COAT), CB_GETCURSEL, 0, 0)), 0, 4)];
         }
         s.sleepAfterMinutes    = sleepAfter;
 

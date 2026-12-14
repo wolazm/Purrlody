@@ -179,6 +179,19 @@ CatRig::Coat CatRig::coatNamed(const std::string& name) {
         c.line = c.eyeLine = c.whisker = c.mouth = c.toe = OUTLINE;
         c.bodyPatches = {{{46, 98}, {40, 48}, orange}, {{186, 90}, {36, 42}, black}};
         c.headPatches = {{{84, 66}, {64, 42}, orange}, {{212, 72}, {50, 40}, black}};
+    } else if (name == "torbie") {   // A brown tabby with ginger patches, white bib and socks, green eyes
+        const sf::Color brown{142, 121, 101}, ginger{228, 152, 94};
+        c.body = c.head = c.earLeft = c.earRight = c.tail = c.legs = brown;
+        c.light = white;
+        c.tailTip = false;
+        c.stripe = {70, 55, 46};
+        c.headStripes = c.tailStripes = c.bodyStripes = true;
+        c.line = c.mouth = c.toe = OUTLINE;
+        c.eyeLine = {44, 32, 30};
+        c.whisker = {244, 240, 234};
+        c.eyes = {184, 206, 128};
+        c.bodyPatches = {{{180, 70}, {34, 26}, ginger}, {{50, 140}, {26, 20}, ginger}};
+        c.headPatches = {{{214, 150}, {58, 50}, ginger}, {{80, 170}, {30, 22}, ginger}};
     } else {   // Tabby
         c.body = c.head = c.earLeft = c.earRight = c.tail = c.legs = FUR;
         c.light = FUR_LIGHT;
@@ -352,6 +365,13 @@ void CatRig::buildBuiltInCat() {
     render({230, 206}, m_parts[Body].texture, [&](sf::RenderTarget& rt) {
         drawEllipse(rt, {115, 108}, {92, 78}, c.body);
         for (const Coat::Patch& p : c.bodyPatches) patch(rt, p, {115, 108}, sf::Vector2f{92, 78} - inset);
+        if (c.bodyStripes) {                                              // Tabby stripes curving down its sides
+            for (float side : {-1.0f, 1.0f})
+                for (float y : {78.0f, 104.0f, 130.0f}) {
+                    const float x = 115.0f + side * 74.0f;
+                    drawStroke(rt, {{x, y}, {x - side * 14.0f, y + 4.0f}, {x - side * 26.0f, y + 11.0f}}, 9.0f, c.stripe);
+                }
+        }
         if (c.chest) drawEllipse(rt, {115, 124}, {50, 58}, c.light, 0.0f);   // Chest
     });
     setPart(Body, {0, 0}, {115, 200});
@@ -540,7 +560,7 @@ void CatRig::buildBuiltInCat() {
     const sf::Vector2f eyeL{58, 48}, eyeR{162, 48};
 
     render(eyesSize, m_parts[Eyes].texture, [&](sf::RenderTarget& rt) {
-        for (sf::Vector2f c : {eyeL, eyeR}) drawEllipse(rt, c, {31, 36}, sf::Color::White, 5.5f);
+        for (sf::Vector2f c : {eyeL, eyeR}) drawEllipse(rt, c, {31, 36}, coat.eyes, 5.5f);
     });
     setPart(Eyes, eyesAttach, eyesPivot);
 
@@ -556,7 +576,7 @@ void CatRig::buildBuiltInCat() {
 
     render(eyesSize, m_parts[EyesHalf].texture, [&](sf::RenderTarget& rt) {
         for (sf::Vector2f c : {eyeL, eyeR}) {
-            drawEllipse(rt, c + sf::Vector2f(0, 6), {31, 28}, sf::Color::White, 5.5f);
+            drawEllipse(rt, c + sf::Vector2f(0, 6), {31, 28}, coat.eyes, 5.5f);
             drawEllipse(rt, c + sf::Vector2f(0, 12), {18, 18}, PUPIL, 0.0f);
             drawEllipse(rt, c + sf::Vector2f(-6, 8), {5, 5}, sf::Color::White, 0.0f);
         }
