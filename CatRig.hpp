@@ -208,6 +208,7 @@ private:
     float  m_kneadTimer     = 50.0f;   // Until it next kneads on its own
     float  m_kneadTime      = -1.0f;   // Seconds of kneading left, <= 0 = none
     float  m_kneadPhase     = 0.0f;
+    float  m_kneadRest      = 0.0f;    // While purring: until the next bout of kneading may start
     Spring m_earLeft, m_earRight;      // Degrees
     std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
     Spring m_umbrellaSway;             // Degrees (built-in leaf plant: how far the stem bends)

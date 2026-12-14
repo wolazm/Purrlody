@@ -505,7 +505,16 @@ void CatRig::update(float dt, const Inputs& in) {
             m_blissTimer = m_blissClosed ? uniform(2.5f, 6.0f) : uniform(1.5f, 4.0f);
             if (!m_blissClosed && uniform(0.0f, 1.0f) < 0.4f) m_slowBlinkTimer = uniform(0.6f, 1.5f);
         }
+        // Kneads while it purrs ("making biscuits"), in bouts of a few
+        // seconds with short rests between, eyes open or shut
+        m_kneadRest -= dt;
+        if (m_purringFor > 0.6f && m_kneadTime <= 0.0f && m_kneadRest <= 0.0f && sleep < 0.5f) {
+            m_kneadTime = uniform(3.0f, 7.0f);
+            m_kneadRest = m_kneadTime + uniform(0.8f, 2.5f);
+        }
     } else {
+        if (m_purringFor > 0.0f) m_kneadTime = std::min(m_kneadTime, 0.4f);   // Settles its paws when you leave
+        m_kneadRest = 0.0f;
         m_purringFor = 0.0f;
         m_blissClosed = false;
         m_blissTimer = std::max(0.0f, m_blissTimer - dt);   // A pet just before the purr still keeps them open
@@ -700,7 +709,7 @@ void CatRig::update(float dt, const Inputs& in) {
     // Front paws stand on the ground on their own, so they stay put while the
     // body breathes, and move a little:
     //  - kneading ("making biscuits"): pressing left, right, left... after a
-    //    pet, and now and then when it's content
+    //    pet, in bouts while it purrs, and now and then when it's content
     //  - tapping along to music, alternating paws on the beat
     //  - now and then lifting one to set it down a little differently, often
     //    just after shifting its weight
@@ -714,7 +723,7 @@ void CatRig::update(float dt, const Inputs& in) {
     float knead = 0.0f;
     if (m_kneadTime > 0.0f) {
         m_kneadTime -= dt;
-        m_kneadPhase += dt * 1.8f;   // Presses per second, per paw
+        m_kneadPhase += dt * (1.7f + 0.2f * std::sin(m_time * 0.9f));   // Presses per second, per paw; the rhythm drifts a little
         knead = std::clamp(m_kneadTime / 0.4f, 0.0f, 1.0f) * awake;   // Eases off at the end
     }
     if (in.beat && energy > 0.3f && awake > 0.5f) {
