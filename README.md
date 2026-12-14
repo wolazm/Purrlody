@@ -222,7 +222,7 @@ The cat reacts to **any** audio playing on your PC, whichever source is selected
 * **Left Click + Drag**: Drag the cat or the clock window anywhere across your screens. The clock follows the cat as you drag it, keeping the same distance; drag the clock by itself to change that distance. Positions are remembered.
 * **Click the Cat**: It squishes, meows, and blooms flower particles.
 * **Hover Over the Cat**: Shows a small media control bar over its head (Previous, Play/Pause, Next).
-* **Click the Clock's Chalkboard**: Toggle Pomodoro Timer modes:
+* **Double-Click the Clock's Chalkboard**: Toggle Pomodoro Timer modes (a single click or a drag only moves the clock):
   * **Mode 1**: Real-time Digital Clock (`hh:mm AM/PM`)
   * **Mode 2**: Focus Timer (`FOCUS 25:00`, length set by `focus_minutes`)
   * **Mode 3**: Break Timer (`REST 05:00`, length set by `break_minutes`)

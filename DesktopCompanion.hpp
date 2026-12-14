@@ -293,6 +293,10 @@ private:
     bool                        m_fsHideCat   = false;
     bool                        m_fsHideClock = false;
     float                       m_fsTimer     = 0.0f;     // Until the next check
+    // Double-clicking the clock's chalkboard switches the Pomodoro mode (a single press only drags it)
+    bool                        m_clockClickArmed = false;   // One click on it so far
+    unsigned long               m_clockClickTime  = 0;       // When (GetTickCount)
+    sf::Vector2i                m_clockClickPoint;           // Where, screen pixels
     std::vector<Sparkle>     m_sparkles;
     std::vector<RainDrop>       m_raindrops;
     std::vector<RainSplash>     m_splashes;

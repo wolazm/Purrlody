@@ -2588,12 +2588,30 @@ void DesktopCompanion::processEvents() {
                     // Event positions are physical pixels; the scene is laid out in logical units
                     const sf::Vector2f clickPos = m_clockWindow.mapPixelToCoords(mousePressed->position);
 
-                    // Cycle Pomodoro state on a click on the chalkboard
+                    // A double-click on the chalkboard switches the Pomodoro mode; a
+                    // single press just picks the clock up (so dragging it never does)
                     if (m_clockTextArea.contains(clickPos)) {
-                        cyclePomodoro();
+                        POINT cursor{};
+                        GetCursorPos(&cursor);
+                        const unsigned long now = GetTickCount();
+                        const bool second = m_clockClickArmed && now - m_clockClickTime <= GetDoubleClickTime() &&
+                                            std::abs(cursor.x - m_clockClickPoint.x) <= GetSystemMetrics(SM_CXDOUBLECLK) &&
+                                            std::abs(cursor.y - m_clockClickPoint.y) <= GetSystemMetrics(SM_CYDOUBLECLK);
+                        if (second) {
+                            cyclePomodoro();
+                            m_clockClickArmed = false;
+                        } else {
+                            m_clockClickArmed = true;
+                            m_clockClickTime  = now;
+                            m_clockClickPoint = {cursor.x, cursor.y};
+                        }
+                    } else {
+                        m_clockClickArmed = false;
                     }
 
+                    const sf::Vector2i before = m_clockWindow.getPosition();
                     dragWindow(m_clockWindow, m_settings.clockPosition);
+                    if (m_clockWindow.getPosition() != before) m_clockClickArmed = false;   // That was a drag, not a click
                 }
             }
         }
