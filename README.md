@@ -181,6 +181,7 @@ Purrlody adds an icon to the notification area (it may be under the **^** overfl
 * **Play / Pause**, **Next track**, **Previous track** (with their hotkeys shown)
 * **Music source** → System or Local playlist
 * **Show cat** / **Show clock**: hide either window without quitting
+* **Always on top**: keep the cat and clock above other windows (on by default), or uncheck it to let them sit among your windows like any other app
 * **Reset window positions**: move the cat back to the bottom-right corner and the clock to just above it
 * **Start with Windows**: launch automatically when you sign in
 * **Settings...**: opens the settings window (see [Settings](#settings-settingsini))
@@ -248,6 +249,7 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 | `[hotkeys]` | `play_pause`, `next`, `previous`, `toggle_source` | `P`, `N`, `B`, `M` | `Ctrl+Alt+<letter or digit>`, or `none` |
 | `[pomodoro]` | `focus_minutes`, `break_minutes` | `25`, `5` | Timer lengths |
 | `[windows]` | `show_cat`, `show_clock` | `true` | Window visibility (also set from the tray) |
+| `[windows]` | `always_on_top` | `true` | Keep the cat and clock above other windows (also set from the tray and the settings window) |
 | | `cat_position`, `clock_position` | *(empty)* | `x, y`; saved automatically when you drag. Empty = default spot (the cat at the bottom-right corner, the clock just above the cat). A position on a disconnected monitor falls back to the default. |
 
 ### Weather API Key

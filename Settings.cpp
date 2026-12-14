@@ -151,6 +151,7 @@ Settings Settings::load(const fs::path& path) {
         else if (key == "break_minutes")          parseInt(key, value, 1, 120, s.breakMinutes);
         else if (key == "show_cat")               parseBool(key, value, s.showCat);
         else if (key == "show_clock")             parseBool(key, value, s.showClock);
+        else if (key == "always_on_top")          parseBool(key, value, s.alwaysOnTop);
         else if (key == "cat_position")           parsePosition(key, value, s.catPosition);
         else if (key == "clock_position")         parsePosition(key, value, s.clockPosition);
         else std::cerr << "[Warning] settings.ini: unknown setting '" << key << "'" << std::endl;
@@ -205,6 +206,8 @@ bool Settings::save(const fs::path& path) const {
            "[windows]\n"
            "show_cat = " << (showCat ? "true" : "false") << "\n"
            "show_clock = " << (showClock ? "true" : "false") << "\n"
+           "# Keep the cat and clock above other windows (false: they sit among them like any window)\n"
+           "always_on_top = " << (alwaysOnTop ? "true" : "false") << "\n"
            "# Screen position \"x, y\"; empty = default spot (cat bottom-right, clock above it). Updated when you drag a window.\n"
            "cat_position = " << positionText(catPosition) << "\n"
            "clock_position = " << positionText(clockPosition) << "\n";

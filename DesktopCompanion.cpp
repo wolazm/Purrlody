@@ -230,6 +230,7 @@ bool DesktopCompanion::initialize() {
     // Saved positions (or the default corners), then match each window to the
     // scale of the monitor it actually landed on
     placeWindows();
+    applyAlwaysOnTop();   // (the transparent style starts them topmost)
     updateDpiScales();
     resizeSceneBuffer();
     resizeClockBuffer();
@@ -406,6 +407,7 @@ void DesktopCompanion::applySettings(const Settings& previous) {
     }
     setCatVisible(s.showCat);
     setClockVisible(s.showClock);
+    if (s.alwaysOnTop != previous.alwaysOnTop) applyAlwaysOnTop();
 
     updateMarqueeText();
     syncTrayMenu();
@@ -439,6 +441,11 @@ void DesktopCompanion::handleTrayCommands() {
         setClockVisible(!m_settings.showClock);
         changed = true;
     }
+    if (commands & TrayController::CmdToggleOnTop) {
+        m_settings.alwaysOnTop = !m_settings.alwaysOnTop;
+        applyAlwaysOnTop();
+        changed = true;
+    }
     if (commands & TrayController::CmdResetPositions) {
         m_settings.catPosition.reset();
         m_settings.clockPosition.reset();
@@ -457,7 +464,17 @@ void DesktopCompanion::handleTrayCommands() {
 void DesktopCompanion::syncTrayMenu() {
     m_tray.setMenuState(m_settings.musicSource == MusicSource::Local,
                         m_settings.showCat,
-                        m_settings.showClock && m_clockWindow.isOpen());
+                        m_settings.showClock && m_clockWindow.isOpen(),
+                        m_settings.alwaysOnTop);
+}
+
+/**
+ *  Keeps the cat and clock windows above all others, or lets them sit among
+ * them like any window (per the always_on_top setting).
+ */
+void DesktopCompanion::applyAlwaysOnTop() {
+    setWindowTopmost(m_window.getNativeHandle(), m_settings.alwaysOnTop);
+    if (m_clockWindow.isOpen()) setWindowTopmost(m_clockWindow.getNativeHandle(), m_settings.alwaysOnTop);
 }
 
 void DesktopCompanion::setCatVisible(bool visible) {

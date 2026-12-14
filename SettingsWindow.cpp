@@ -21,7 +21,7 @@ namespace {
         IDC_SOURCE, IDC_FOLDER, IDC_BROWSE, IDC_THRESHOLD,
         IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS, IDC_HOTKEY_SOURCE,
         IDC_FOCUS, IDC_BREAK,
-        IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS,
+        IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP,
         IDC_EDIT_AS_TEXT,
         IDC_HINT = 900 // Gray helper text
     };
@@ -178,7 +178,7 @@ namespace {
                                    IDC_THRESHOLD, IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS,
                                    IDC_HOTKEY_SOURCE, IDC_FOCUS, IDC_BREAK};
     constexpr int COMBO_FIELDS[] = {IDC_UNITS, IDC_SOURCE};
-    constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS};
+    constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP};
 
     FormSnapshot takeSnapshot() {
         FormSnapshot snapshot;
@@ -331,12 +331,14 @@ namespace {
         y += GROUP_TOP + ROW_STEP + 6 + 8;
 
         // General ----------------------------------------------------------
-        addGroup(L"General", y, GROUP_TOP + 28 + 6);
+        addGroup(L"General", y, GROUP_TOP + 2 * 28 + 6);
         row = y + GROUP_TOP;
         addCheckbox(IDC_SHOW_CAT, L"Show cat", LABEL_X, row, 130);
         addCheckbox(IDC_SHOW_CLOCK, L"Show clock", LABEL_X + 140, row, 150);
         addCheckbox(IDC_START_WITH_WINDOWS, L"Start with Windows", LABEL_X + 300, row, 140);
-        y += GROUP_TOP + 28 + 6 + 12;
+        row += 28;
+        addCheckbox(IDC_ALWAYS_ON_TOP, L"Always on top", LABEL_X, row, 130);
+        y += GROUP_TOP + 2 * 28 + 6 + 12;
 
         // Buttons ----------------------------------------------------------
         add(L"BUTTON", L"Edit as text...", WS_TABSTOP | BS_PUSHBUTTON, MARGIN, y, 110, 28, IDC_EDIT_AS_TEXT);
@@ -367,6 +369,7 @@ namespace {
 
         CheckDlgButton(g.hwnd, IDC_SHOW_CAT, s.showCat ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(g.hwnd, IDC_SHOW_CLOCK, s.showClock ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(g.hwnd, IDC_ALWAYS_ON_TOP, s.alwaysOnTop ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(g.hwnd, IDC_START_WITH_WINDOWS,
                        TrayController::isStartWithWindowsEnabled() ? BST_CHECKED : BST_UNCHECKED);
     }
@@ -461,6 +464,7 @@ namespace {
         s.breakMinutes         = breakLength;
         s.showCat              = IsDlgButtonChecked(g.hwnd, IDC_SHOW_CAT) == BST_CHECKED;
         s.showClock            = IsDlgButtonChecked(g.hwnd, IDC_SHOW_CLOCK) == BST_CHECKED;
+        s.alwaysOnTop          = IsDlgButtonChecked(g.hwnd, IDC_ALWAYS_ON_TOP) == BST_CHECKED;
 
         if (!s.save(g.settingsPath)) {
             MessageBoxW(g.hwnd, L"Couldn't save settings.ini. Check that the folder is writable.",

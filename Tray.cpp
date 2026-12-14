@@ -22,7 +22,7 @@ namespace {
     enum MenuId : UINT {
         ID_PLAY_PAUSE = 1, ID_NEXT, ID_PREVIOUS,
         ID_SOURCE_SYSTEM, ID_SOURCE_LOCAL,
-        ID_SHOW_CAT, ID_SHOW_CLOCK, ID_RESET_POSITIONS,
+        ID_SHOW_CAT, ID_SHOW_CLOCK, ID_ALWAYS_ON_TOP, ID_RESET_POSITIONS,
         ID_START_WITH_WINDOWS, ID_EDIT_SETTINGS, ID_QUIT
     };
 
@@ -348,6 +348,7 @@ void TrayController::showMenu() {
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, checked(m_catVisible), ID_SHOW_CAT, L"Show cat");
     AppendMenuW(menu, checked(m_clockVisible), ID_SHOW_CLOCK, L"Show clock");
+    AppendMenuW(menu, checked(m_onTop), ID_ALWAYS_ON_TOP, L"Always on top");
     AppendMenuW(menu, MF_STRING, ID_RESET_POSITIONS, L"Reset window positions");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, checked(isStartWithWindowsEnabled()), ID_START_WITH_WINDOWS, L"Start with Windows");
@@ -376,6 +377,7 @@ void TrayController::onMenuCommand(unsigned int id) {
         case ID_SOURCE_LOCAL:    m_commands.fetch_or(CmdSourceLocal);    break;
         case ID_SHOW_CAT:        m_commands.fetch_or(CmdToggleCat);      break;
         case ID_SHOW_CLOCK:      m_commands.fetch_or(CmdToggleClock);    break;
+        case ID_ALWAYS_ON_TOP:   m_commands.fetch_or(CmdToggleOnTop);    break;
         case ID_RESET_POSITIONS: m_commands.fetch_or(CmdResetPositions); break;
         case ID_QUIT:            m_commands.fetch_or(CmdQuit);           break;
 
@@ -411,7 +413,8 @@ void TrayController::setHotkeys(const Hotkeys& hotkeys) {
     }
 }
 
-void TrayController::setMenuState(bool localSource, bool catVisible, bool clockVisible) {
+void TrayController::setMenuState(bool localSource, bool catVisible, bool clockVisible, bool onTop) {
+    m_onTop = onTop;
     m_localSource   = localSource;
     m_catVisible = catVisible;
     m_clockVisible = clockVisible;

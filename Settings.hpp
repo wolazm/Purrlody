@@ -39,6 +39,7 @@ struct Settings {
     // Windows
     bool showCat = true;
     bool showClock = true;
+    bool alwaysOnTop = true;                      // Cat and clock stay above other windows
     std::optional<sf::Vector2i> catPosition;      // Unset = default corner
     std::optional<sf::Vector2i> clockPosition;
 

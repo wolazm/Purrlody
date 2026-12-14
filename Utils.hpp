@@ -41,3 +41,6 @@ sf::IntRect getWorkAreaAt(sf::Vector2i screenPoint);
 
 // Win32 API window styling to enable borderless layered transparency
 void applyWin32TransparentStyle(sf::WindowHandle handle, sf::Color keyColor);
+
+// Keeps a window above all others (true) or lets it sit among them (false)
+void setWindowTopmost(sf::WindowHandle handle, bool topmost);

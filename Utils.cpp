@@ -294,3 +294,8 @@ void applyWin32TransparentStyle(sf::WindowHandle handle, sf::Color keyColor) {
     SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
 }
+
+void setWindowTopmost(sf::WindowHandle handle, bool topmost) {
+    SetWindowPos(static_cast<HWND>(handle), topmost ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}

@@ -86,6 +86,7 @@ private:
     void saveSettings();
     void checkSettingsFile(float dt);
     void applySettings(const Settings& previous);
+    void applyAlwaysOnTop();
     void handleTrayCommands();
     void syncTrayMenu();
     void setCatVisible(bool visible);
