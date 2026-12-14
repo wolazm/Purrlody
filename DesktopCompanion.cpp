@@ -1512,7 +1512,7 @@ void DesktopCompanion::updateAnimation(float dt) {
             if (drop.drip || drop.depth > 0.35f) spawnRainSplash({drop.position.x, groundY}, 0.0f, true);
             if (drop.heavy) {   // A big plop right beside it: ears go flat
                 spawnRainSplash({drop.position.x, groundY}, 0.0f, true);
-                if (std::abs(drop.position.x - catCenterX) < 130.0f) m_cat.dripStartle();
+                if (std::abs(drop.position.x - catCenterX) < 170.0f) m_cat.dripStartle();
             }
             return true;
         }

@@ -1387,11 +1387,12 @@ void CatRig::updateBuiltInLeaf(float dt, bool raining) {
     // folded up along the stem until it opens
     const float turn = sway + std::clamp(m_leafTilt.value, -8.0f, 8.0f) - 62.0f * (1.0f - unfurl);
     const float droop = std::clamp(m_leafDroop.value, -4.0f, 16.0f) * unfurl;
-    sf::Vector2f ctrl = rotate(stemTop + sf::Vector2f{172, -116} * grow, stemTop, turn);
-    sf::Vector2f tip  = rotate(stemTop + sf::Vector2f{350, 66} * grow, stemTop, turn);
+    constexpr float LEAF_SIZE = 1.15f;   // The big leaf's size (1 = the original)
+    sf::Vector2f ctrl = rotate(stemTop + sf::Vector2f{172, -116} * (grow * LEAF_SIZE), stemTop, turn);
+    sf::Vector2f tip  = rotate(stemTop + sf::Vector2f{350, 66} * (grow * LEAF_SIZE), stemTop, turn);
     ctrl.y += droop * 0.35f;
     tip.y  += droop;
-    m_leaves[2] = leafShape(stemTop, ctrl, tip, 92.0f * grow * (0.25f + 0.75f * unfurl));
+    m_leaves[2] = leafShape(stemTop, ctrl, tip, 92.0f * LEAF_SIZE * grow * (0.25f + 0.75f * unfurl));
 
     const float small = std::min(grow * 2.0f, 1.0f);   // The little root leaves pop out first
     const float nod   = 3.0f * wind;
