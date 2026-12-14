@@ -202,7 +202,12 @@ private:
     std::optional<sf::Sound>   m_purr;           // Built after the buffer (a Sound needs one)
     float                      m_purrTime  = 0.0f;   // Seconds left to purr
     float                      m_purrLevel = 0.0f;   // Fade, 0..1
-    float                      m_purrQuiet = 0.0f;   // Seconds the loopback ignores our own purr
+    float                      m_purrQuiet = 0.0f;   // Seconds the loopback ignores our own sounds (purr, meows)
+    std::vector<sf::SoundBuffer>      m_meowBuffers;     // assets/sounds/meow*
+    std::vector<std::vector<float>>   m_meowLoudness;    // Each meow's loudness, 100 steps a second, 0..1
+    std::vector<float>                m_meowEnd;         // Seconds into each meow where it falls silent
+    std::optional<sf::Sound>          m_meow;
+    int                               m_meowIndex = -1;  // Meow playing (or last played)
     bool                       m_hasAudio    = false;
     bool                       m_wasPlaying  = false;
     bool                       m_isPlaying   = false; // Cached music status, refreshed once per frame

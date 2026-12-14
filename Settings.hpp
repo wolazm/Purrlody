@@ -24,6 +24,7 @@ struct Settings {
 
     // Cat
     int         purrVolume     = 60;                 // Purr while the mouse is over the cat, 0..100; 0 = silent
+    int         meowVolume     = 70;                 // Meow when petted, 0..100; 0 = silent
 
     // Global hotkeys: Ctrl+Alt+<key>, uppercase letter or digit; 0 = disabled
     unsigned int hotkeyPlayPause    = 'P';

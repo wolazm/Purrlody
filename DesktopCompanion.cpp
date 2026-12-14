@@ -253,6 +253,46 @@ bool DesktopCompanion::initialize() {
         m_purr->setVolume(0.0f);
     }
 
+    // Meows: every meow* sound in assets/sounds, one picked at random per pet.
+    // Each one's loudness over time is measured here, so the mouth can follow it
+    {
+        namespace fs = std::filesystem;
+        std::vector<fs::path> files;
+        std::error_code ec;
+        for (const auto& entry : fs::directory_iterator(Config::SOUNDS_FOLDER, ec)) {
+            std::string name = entry.path().filename().string(), ext = entry.path().extension().string();
+            std::transform(name.begin(), name.end(), name.begin(), ::tolower);
+            std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+            if (name.rfind("meow", 0) == 0 && (ext == ".mp3" || ext == ".wav" || ext == ".ogg" || ext == ".flac"))
+                files.push_back(entry.path());
+        }
+        std::sort(files.begin(), files.end());
+        m_meowBuffers.reserve(files.size());   // Sounds point into this: no reallocation after
+        for (const fs::path& file : files) {
+            sf::SoundBuffer buffer;
+            if (!buffer.loadFromFile(file)) continue;
+            const std::int16_t* s = buffer.getSamples();
+            const unsigned ch = buffer.getChannelCount(), rate = buffer.getSampleRate();
+            const size_t frames = buffer.getSampleCount() / std::max(1u, ch), step = std::max(1u, rate / 100);
+            std::vector<float> loudness;
+            float peak = 1.0f;
+            for (size_t f = 0; f + step <= frames; f += step) {
+                double e = 0.0;
+                for (size_t i = f * ch; i < (f + step) * ch; ++i) e += double(s[i]) * s[i];
+                loudness.push_back(static_cast<float>(std::sqrt(e / (step * ch))));
+                peak = std::max(peak, loudness.back());
+            }
+            for (float& l : loudness)   // 0..1, quiet hiss ignored, loud parts opening wide sooner
+                l = std::pow(std::clamp((l / peak - 0.1f) / 0.9f, 0.0f, 1.0f), 0.6f);
+            m_meowBuffers.push_back(std::move(buffer));
+            size_t last = loudness.size();   // Where it falls silent (some files trail on quietly)
+            while (last > 0 && loudness[last - 1] < 0.05f) --last;
+            m_meowEnd.push_back(last / 100.0f + 0.1f);
+            m_meowLoudness.push_back(std::move(loudness));
+        }
+        if (!m_meowBuffers.empty()) m_meow.emplace(m_meowBuffers.front());
+    }
+
     // -------------------------------------------------------------------------
     // 4. Tray Icon, Hotkeys & Background Workers
     // -------------------------------------------------------------------------
@@ -1129,7 +1169,21 @@ void DesktopCompanion::purr(float seconds) {
 }
 
 void DesktopCompanion::triggerPetEffect(sf::Vector2f clickPos) {
-    m_cat.pet();
+    // A meow, picked at random (not the same one twice running); a pet while
+    // one is still going doesn't cut it off
+    const bool canMeow = m_meow && m_settings.meowVolume > 0;
+    const bool meowing = canMeow && m_meow->getStatus() == sf::Sound::Status::Playing && m_meowIndex >= 0
+                      && m_meow->getPlayingOffset().asSeconds() < m_meowEnd[m_meowIndex];
+    if (canMeow && !meowing) {
+        const int count = static_cast<int>(m_meowBuffers.size());
+        int pick = std::uniform_int_distribution<int>(0, count - 1)(m_rng);
+        if (count > 1 && pick == m_meowIndex) pick = (pick + 1 + std::uniform_int_distribution<int>(0, count - 2)(m_rng)) % count;
+        m_meowIndex = pick;
+        m_meow->setBuffer(m_meowBuffers[pick]);
+        m_meow->setVolume(static_cast<float>(m_settings.meowVolume));
+        m_meow->play();
+    }
+    m_cat.pet(canMeow);
 
     static const sf::Color PETAL_PALETTE[] = {
         sf::Color(255, 183, 197),
@@ -1307,8 +1361,9 @@ void DesktopCompanion::updateSystemAudio(float dt) {
         if (playing) m_purrQuiet = 0.6f;   // Covers the tail end still in the loopback
         else         m_purrQuiet = std::max(0.0f, m_purrQuiet - dt);
     }
-    // The loopback hears everything played, our purr too: while it plays,
-    // hold the music detection where it was, so a purr isn't taken for music
+    if (m_meow && m_meow->getStatus() == sf::Sound::Status::Playing) m_purrQuiet = std::max(m_purrQuiet, 0.6f);
+    // The loopback hears everything played, our purr and meows too: while they play,
+    // hold the music detection where it was, so they aren't taken for music
     if (m_purrQuiet > 0.0f) {
         m_systemAudioActive = m_systemSoundTime > 0.4f;
         return;
@@ -1616,6 +1671,14 @@ void DesktopCompanion::updateAnimation(float dt) {
         } else {
             m_watchNoteId = 0;
             m_watchTimer  = 0.0f;
+        }
+
+        // Meowing: the mouth follows the meow's loudness, read a little ahead
+        // so the mouth (which eases open) keeps up with the sound
+        if (m_meow && m_meowIndex >= 0 && m_meow->getStatus() == sf::Sound::Status::Playing) {
+            const std::vector<float>& loudness = m_meowLoudness[m_meowIndex];
+            const size_t step = static_cast<size_t>((m_meow->getPlayingOffset().asSeconds() + 0.05f) * 100.0f);
+            if (step < loudness.size()) in.voice = loudness[step];
         }
 
         m_cat.update(dt, in);

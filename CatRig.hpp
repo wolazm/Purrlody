@@ -42,6 +42,7 @@ public:
         bool  cursorActive = false;         // The cursor moved recently (catches the cat's attention)
         std::optional<sf::Vector2f> watchPoint; // Something to watch while the cursor is idle (a music note), rig coordinates
         bool  purring     = false;          // Purring (the mouse is over it): eyes close happily
+        float voice       = 0.0f;           // Meowing: how open the mouth is, 0..1, following the sound
     };
 
     // Loads custom art from a folder's rig.ini, or draws the built-in cat when there is none.
@@ -51,8 +52,9 @@ public:
     void update(float dt, const Inputs& in);
     void draw(sf::RenderTarget& target, sf::RenderStates states) const;
 
-    // Click reaction: squash, happy closed eyes, head tilt
-    void pet();
+    // Click reaction: squash, happy closed eyes, head tilt, and a little
+    // meow of the mouth (unless a meow sound plays: then Inputs::voice moves it)
+    void pet(bool withVoice = false);
 
     // 0 = wide awake, 1 = fully asleep (eases between the two)
     float sleepAmount() const { return m_sleepAmount; }

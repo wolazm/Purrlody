@@ -19,7 +19,7 @@ All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkl
   * A built-in **Local** player is still available for `.mp3`, `.wav`, `.ogg`, and `.flac` files in `assets/music/` or any folder you choose (see [Music Sources](#music-sources)).
   * Animated marquee text displays current track details alongside live weather conditions.
 * **Interactive Particle Systems**:
-  * **Petting Feedback**: Clicking the cat squishes it, closes its eyes happily, and spawns multi-colored blooming flower particles. It purrs while the mouse is over it, closing its eyes happily and tilting its head into it (the recording in `assets/sounds/purr.mp3`, looped seamlessly and started at a random spot each time; a purr synthesized in code if the file is missing), fading out a moment after the mouse leaves; set `purr_volume` (0-100, 0 = silent) in settings.ini.
+  * **Petting Feedback**: Clicking the cat squishes it, closes its eyes happily, spawns multi-colored blooming flower particles, and makes it meow: one of the `meow*` sounds in `assets/sounds` at random (never the same twice running), with its mouth opening and closing along with the sound (`meow_volume` in settings.ini, 0 = silent). It purrs while the mouse is over it, closing its eyes happily and tilting its head into it (the recording in `assets/sounds/purr.mp3`, looped seamlessly and started at a random spot each time; a purr synthesized in code if the file is missing), fading out a moment after the mouse leaves; set `purr_volume` (0-100, 0 = silent) in settings.ini.
   * **Weather Particles**: Rain with depth: faint, thin streaks fall behind the cat and brighter ones in front, slanting with the same wind gusts that sway the leaf, in showers that come heavier and lighter. Drops splash off the leaf (or the cat's head) in little arcs, run off the leaf tip, and leave small ripples where they hit the ground.
   * **Music Sparkles**: On the beat, music notes (eighths, beamed pairs, quarters and sixteenths) spring up in a burst of matching colours from an 11-colour palette, then float up, each swaying at its own pace and leaning into it, drifting with the wind, hopping on later beats, and twinkling out as a star.
 * **Tray Icon & Settings**: A system tray icon with media controls, show/hide, "Start with Windows", and quit, plus a **Settings** window for weather, music, hotkeys, and Pomodoro options. Changes apply instantly; window positions are remembered (see [Settings](#settings-settingsini)).
@@ -55,7 +55,8 @@ Purrlody/
 │   │   └── Comfortaa.ttf
 │   ├── music/            # Drop your custom .mp3 / .wav audio files here
 │   └── sounds/
-│       └── purr.mp3      # The purr when petted: "purring-cat_01" by freesound_community on Pixabay (#63402)
+│       ├── meow1.mp3, meow2.mp3, meow3.mp3   # Meows when petted (add more meow* files and they join in)
+│       └── purr.mp3      # The purr while hovered: "purring-cat_01" by freesound_community on Pixabay (#63402)
 └── .gitignore            # Build artifact exclusions (.exe, .o, build files)
 ```
 

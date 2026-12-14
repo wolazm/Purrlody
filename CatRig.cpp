@@ -460,7 +460,7 @@ void CatRig::Spring::update(float target, float stiffness, float damping, float 
     }
 }
 
-void CatRig::pet() {
+void CatRig::pet(bool withVoice) {
     m_petTimer = 0.9f;
     m_squash.kick(-4.5f);     // Squish down, then spring back up past rest
     m_headBob.kick(90.0f);
@@ -469,7 +469,7 @@ void CatRig::pet() {
     m_earRight.kick(220.0f);
     m_whisker[0].kick(150.0f);   // Whiskers spread up
     m_whisker[1].kick(-150.0f);
-    m_mouth.kick(20.0f);         // A little meow
+    if (!withVoice) m_mouth.kick(20.0f);   // A little silent meow
     m_kneadTime = 2.6f;          // Happy kneading
 }
 
@@ -651,7 +651,9 @@ void CatRig::update(float dt, const Inputs& in) {
                            + 4.0f * m_bliss;   // Leans into it, purring
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
-    m_headBob.update(12.0f * sleep + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn, 160.0f, 10.0f, dt);
+    m_headBob.update(12.0f * sleep + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
+                     - 4.0f * std::clamp(in.voice, 0.0f, 1.0f),   // Chin lifts as it meows
+                     160.0f, 10.0f, dt);
     // The groove goes on top, in time (not through the springs, which would lag it)
     m_pose[Head].rotation = m_headTilt.value + grooveSway;
     m_pose[Head].offset   = {m_headSide.value + 0.6f * grooveSway,
@@ -887,7 +889,9 @@ void CatRig::update(float dt, const Inputs& in) {
             lickOpen = 0.15f * s;
         }
     }
-    m_mouth.update(yawn + lickOpen, 200.0f, 18.0f, dt);
+    // Meowing: the mouth follows the sound, opening on the loud part
+    const float voice = std::clamp(in.voice, 0.0f, 1.0f);
+    m_mouth.update(std::max(yawn + lickOpen, 0.8f * voice), 200.0f, 18.0f, dt);
     m_tongue.update(tongueTarget, 260.0f, 22.0f, dt);
     const float open   = std::clamp(m_mouth.value, 0.0f, 1.1f);
     const float tongue = std::clamp(m_tongue.value, 0.0f, 1.1f);
