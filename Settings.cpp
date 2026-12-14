@@ -145,6 +145,7 @@ Settings Settings::load(const fs::path& path) {
         else if (key == "purr_volume")            parseInt(key, value, 0, 100, s.purrVolume);
         else if (key == "meow")                   parseBool(key, value, s.meowSound);
         else if (key == "music_notes")            parseBool(key, value, s.musicNotes);
+        else if (key == "yarn_ball")              parseBool(key, value, s.yarnBall);
         else if (key == "sleep_after_minutes")    parseInt(key, value, 0, 240, s.sleepAfterMinutes);
         else if (key == "meow_volume")            parseInt(key, value, 0, 100, s.meowVolume);
         else if (key == "play_pause")             parseHotkey(key, value, s.hotkeyPlayPause);
@@ -201,6 +202,8 @@ bool Settings::save(const fs::path& path) const {
            "meow_volume = " << meowVolume << "\n"
            "# Music notes that float up to the beat while music plays (the cat bats at them)\n"
            "music_notes = " << (musicNotes ? "true" : "false") << "\n"
+           "# A ball of yarn beside the cat: toss it with the mouse and the cat bats it about\n"
+           "yarn_ball = " << (yarnBall ? "true" : "false") << "\n"
            "# Minutes with no keyboard or mouse input before it curls up for a nap (0 = never)\n"
            "sleep_after_minutes = " << sleepAfterMinutes << "\n"
            "\n"

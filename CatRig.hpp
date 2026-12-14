@@ -104,6 +104,10 @@ public:
                m_dripTime > 0.0f || m_held > 0.001f || m_shakeTime >= 0.0f || m_reachTime >= 0.0f || m_puffTime >= 0.0f || std::abs(m_swing.value) > 0.05f;
     }
     bool bat(sf::Vector2f target);
+    // The same swipe low along the ground (at a ball of yarn): canSwat says whether
+    // a point (canvas art px) is down by its paws and within a swipe
+    bool canSwat(sf::Vector2f point) const;
+    bool swat(sf::Vector2f target);
     // Reaches a front paw up toward a point (however far: it only shows the way) and taps
     // at it a few times, pads out; false if it's busy with its paws
     bool reachToward(sf::Vector2f point);

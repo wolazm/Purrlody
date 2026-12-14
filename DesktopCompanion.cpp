@@ -458,6 +458,10 @@ void DesktopCompanion::handleTrayCommands() {
         m_settings.musicNotes = !m_settings.musicNotes;
         changed = true;
     }
+    if (commands & TrayController::CmdToggleYarn) {
+        m_settings.yarnBall = !m_settings.yarnBall;
+        changed = true;
+    }
     if (commands & TrayController::CmdResetPositions) {
         m_settings.catPosition.reset();
         m_settings.clockPosition.reset();
@@ -480,7 +484,8 @@ void DesktopCompanion::syncTrayMenu() {
                         m_settings.alwaysOnTop,
                         m_settings.purrSound,
                         m_settings.meowSound,
-                        m_settings.musicNotes);
+                        m_settings.musicNotes,
+                        m_settings.yarnBall);
 }
 
 /**
@@ -914,7 +919,8 @@ bool DesktopCompanion::isMainWindowAnimating() const {
            (m_trackText && m_sourcePlaying) ||
            !m_flowers.empty() || !m_sparkles.empty() || !m_starBits.empty() || !m_sleepZs.empty() || isSnowing() || !m_snow.empty() || m_boltTime >= 0.0f ||
            !m_raindrops.empty() || !m_splashes.empty() || !m_ripples.empty() ||
-           m_purrTime > 0.0f || m_purrLevel > 0.0f || (m_settings.showCat && m_cat.busy());
+           m_purrTime > 0.0f || m_purrLevel > 0.0f || (m_settings.showCat && m_cat.busy()) ||
+           (yarnShown() && (m_yarnAwake > 0.0f || m_yarnHeld || !m_yarnPlaced));
 }
 
 // =============================================================================
@@ -1218,6 +1224,7 @@ void DesktopCompanion::applyPendingWeather() {
     m_currentTemp      = report->temp;
     m_weatherCondition = std::move(report->condition);
     m_isDaytime        = report->isDay;
+    m_weatherKnown     = true;
     updateMarqueeText();
 }
 
@@ -1814,6 +1821,7 @@ void DesktopCompanion::updateAnimation(float dt) {
         return z.age >= z.life;
     });
     updateWeatherMoods(dt);
+    updateYarn(dt);
 
     // -------------------------------------------------------------------------
     // Marquee Scrolling & UI Hover Fading
@@ -1859,7 +1867,7 @@ void DesktopCompanion::updateAnimation(float dt) {
         in.raining     = m_isRaining;
         in.sleepy      = !m_musicActive && isUserIdle() && m_pomodoroAlert <= 0.0f;   // (Time's up: it stays awake to tell you)
         in.loaf        = m_pomodoroMode == PomodoroMode::Focus && m_pomodoroRunning;   // Keeps you company while you focus
-        in.basking     = m_weatherCondition == "Sunny" && m_isDaytime && !m_isRaining && !m_musicActive;   // Sunbathing
+        in.basking     = m_weatherKnown && m_weatherCondition == "Sunny" && m_isDaytime && !m_isRaining && !m_musicActive;   // Sunbathing
         in.held          = m_carrying;            // Picked up: dangles and swings
         in.carryVelocity = m_carryVel;
         in.grabPoint     = m_grabRig;
@@ -1986,7 +1994,10 @@ void DesktopCompanion::updateAnimation(float dt) {
             if (const auto clock = clockInRig()) in.watchPoint = *clock;
         }
 
+        yarnCatInputs(dt, in);
+
         m_cat.update(dt, in);
+        yarnStrike();
 
         if (const auto strike = m_cat.batStrike()) {
             auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
@@ -2577,6 +2588,7 @@ void DesktopCompanion::processEvents() {
                 case sf::Keyboard::Scan::R:
                     m_isRaining = !m_isRaining;
                     m_weatherCondition = m_isRaining ? "Rain" : "Sunny";
+                    m_weatherKnown = true;
                     updateMarqueeText();
                     std::cout << "[Debug] Rain toggled: " << (m_isRaining ? "ON" : "OFF") << std::endl;
                     break;
@@ -2587,6 +2599,7 @@ void DesktopCompanion::processEvents() {
                     int next = 0;
                     for (int i = 0; i < 4; ++i) if (m_weatherCondition == moods[i]) next = (i + 1) % 4;
                     m_weatherCondition = moods[next];
+                    m_weatherKnown = true;
                     m_isRaining = m_weatherCondition == "Thunderstorm";
                     m_isDaytime = true;
                     if (m_isRaining) m_thunderTimer = 1.0f;   // Thunder right away, to see it
@@ -2637,6 +2650,9 @@ void DesktopCompanion::processEvents() {
                 else if (m_trackText && m_sourcePlaying &&
                          m_trackText->getGlobalBounds().contains(clickPos)) {
                     // Ignore clicks directly on scrolling text body
+                }
+                else if (grabYarn(clickPos)) {
+                    // Picked up the ball of yarn (not a pet)
                 }
                 else {
                     triggerPetEffect(clickPos);
@@ -2702,6 +2718,7 @@ void DesktopCompanion::render(bool redrawMain) {
     // Far rain behind the cat, then the cat, then near rain in front
     drawRain(false);
     drawSnow(false);
+    drawYarn();
     drawCat();
     drawRain(true);
     drawSnow(true);
@@ -2749,4 +2766,276 @@ void DesktopCompanion::render(bool redrawMain) {
         m_target = &m_window;
     }
     m_window.display();
+}
+
+// =============================================================================
+// Yarn Ball
+// =============================================================================
+
+namespace {
+    constexpr float YARN_RADIUS   = 11.0f;   // Window units
+    constexpr int   STRAND_POINTS = 10;
+    constexpr float STRAND_STEP   = 4.5f;    // Between strand points
+    const sf::Color YARN_FILL{104, 164, 224};
+    const sf::Color YARN_WRAP{62, 114, 182};
+    const sf::Color YARN_SHINE{170, 210, 245};
+
+    // A line of round-jointed bars through the points (solid colour: no soft edges for the colour key)
+    void drawPolyline(sf::RenderTarget& target, const std::vector<sf::Vector2f>& pts, float width, sf::Color color) {
+        for (size_t i = 0; i < pts.size(); ++i) {
+            sf::CircleShape joint(width / 2.0f, 10);
+            joint.setOrigin({width / 2.0f, width / 2.0f});
+            joint.setPosition(pts[i]);
+            joint.setFillColor(color);
+            target.draw(joint);
+            if (i + 1 == pts.size()) break;
+            const sf::Vector2f d = pts[i + 1] - pts[i];
+            const float len = std::hypot(d.x, d.y);
+            if (len < 0.01f) continue;
+            sf::RectangleShape bar({len, width});
+            bar.setOrigin({0.0f, width / 2.0f});
+            bar.setPosition(pts[i]);
+            bar.setRotation(sf::radians(std::atan2(d.y, d.x)));
+            bar.setFillColor(color);
+            target.draw(bar);
+        }
+    }
+}
+
+/**
+ *  A press on the ball picks it up: it follows the mouse until the button
+ * comes up, and is thrown with the mouse's speed.
+ */
+bool DesktopCompanion::grabYarn(sf::Vector2f clickPos) {
+    if (!yarnShown() || !m_yarnPlaced) return false;
+    const sf::Vector2f d = clickPos - m_yarnPos;
+    if (std::hypot(d.x, d.y) > YARN_RADIUS + 4.0f) return false;
+    m_yarnHeld       = true;
+    m_yarnGrabOffset = m_yarnPos - clickPos;
+    m_yarnAwake      = 2.0f;
+    SetCapture(static_cast<HWND>(m_window.getNativeHandle()));   // Keep the mouse when it leaves the window
+    return true;
+}
+
+/**
+ *  The ball's motion: carried by the mouse, or falling, bouncing and rolling
+ * along the ground (spinning as it rolls), off the window's sides and the
+ * cat; when the cat is carried about, it rolls the other way, left behind.
+ * Its loose end trails behind it and lies along the ground.
+ */
+void DesktopCompanion::updateYarn(float dt) {
+    if (!yarnShown()) {
+        m_yarnPlaced = m_yarnHeld = false;
+        return;
+    }
+    const sf::Vector2f catOrigin(Config::SIDE_PADDING, Config::TOP_PADDING);
+    const sf::Vector2f catGround = catOrigin + m_cat.groundPoint() * Config::SCALE_FACTOR;
+    const float floorY = catGround.y - YARN_RADIUS;
+    const float width  = m_mainLogicalSize.x;
+    auto anchor = [this] {   // Where the strand leaves the ball: a point on it that turns as it rolls
+        return m_yarnPos + YARN_RADIUS * 0.85f * sf::Vector2f{std::cos(m_yarnAngle + 2.3f), std::sin(m_yarnAngle + 2.3f)};
+    };
+    if (!m_yarnPlaced) {     // Sits on the ground to the cat's left, its end trailing off
+        m_yarnPlaced = true;
+        m_yarnPos    = {catGround.x - 95.0f, floorY};
+        m_yarnVel    = {0.0f, 0.0f};
+        m_yarnSpin   = 0.0f;
+        m_yarnAngle  = 0.0f;
+        m_strand.assign(STRAND_POINTS, anchor());
+        for (int i = 0; i < STRAND_POINTS; ++i) m_strand[i] = {m_strand[0].x - STRAND_STEP * i, catGround.y - 1.5f};
+        m_strand[0]  = anchor();
+        m_strandPrev = m_strand;
+        m_yarnAwake  = 1.0f;
+    }
+    if (dt <= 0.0f) return;
+
+    if (m_yarnHeld) {
+        const int button = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
+        const sf::Vector2f mouse = m_window.mapPixelToCoords(sf::Mouse::getPosition(m_window));
+        const sf::Vector2f target{std::clamp(mouse.x + m_yarnGrabOffset.x, YARN_RADIUS, width - YARN_RADIUS),
+                                  std::clamp(mouse.y + m_yarnGrabOffset.y, YARN_RADIUS, floorY)};
+        // Its speed (for the throw), smoothed a little
+        m_yarnVel += ((target - m_yarnPos) / dt - m_yarnVel) * std::min(1.0f, 18.0f * dt);
+        m_yarnSpin = m_yarnVel.x / YARN_RADIUS * 0.4f;
+        m_yarnPos  = target;
+        if (!(GetAsyncKeyState(button) & 0x8000)) {   // Let go: thrown
+            m_yarnHeld = false;
+            ReleaseCapture();
+            const float speed = std::hypot(m_yarnVel.x, m_yarnVel.y);
+            if (speed > 1300.0f) m_yarnVel *= 1300.0f / speed;
+        }
+        m_yarnAwake = 2.0f;
+    } else {
+        m_yarnVel.y += 950.0f * dt;
+        // Carrying the cat about leaves the ball behind: it rolls off the other way
+        if (m_carrying) m_yarnVel -= (m_carryVel - m_prevCarryVel) * 0.6f;
+        m_yarnPos += m_yarnVel * dt;
+
+        if (m_yarnPos.y >= floorY) {                  // The ground: bounces, then rolls
+            m_yarnPos.y = floorY;
+            m_yarnVel.y = (m_yarnVel.y > 70.0f) ? -0.42f * m_yarnVel.y : 0.0f;
+        }
+        const bool onGround = m_yarnPos.y >= floorY - 0.5f && std::abs(m_yarnVel.y) < 1.0f;
+        if (onGround) {
+            m_yarnVel.x *= std::exp(-1.5f * dt);
+            if (std::abs(m_yarnVel.x) < 6.0f) m_yarnVel.x *= std::exp(-6.0f * dt);
+            if (std::abs(m_yarnVel.x) < 0.5f) m_yarnVel.x = 0.0f;
+            m_yarnSpin = m_yarnVel.x / YARN_RADIUS;    // Rolling, not sliding
+        } else {
+            m_yarnSpin *= std::exp(-0.4f * dt);
+        }
+        if (m_yarnPos.x < YARN_RADIUS || m_yarnPos.x > width - YARN_RADIUS) {   // The window's sides
+            m_yarnPos.x = std::clamp(m_yarnPos.x, YARN_RADIUS, width - YARN_RADIUS);
+            m_yarnVel.x = (m_yarnPos.x < width / 2.0f ? 1.0f : -1.0f) * 0.5f * std::abs(m_yarnVel.x);
+        }
+        if (m_yarnPos.y < YARN_RADIUS) {
+            m_yarnPos.y = YARN_RADIUS;
+            m_yarnVel.y = 0.4f * std::abs(m_yarnVel.y);
+        }
+        // Bumps off the cat (a round body, about where it sits; not while it's up in the air, carried)
+        if (!m_carrying) {
+            const sf::Vector2f body{catGround.x, catGround.y - 38.0f};
+            const sf::Vector2f d = m_yarnPos - body;
+            const float dist = std::hypot(d.x, d.y), reach = 46.0f + YARN_RADIUS;
+            if (dist < reach && dist > 0.01f) {
+                const sf::Vector2f n = d / dist;
+                m_yarnPos = body + n * reach;
+                const float into = m_yarnVel.x * n.x + m_yarnVel.y * n.y;
+                if (into < 0.0f) m_yarnVel -= 1.5f * into * n;
+            }
+        }
+        if (std::hypot(m_yarnVel.x, m_yarnVel.y) > 2.0f || !onGround) m_yarnAwake = 1.5f;
+    }
+    m_prevCarryVel = m_carrying ? m_carryVel : sf::Vector2f{0.0f, 0.0f};
+    m_yarnAngle += m_yarnSpin * dt;
+
+    // The loose end: a chain of points pulled after the ball (Verlet), falling
+    // and lying along the ground
+    const float strandFloor = catGround.y - 1.5f;
+    for (size_t i = 1; i < m_strand.size(); ++i) {
+        const sf::Vector2f p = m_strand[i];
+        sf::Vector2f v = p - m_strandPrev[i];
+        if (p.y >= strandFloor - 0.1f) v.x *= 0.8f;   // Drags on the ground
+        m_strandPrev[i] = p;
+        m_strand[i] = p + v * 0.98f + sf::Vector2f{0.0f, 950.0f * dt * dt};
+    }
+    m_strand[0] = anchor();
+    for (int pass = 0; pass < 6; ++pass) {
+        for (size_t i = 0; i + 1 < m_strand.size(); ++i) {
+            sf::Vector2f d = m_strand[i + 1] - m_strand[i];
+            const float len = std::hypot(d.x, d.y);
+            if (len < 0.001f) continue;
+            const sf::Vector2f fix = d * ((len - STRAND_STEP) / len);
+            if (i == 0) m_strand[i + 1] -= fix;
+            else { m_strand[i] += fix * 0.5f; m_strand[i + 1] -= fix * 0.5f; }
+        }
+        for (size_t i = 1; i < m_strand.size(); ++i) {
+            m_strand[i].y = std::min(m_strand[i].y, strandFloor);
+            m_strand[i].x = std::clamp(m_strand[i].x, 1.0f, width - 1.0f);
+        }
+    }
+    m_yarnAwake      -= dt;
+    m_yarnHitCooldown = std::max(0.0f, m_yarnHitCooldown - dt);
+}
+
+/**
+ *  The cat and the ball: while it moves, the cat watches it (a fast one is
+ * prey: big pupils, a crouch, maybe a pounce); when it rolls into reach,
+ * the cat swats at where it's about to be; and now and then, when it's
+ * lying close by, the cat gives it a bat on its own.
+ */
+void DesktopCompanion::yarnCatInputs(float dt, CatRig::Inputs& in) {
+    if (!yarnShown() || !m_yarnPlaced || in.held) return;
+    auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+    const sf::Vector2f catOrigin(Config::SIDE_PADDING, Config::TOP_PADDING);
+    auto toRig = [&](sf::Vector2f p) { return (p - catOrigin) / Config::SCALE_FACTOR; };
+    const float speed = std::hypot(m_yarnVel.x, m_yarnVel.y);
+    const bool moving = m_yarnHeld || speed > 25.0f;
+    if (moving && m_cat.sleepAmount() < 0.5f) {
+        in.lookAt       = toRig(m_yarnPos);
+        in.cursorActive = true;
+        if (!m_yarnHeld) in.jitter = std::max(in.jitter, std::clamp((speed - 250.0f) / 400.0f, 0.0f, 0.6f));
+    }
+    if (m_yarnHeld) return;
+
+    const sf::Vector2f catX = catOrigin + m_cat.groundPoint() * Config::SCALE_FACTOR;
+    const sf::Vector2f soon = toRig(m_yarnPos + m_yarnVel * 0.22f);   // Where it will be as the paw comes down
+    m_yarnSwatCooldown -= dt;
+    m_yarnPlayTimer    -= dt;
+    if (m_yarnSwatCooldown > 0.0f || in.purring) return;
+    if (moving) {
+        const bool coming = m_yarnVel.x * (catX.x - m_yarnPos.x) > 0.0f;
+        bool swiped = false;
+        if (m_cat.canSwat(soon) && (coming || speed < 120.0f)) swiped = m_cat.swat(soon);
+        else if (m_cat.canReach(soon))                         swiped = m_cat.bat(soon);   // In the air
+        m_yarnSwatCooldown = swiped ? uniform(0.8f, 1.4f) : 0.1f;
+        if (swiped) m_yarnPlayTimer = std::max(m_yarnPlayTimer, uniform(8.0f, 15.0f));
+    } else if (m_yarnPlayTimer <= 0.0f) {
+        // Lying still close by: once in a while it can't resist
+        const bool swiped = m_cat.canSwat(soon) && m_cat.sleepAmount() < 0.1f && !in.loaf && m_cat.swat(soon);
+        m_yarnPlayTimer = swiped ? uniform(25.0f, 60.0f) : uniform(4.0f, 9.0f);
+    }
+}
+
+/**
+ *  While a swipe can hit: a paw that touches the ball sends it rolling (and
+ * bouncing) away from the cat.
+ */
+void DesktopCompanion::yarnStrike() {
+    if (!yarnShown() || !m_yarnPlaced || m_yarnHeld || m_yarnHitCooldown > 0.0f) return;
+    const auto strike = m_cat.batStrike();
+    if (!strike) return;
+    const sf::Vector2f catOrigin(Config::SIDE_PADDING, Config::TOP_PADDING);
+    const sf::Vector2f paw = catOrigin + strike->first * Config::SCALE_FACTOR;
+    const sf::Vector2f d = m_yarnPos - paw;
+    if (std::hypot(d.x, d.y) > strike->second * Config::SCALE_FACTOR + YARN_RADIUS + 3.0f) return;
+    auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+    const float catX = catOrigin.x + m_cat.groundPoint().x * Config::SCALE_FACTOR;
+    const float away = (m_yarnPos.x < catX) ? -1.0f : 1.0f;
+    m_yarnVel  = {away * uniform(230.0f, 400.0f), -uniform(120.0f, 300.0f)};
+    m_yarnSpin = m_yarnVel.x / YARN_RADIUS;
+    m_yarnHitCooldown = 0.5f;
+    m_yarnAwake = 1.5f;
+}
+
+/**
+ *  The ball of yarn: its loose end, then the ball, wound round with strands
+ * that turn as it rolls, and a little shine.
+ */
+void DesktopCompanion::drawYarn() {
+    if (!yarnShown() || !m_yarnPlaced) return;
+    drawPolyline(*m_target, m_strand, 3.4f, ShapeArt::OUTLINE);
+    drawPolyline(*m_target, m_strand, 1.6f, YARN_FILL);
+
+    sf::CircleShape edge(YARN_RADIUS + 1.6f, 32);
+    edge.setOrigin({YARN_RADIUS + 1.6f, YARN_RADIUS + 1.6f});
+    edge.setPosition(m_yarnPos);
+    edge.setFillColor(ShapeArt::OUTLINE);
+    m_target->draw(edge);
+    sf::CircleShape ball(YARN_RADIUS, 32);
+    ball.setOrigin({YARN_RADIUS, YARN_RADIUS});
+    ball.setPosition(m_yarnPos);
+    ball.setFillColor(YARN_FILL);
+    m_target->draw(ball);
+
+    // Wound strands: half-ellipses at different slants, all turning with the ball
+    static const float SLANT[] = {0.0f, 0.75f, 1.6f, 2.45f};
+    static const float FLAT[]  = {0.35f, 0.6f, 0.25f, 0.5f};
+    for (int k = 0; k < 4; ++k) {
+        const float rot = m_yarnAngle + SLANT[k];
+        const float c = std::cos(rot), s = std::sin(rot);
+        const float a = YARN_RADIUS * 0.82f, b = a * FLAT[k];
+        std::vector<sf::Vector2f> arc;
+        for (int i = 0; i <= 10; ++i) {
+            const float t = PI * i / 10.0f;
+            const sf::Vector2f p{a * std::cos(t), b * std::sin(t)};
+            arc.push_back(m_yarnPos + sf::Vector2f{p.x * c - p.y * s, p.x * s + p.y * c});
+        }
+        drawPolyline(*m_target, arc, 1.3f, YARN_WRAP);
+    }
+    sf::CircleShape shine(2.0f, 12);
+    shine.setOrigin({2.0f, 2.0f});
+    shine.setPosition(m_yarnPos + sf::Vector2f{-4.5f, -4.5f});
+    shine.setFillColor(YARN_SHINE);
+    m_target->draw(shine);
 }

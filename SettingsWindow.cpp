@@ -21,7 +21,7 @@ namespace {
         IDC_SOURCE, IDC_FOLDER, IDC_BROWSE, IDC_THRESHOLD,
         IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS, IDC_HOTKEY_SOURCE,
         IDC_FOCUS, IDC_BREAK,
-        IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES,
+        IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL,
         IDC_SLEEP_AFTER,
         IDC_EDIT_AS_TEXT,
         IDC_HINT = 900 // Gray helper text
@@ -179,7 +179,7 @@ namespace {
                                    IDC_THRESHOLD, IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS,
                                    IDC_HOTKEY_SOURCE, IDC_FOCUS, IDC_BREAK, IDC_SLEEP_AFTER};
     constexpr int COMBO_FIELDS[] = {IDC_UNITS, IDC_SOURCE};
-    constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES};
+    constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL};
 
     FormSnapshot takeSnapshot() {
         FormSnapshot snapshot;
@@ -332,7 +332,7 @@ namespace {
         y += GROUP_TOP + ROW_STEP + 6 + 8;
 
         // General ----------------------------------------------------------
-        addGroup(L"General", y, GROUP_TOP + 3 * 28 + 6);
+        addGroup(L"General", y, GROUP_TOP + 4 * 28 + 6);
         row = y + GROUP_TOP;
         addCheckbox(IDC_SHOW_CAT, L"Show cat", LABEL_X, row, 130);
         addCheckbox(IDC_SHOW_CLOCK, L"Show clock", LABEL_X + 140, row, 150);
@@ -346,7 +346,9 @@ namespace {
         addLabel(L"Nap after:", LABEL_X + 140, row, 70);
         addEdit(IDC_SLEEP_AFTER, LABEL_X + 212, row, 40, ES_NUMBER);
         addHint(L"min idle (0 = never)", LABEL_X + 258, row, 140);
-        y += GROUP_TOP + 3 * 28 + 6 + 12;
+        row += 28;
+        addCheckbox(IDC_YARN_BALL, L"Yarn ball", LABEL_X, row, 130);
+        y += GROUP_TOP + 4 * 28 + 6 + 12;
 
         // Buttons ----------------------------------------------------------
         add(L"BUTTON", L"Edit as text...", WS_TABSTOP | BS_PUSHBUTTON, MARGIN, y, 110, 28, IDC_EDIT_AS_TEXT);
@@ -382,6 +384,7 @@ namespace {
         CheckDlgButton(g.hwnd, IDC_PURR_SOUND, s.purrSound ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(g.hwnd, IDC_MEOW_SOUND, s.meowSound ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(g.hwnd, IDC_MUSIC_NOTES, s.musicNotes ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(g.hwnd, IDC_YARN_BALL, s.yarnBall ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(g.hwnd, IDC_START_WITH_WINDOWS,
                        TrayController::isStartWithWindowsEnabled() ? BST_CHECKED : BST_UNCHECKED);
     }
@@ -481,6 +484,7 @@ namespace {
         s.purrSound            = IsDlgButtonChecked(g.hwnd, IDC_PURR_SOUND) == BST_CHECKED;
         s.meowSound            = IsDlgButtonChecked(g.hwnd, IDC_MEOW_SOUND) == BST_CHECKED;
         s.musicNotes           = IsDlgButtonChecked(g.hwnd, IDC_MUSIC_NOTES) == BST_CHECKED;
+        s.yarnBall             = IsDlgButtonChecked(g.hwnd, IDC_YARN_BALL) == BST_CHECKED;
         s.sleepAfterMinutes    = sleepAfter;
 
         if (!s.save(g.settingsPath)) {

@@ -1857,6 +1857,27 @@ bool CatRig::bat(sf::Vector2f target) {
     return true;
 }
 
+bool CatRig::canSwat(sf::Vector2f point) const {
+    if (!m_builtIn || !m_parts[PawLeft].loaded || !m_parts[PawRight].loaded) return false;
+    const int side = (point.x < m_ground.x) ? 0 : 1;
+    const sf::Vector2f d = point - pawRestCentre(side);
+    // Out to the side, down near the ground (not in under its own paws)
+    return std::abs(d.x) > 20.0f && d.y > -70.0f && std::hypot(d.x, d.y) < BAT_REACH + 15.0f;
+}
+
+bool CatRig::swat(sf::Vector2f target) {
+    if (m_batSide >= 0 || m_rollTime >= 0.0f || m_sleepAmount > 0.2f || m_curl > 0.3f || m_reachTime >= 0.0f ||
+        m_held > 0.05f || m_groomTime >= 0.0f || !canSwat(target)) return false;
+    m_batSide  = (target.x < m_ground.x) ? 0 : 1;
+    m_batTime  = 0.0f;
+    m_batReach = target - pawRestCentre(m_batSide);
+    m_batReach.y = std::min(m_batReach.y, 0.0f);   // (Never down through the ground)
+    const float len = std::hypot(m_batReach.x, m_batReach.y);
+    if (len > BAT_REACH) m_batReach *= BAT_REACH / len;
+    m_kneadTime = std::min(m_kneadTime, 0.0f);
+    return true;
+}
+
 void CatRig::noticeSong() {
     auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
     m_songTime = 0.0f;

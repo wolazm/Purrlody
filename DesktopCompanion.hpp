@@ -65,6 +65,13 @@ private:
     void updateWeatherMoods(float dt);
     void drawSnow(bool nearLayer);
     void drawBolt();
+    // Yarn ball: a toy on the ground beside the cat (window units)
+    bool grabYarn(sf::Vector2f clickPos);              // A press on the ball picks it up (true if it hit)
+    void updateYarn(float dt);                         // Rolling, bouncing, being carried by the mouse, the loose strand
+    void yarnCatInputs(float dt, CatRig::Inputs& in);  // The cat watches it, and swats it when it comes within reach
+    void yarnStrike();                                 // A swipe connecting knocks it rolling away
+    void drawYarn();
+    bool yarnShown() const { return m_settings.yarnBall && m_settings.showCat; }
     bool isSnowing() const { return m_weatherCondition == "Snow"; }
     bool isStormy() const  { return m_weatherCondition == "Thunderstorm"; }
     void drawCircle(sf::Vector2f center, float radius, sf::Color color);
@@ -219,6 +226,7 @@ private:
     bool                       m_isDaytime = true;          // Sun up where the weather is from
     float                      m_currentTemp = 82.0f;
     std::string                m_weatherCondition = "Sunny";
+    bool                       m_weatherKnown = false;      // A real reading (or a debug key) has set the weather; until then no weather moods
 
     // Weather Worker Thread Handoff
     std::thread                    m_weatherThread;
@@ -261,6 +269,20 @@ private:
     unsigned                    m_boltSeed    = 0;        // Shape of its zigzag
     float                       m_sleepZTimer = 1.0f;     // Until the next one
     bool                        m_sleepZBig   = false;    // Small and big in turn
+    // Yarn ball
+    bool                        m_yarnPlaced  = false;    // Put down beside the cat yet
+    sf::Vector2f                m_yarnPos;                // Centre, window units
+    sf::Vector2f                m_yarnVel;
+    float                       m_yarnAngle   = 0.0f;     // How far it has rolled round, radians
+    float                       m_yarnSpin    = 0.0f;     // Radians/s
+    bool                        m_yarnHeld    = false;    // Picked up with the mouse
+    sf::Vector2f                m_yarnGrabOffset;
+    std::vector<sf::Vector2f>   m_strand, m_strandPrev;   // The loose end of the yarn, from the ball out
+    float                       m_yarnAwake   = 0.0f;     // Seconds more to keep animating (it, or its strand, still moving)
+    float                       m_yarnSwatCooldown = 1.0f;
+    float                       m_yarnPlayTimer = 30.0f;  // Until it bats the ball about on its own
+    float                       m_yarnHitCooldown = 0.0f; // One knock per swipe
+    sf::Vector2f                m_prevCarryVel;
     std::vector<Sparkle>     m_sparkles;
     std::vector<RainDrop>       m_raindrops;
     std::vector<RainSplash>     m_splashes;
