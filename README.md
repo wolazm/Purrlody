@@ -184,6 +184,7 @@ Purrlody adds an icon to the notification area (it may be under the **^** overfl
 * **Always on top**: keep the cat and clock above other windows (on by default), or uncheck it to let them sit among your windows like any other app
 * **Purr sound**: turn the purr on or off (on by default); with it off the cat still purrs, just silently
 * **Meow sound**: turn the meow on or off (on by default); with it off petting is silent and the mouth stays shut
+* **Music notes**: show or hide the notes that float up to the beat while music plays (on by default); with them off the cat still bobs to the music, it just has nothing to bat at
 * **Reset window positions**: move the cat back to the bottom-right corner and the clock to just above it
 * **Start with Windows**: launch automatically when you sign in
 * **Settings...**: opens the settings window (see [Settings](#settings-settingsini))
@@ -250,6 +251,7 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 | | `audio_threshold` | `0.01` | Loudness that counts as "music playing" |
 | `[cat]` | `purr` | `true` | Purr sound on/off; off, it still purrs (head tilt, kneading), just silently (also set from the tray and the settings window) |
 | | `meow` | `true` | Meow sound on/off when you pet it (also set from the tray and the settings window) |
+| | `music_notes` | `true` | Notes float up to the beat while music plays (also set from the tray and the settings window) |
 | | `purr_volume`, `meow_volume` | `60`, `70` | Loudness, 0-100 (0 = silent) |
 | `[hotkeys]` | `play_pause`, `next`, `previous`, `toggle_source` | `P`, `N`, `B`, `M` | `Ctrl+Alt+<letter or digit>`, or `none` |
 | `[pomodoro]` | `focus_minutes`, `break_minutes` | `25`, `5` | Timer lengths |

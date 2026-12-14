@@ -454,6 +454,10 @@ void DesktopCompanion::handleTrayCommands() {
         m_settings.meowSound = !m_settings.meowSound;
         changed = true;
     }
+    if (commands & TrayController::CmdToggleNotes) {
+        m_settings.musicNotes = !m_settings.musicNotes;
+        changed = true;
+    }
     if (commands & TrayController::CmdResetPositions) {
         m_settings.catPosition.reset();
         m_settings.clockPosition.reset();
@@ -475,7 +479,8 @@ void DesktopCompanion::syncTrayMenu() {
                         m_settings.showClock && m_clockWindow.isOpen(),
                         m_settings.alwaysOnTop,
                         m_settings.purrSound,
-                        m_settings.meowSound);
+                        m_settings.meowSound,
+                        m_settings.musicNotes);
 }
 
 /**
@@ -1585,7 +1590,7 @@ void DesktopCompanion::updateAnimation(float dt) {
             auto pick    = [this](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(m_rng); };
 
             const int chord = pick(0, PALETTE_SIZE - 1);
-            const int toSpawn = pick(1, 3);
+            const int toSpawn = m_settings.musicNotes ? pick(1, 3) : 0;   // (Off: it still bobs to the beat)
             for (int i = 0; i < toSpawn; ++i) {
                 Sparkle note;
                 note.position    = {uniform(15.0f, windowWidth - 15.0f), windowHeight - uniform(8.0f, 30.0f)};
