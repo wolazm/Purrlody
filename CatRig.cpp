@@ -27,6 +27,13 @@ namespace {
     constexpr float TAIL_CURL[] = {43.0f, 23.0f, 36.0f, 37.0f, 36.0f, 32.0f, 27.0f, 13.0f, -6.0f, -9.0f, 12.0f, 19.0f};
     constexpr float TAIL_CURL_RAISE = 60.0f;   // Its base rises behind the body, so the tail has room to wrap down round
     constexpr float TAIL_FRONT_FROM = 4.5f;    // Curled, the tail is drawn again in front of the paws from this joint out
+    // Dangling, picked up: how far it lifts in its window (art px), how much lower
+    // its paws hang, its tail drooping in a lazy J (extra bend per joint), and
+    // the most it swings (degrees)
+    constexpr float DANGLE_LIFT  = 80.0f;
+    constexpr float DANGLE_PAWS  = 55.0f;
+    constexpr float DANGLE_SWING = 15.0f;
+    constexpr float TAIL_HANG[]  = {58.0f, 31.0f, 28.0f, 19.0f, 3.0f, -11.0f, -26.0f, -35.0f, -38.0f, -29.0f, -23.0f, -17.0f};
 
     struct PartInfo {
         const char* name;
@@ -609,6 +616,25 @@ void CatRig::update(float dt, const Inputs& in) {
     m_asleepFor = (in.sleepy && sleep > 0.9f) ? m_asleepFor + dt : 0.0f;
     m_curl = (m_asleepFor > 4.0f) ? std::min(1.0f, m_curl + dt / 6.0f) : std::max(0.0f, m_curl - dt / 1.2f);   // Steady, so the tail sweeps round on cue
     const float curled = smoothstep(m_curl);
+
+    // Picked up: it dangles from where it's held, legs and tail hanging, and
+    // swings behind the way it's carried. Set down, it drops onto its feet,
+    // squashes, and gives itself a shake
+    m_held = approach(m_held, in.held ? 1.0f : 0.0f, in.held ? 7.0f : 14.0f, dt);
+    const float held = smoothstep(m_held);
+    if (in.held && in.grabPoint) m_hangPivot = *in.grabPoint;
+    const float swingTarget = in.held ? std::clamp(in.carryVelocity.x * 0.03f, -DANGLE_SWING, 0.65f * DANGLE_SWING)   /* (less toward the tail side: it would dip) */ : 0.0f;
+    m_swing.update(swingTarget, 38.0f, in.held ? 2.0f : 9.0f, dt);   // Swings and overshoots; settles quickly once down
+    m_swing.value = std::clamp(m_swing.value, -DANGLE_SWING * 1.3f, DANGLE_SWING * 0.85f);
+    if (m_wasHeld && !in.held) { m_squash.kick(-2.2f); m_shakeTime = 0.0f; }
+    m_wasHeld = in.held;
+    float shake = 0.0f;   // Degrees, a quick head-and-shoulders shake after landing
+    if (m_shakeTime >= 0.0f) {
+        m_shakeTime += dt;
+        const float s = (m_shakeTime - 0.3f) / 0.55f;
+        if (s >= 1.0f)      m_shakeTime = -1.0f;
+        else if (s > 0.0f)  shake = 11.0f * std::sin(2.0f * PI * 3.5f * s) * (1.0f - s);
+    }
     m_energy = approach(m_energy, in.musicActive ? std::clamp(in.audioEnergy / 0.15f, 0.0f, 1.0f) : 0.0f, 3.0f, dt);
     const float energy = m_energy;
 
@@ -835,7 +861,9 @@ void CatRig::update(float dt, const Inputs& in) {
     m_pose[Body].scale.y *= (1.0f - 0.08f * crouch) * (1.0f - 0.06f * roll);
     m_pose[Body].scale.x *= 1.0f + 0.07f * curled;    // Curled up: a low, round loaf
     m_pose[Body].scale.y *= 1.0f - 0.13f * curled;
-    m_pose[Body].offset   = {1.2f * wiggle + rollShift, -hop + 10.0f * roll};   // Rolling over, it sinks and shifts to stay in view
+    m_pose[Body].scale.x *= 1.0f - 0.04f * held;     // Dangling: stretched long
+    m_pose[Body].scale.y *= 1.0f + 0.07f * held;
+    m_pose[Body].offset   = {1.2f * wiggle + rollShift, -hop + 10.0f * roll - DANGLE_LIFT * held};   // Rolling over, it sinks and shifts to stay in view
 
     // What holds its attention: a moving cursor first; with the cursor idle,
     // whatever it's been given to watch (a floating music note); otherwise
@@ -940,7 +968,8 @@ void CatRig::update(float dt, const Inputs& in) {
     // The groove goes on top, in time (not through the springs, which would lag it)
     m_pose[Head].rotation = m_headTilt.value + grooveSway + m_rollSide * 8.0f * roll   // Lying on its side, the cheek goes further down
                           + groomSide * (5.0f * groomLick + 13.0f * groomWipe)          // Grooming: leans into the paw
-                          + 5.0f * windAway;                                          // Turning from a gust
+                          + 5.0f * windAway                                           // Turning from a gust
+                          + shake;                                                    // Shaking itself off after being set down
     m_pose[Head].offset   = {m_headSide.value + 0.6f * grooveSway,
                              std::clamp(m_headBob.value + grooveBob, -12.0f, 22.0f + 16.0f * curled)};
 
@@ -974,7 +1003,8 @@ void CatRig::update(float dt, const Inputs& in) {
     }
     const float leanTarget = awake * (m_shiftLean + 1.5f * look.x) + 0.35f * groove + batSide * 2.5f * batOut;
     m_bodyLean.update(std::clamp(leanTarget, -3.5f, 1.8f), 14.0f, 5.0f, dt);
-    m_pose[Body].rotation = m_bodyLean.value + wiggle + happySway + rollAngle;   // (haunch wiggle, happy wiggle, flopped over)
+    m_pose[Body].rotation = m_bodyLean.value + wiggle + happySway + rollAngle   // (haunch wiggle, happy wiggle, flopped over)
+                          + 0.3f * shake;                                     // (shaking itself off)
 
     // Front paws stand on the ground on their own, so they stay put while the
     // body breathes, and move a little:
@@ -1027,6 +1057,11 @@ void CatRig::update(float dt, const Inputs& in) {
         const float lift = std::clamp(m_pawLift[e].value, -4.0f, 12.0f);
         Pose& pose = m_pose[part];
         pose.offset   = {m_pawSlide[e].value + outward * 31.0f * bodyWiden - outward * pawIn, -std::max(lift, 0.0f) - hop - pawUp};
+        if (held > 0.001f) {   // Dangling: hanging below the lifted body, paddling the air a little
+            const float paddle = std::sin(m_time * 2.4f + e * PI);
+            pose.offset   += sf::Vector2f{held * (-outward * 4.0f + 3.0f * paddle), -held * (DANGLE_LIFT - DANGLE_PAWS - 4.0f * paddle)};
+            pose.rotation += held * 7.0f * paddle;
+        }
         pose.rotation = -outward * 1.5f * std::max(lift, 0.0f);    // Toes tip inward as it lifts
         if (roll > 0.001f) {   // On its side: the paws go over with the body, curled up, kneading the air
             const sf::Vector2f rest{outward * 31.0f, 2.0f};
@@ -1084,7 +1119,7 @@ void CatRig::update(float dt, const Inputs& in) {
     //  - joints further out are softer, bouncier springs (follow-through)
     //  - the tip has a life of its own: its hook slowly curls and uncurls, and
     //    now and then it gives a quick flick (more often to music)
-    const float tailAmp = (1.0f - 0.8f * sleep) * (1.0f - 0.6f * curled);
+    const float tailAmp = (1.0f - 0.8f * sleep) * (1.0f - 0.6f * curled) * (1.0f - 0.6f * held);
     m_tailPhase += dt * (1.35f + 0.35f * std::sin(t * 0.23f) + 0.15f * std::sin(t * 0.61f)) * (1.0f - 0.5f * sleep);
     const float ph = m_tailPhase;
 
@@ -1123,12 +1158,14 @@ void CatRig::update(float dt, const Inputs& in) {
                            + curl * smoothstep((k - 0.4f) / 0.6f)       // Ramps in along the outer half
                            + m_groove * swish * std::cos(groovePhase - 1.7f * k)
                            + m_hunt * 7.0f * std::sin(t * 13.0f - 3.0f * k) * smoothstep((k - 0.55f) / 0.45f)   // Twitchy tip, hunting
-                           + (m_builtIn ? smoothstep((m_curl - 0.7f * (1.0f - k)) / 0.3f) * TAIL_CURL[i] : 0.0f);   // Wrapped round its paws, tip first (the built-in tail)
+                           + (m_builtIn ? smoothstep((m_curl - 0.7f * (1.0f - k)) / 0.3f) * TAIL_CURL[i] : 0.0f)    // Wrapped round its paws, tip first (the built-in tail)
+                           + (m_builtIn ? held * TAIL_HANG[i] : 0.0f)   // Dangling, drooped (the built-in tail)
+                           - held * 0.06f * m_swing.value;               // ...and hanging straighter than the body swings
         // Never folding back over the head: the bend toward it, added up from
         // the base, is held at a limit (it gently stops there instead)
-        const float held = std::max(target, -34.0f - towardHead);
-        towardHead += held;
-        m_tail[i].update(held, 30.0f - 16.0f * k, 6.0f - 3.6f * k, dt);
+        const float bent = std::max(target, -34.0f - 60.0f * m_held - towardHead);   // (Hanging, it may hook back further)
+        towardHead += bent;
+        m_tail[i].update(bent, 30.0f - 16.0f * k, (6.0f - 3.6f * k) * (1.0f + 1.5f * m_held), dt);   // (Hanging, it sways less)
 
         const Part part = TAIL_PARTS[i];
         if (!m_parts[part].loaded) { carried += m_tail[i].value; continue; }
@@ -1632,7 +1669,10 @@ void CatRig::drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base
 }
 
 void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
-    const sf::Transform base = states.transform;
+    // Carried, the whole cat swings from where it's held
+    sf::Transform swing;
+    if (std::abs(m_swing.value) > 0.01f) swing.rotate(sf::degrees(m_swing.value), m_hangPivot);
+    const sf::Transform base = states.transform * swing;
     auto drawable = [this](int part) { return m_parts[part].loaded && m_pose[part].visible; };
     // Layered parts (the tail) draw as a group: all outline layers, then all
     // main textures, then all detail layers, so the pieces read as one shape
@@ -1772,12 +1812,19 @@ std::optional<std::pair<sf::Vector2f, float>> CatRig::batStrike() const {
 }
 
 void CatRig::drawBatLeg(sf::RenderTarget& target, const sf::Transform& base) const {
+    // Picked up, both forelegs show between the body and the hanging paws
+    for (int e = 0; e < 2; ++e)
+        if (m_held > 0.05f && e != m_batSide) drawForeleg(target, base, e, {115.0f + (e == 0 ? -38.0f : 38.0f), 150.0f});
     if (m_batSide < 0) return;
     const float side = (m_batSide == 0) ? -1.0f : 1.0f;
-    const sf::Vector2f paw = worldTransform(m_batSide == 0 ? PawLeft : PawRight).transformPoint({32.0f, 28.0f});
+    drawForeleg(target, base, m_batSide, {115.0f + side * 45.0f, 135.0f});
+}
+
+void CatRig::drawForeleg(sf::RenderTarget& target, const sf::Transform& base, int e, sf::Vector2f shoulderLocal) const {
+    const sf::Vector2f paw = worldTransform(e == 0 ? PawLeft : PawRight).transformPoint({32.0f, 28.0f});
     // Drawn behind the body from a shoulder well inside it, so the leg comes
     // out from the body's edge (and hides behind it while the paw is low)
-    const sf::Vector2f shoulder = worldTransform(Body).transformPoint({115.0f + side * 45.0f, 135.0f});
+    const sf::Vector2f shoulder = worldTransform(Body).transformPoint(shoulderLocal);
     sf::Vector2f along = shoulder - paw;
     const float len = std::hypot(along.x, along.y);
     if (len < 1.0f) return;

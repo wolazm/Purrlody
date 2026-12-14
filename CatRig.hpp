@@ -44,6 +44,9 @@ public:
         bool  purring     = false;          // Purring (the mouse is over it): eyes close happily
         float voice       = 0.0f;           // Meowing: how open the mouth is, 0..1, following the sound
         float jitter      = 0.0f;           // 0..1 how fast and zig-zaggy the cursor is moving (prey!)
+        bool  held        = false;          // Picked up and being carried (its window dragged)
+        sf::Vector2f carryVelocity;         // How fast it is being carried, window px/s
+        std::optional<sf::Vector2f> grabPoint; // Where it is held, rig coordinates (it swings from there)
     };
 
     // Loads custom art from a folder's rig.ini, or draws the built-in cat when there is none.
@@ -96,7 +99,7 @@ public:
     bool busy() const {
         return m_batSide >= 0 || m_pounceTime >= 0.0f || m_dilate > 0.01f || m_hunt > 0.01f ||
                m_rollTime >= 0.0f || m_happyWiggle >= 0.0f || m_grumpyTime > 0.0f || m_groomTime >= 0.0f ||
-               m_dripTime > 0.0f;
+               m_dripTime > 0.0f || m_held > 0.001f || m_shakeTime >= 0.0f || std::abs(m_swing.value) > 0.05f;
     }
     bool bat(sf::Vector2f target);
     std::optional<std::pair<sf::Vector2f, float>> batStrike() const;
@@ -229,6 +232,11 @@ private:
     float m_sleepAmount   = 0.0f;      // Eases 0 (awake) .. 1 (asleep)
     float m_asleepFor     = 0.0f;      // Seconds it has been fully asleep
     float m_curl          = 0.0f;      // 0..1 curled up in a loaf, tail wrapped round its paws (deep asleep)
+    float m_held          = 0.0f;      // 0..1 dangling, picked up
+    bool  m_wasHeld       = false;
+    float m_shakeTime     = -1.0f;     // Seconds since it was set down (lands, then shakes itself), <0 = none
+    sf::Vector2f m_hangPivot;          // Where it hangs from while carried, rig coordinates
+    Spring m_swing;                    // Degrees it swings from there, trailing behind the way it is carried
     sf::Vector2f m_microFlick;         // Tiny gaze offset while holding a look, art px
     float m_microTimer    = 0.5f;      // Until the next tiny flick
 
@@ -274,6 +282,8 @@ private:
     bool         m_squinting = false;
     sf::Vector2f pawRestCentre(int side) const;
     void drawBatLeg(sf::RenderTarget& target, const sf::Transform& base) const;
+    // A foreleg from a shoulder inside the body (body coordinates) down to that side's paw, drawn behind the body
+    void drawForeleg(sf::RenderTarget& target, const sf::Transform& base, int side, sf::Vector2f shoulderLocal) const;
     Spring m_earLeft, m_earRight;      // Degrees
     std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
     Spring m_umbrellaSway;             // Degrees (built-in leaf plant: how far the stem bends)

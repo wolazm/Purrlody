@@ -96,6 +96,9 @@ private:
     void setClockVisible(bool visible);
     void placeWindows();
     void dragWindow(sf::RenderWindow& window, std::optional<sf::Vector2i>& saved);
+    void rememberDrop(sf::RenderWindow& window, sf::Vector2i before, std::optional<sf::Vector2i>& saved, bool carryClock);
+    void beginCatDrag(sf::Vector2f clickPos);
+    void updateCatDrag(float dt);
 
     // High DPI: windows draw in logical units through a view; the OS window is
     // logical size x monitor scale, so art and text render at full resolution
@@ -136,6 +139,13 @@ private:
     bool                       m_draggingCat = false;
     sf::Vector2i               m_dragCatStart;         // Where the cat and clock were when the drag began
     sf::Vector2i               m_dragClockStart;
+    bool                       m_catGrabbed = false;   // Mouse down on the cat (a pet, or picking it up)
+    bool                       m_carrying   = false;   // ...and moved: it is being carried, dangling
+    sf::Vector2i               m_grabOffset;           // Cursor minus window position, physical px
+    sf::Vector2i               m_grabStart;            // Window position when it was grabbed
+    sf::Vector2i               m_prevCatPos;
+    sf::Vector2f               m_carryVel;             // How fast it is carried, window units/s
+    sf::Vector2f               m_grabRig;              // Where it was grabbed, rig coordinates
     sf::Vector2i               m_lastMouse;            // To notice the cursor moving (smoother eye tracking)
     float                      m_mouseMovedTimer = 0.0f;
     sf::Vector2i               m_prevMousePixel;       // Last frame's cursor, to measure how it darts about

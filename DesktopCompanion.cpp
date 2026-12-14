@@ -571,7 +571,15 @@ void DesktopCompanion::dragWindow(sf::RenderWindow& window, std::optional<sf::Ve
     ReleaseCapture();
     SendMessage(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);   // Returns when the mouse is released
     m_draggingCat = false;
+    rememberDrop(window, before, saved, carryClock);
+}
 
+/**
+ *  After a drag: refits to the new monitor's scaling and saves where the window
+ * (and the clock, if it was carried along) ended up.
+ */
+void DesktopCompanion::rememberDrop(sf::RenderWindow& window, sf::Vector2i before,
+                                    std::optional<sf::Vector2i>& saved, bool carryClock) {
     // Dropped on a monitor with different scaling: resize before saving the spot
     updateDpiScales();
 
@@ -594,6 +602,68 @@ void DesktopCompanion::dragWindow(sf::RenderWindow& window, std::optional<sf::Ve
         if (m_settings.clockPosition) m_settings.clockPosition = clamped;
     }
     saveSettings();
+}
+
+/**
+ *  Picks the cat up: from here the window follows the mouse every frame (not
+ * Windows' move loop, which would freeze the cat), so it can dangle and swing
+ * while it's carried. A press that doesn't move is just a pet.
+ */
+void DesktopCompanion::beginCatDrag(sf::Vector2f clickPos) {
+    POINT cursor{};
+    if (!GetCursorPos(&cursor)) return;
+    const sf::Vector2i pos = m_window.getPosition();
+    m_catGrabbed  = true;
+    m_carrying    = false;
+    m_grabOffset  = sf::Vector2i{cursor.x, cursor.y} - pos;
+    m_grabStart   = pos;
+    m_prevCatPos  = pos;
+    m_carryVel    = {0.0f, 0.0f};
+    m_grabRig     = (clickPos - sf::Vector2f(Config::SIDE_PADDING, Config::TOP_PADDING)) / Config::SCALE_FACTOR;
+    // Carrying the cat carries the clock along, keeping their offset
+    m_draggingCat = m_clockWindow.isOpen();
+    if (m_draggingCat) {
+        m_dragCatStart   = pos;
+        m_dragClockStart = m_clockWindow.getPosition();
+    }
+    SetCapture(static_cast<HWND>(m_window.getNativeHandle()));   // Keep the mouse when it leaves the window
+}
+
+/**
+ *  Each frame while the cat is held: follows the mouse (once it has moved a
+ * few pixels), tracks how fast it's carried, and sets it down when the
+ * button comes up.
+ */
+void DesktopCompanion::updateCatDrag(float dt) {
+    if (!m_catGrabbed) return;
+    const int button = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
+    POINT cursor{};
+    if (!(GetAsyncKeyState(button) & 0x8000) || !GetCursorPos(&cursor)) {
+        ReleaseCapture();
+        m_catGrabbed  = false;
+        m_draggingCat = false;
+        m_carryVel    = {0.0f, 0.0f};
+        if (m_carrying) {
+            m_carrying = false;
+            rememberDrop(m_window, m_grabStart, m_settings.catPosition, m_clockWindow.isOpen());
+        }
+        return;
+    }
+    const sf::Vector2i target = sf::Vector2i{cursor.x, cursor.y} - m_grabOffset;
+    if (!m_carrying && (std::abs(target.x - m_grabStart.x) > 4 || std::abs(target.y - m_grabStart.y) > 4))
+        m_carrying = true;
+    if (!m_carrying) return;
+    if (target != m_window.getPosition()) {
+        // (The move hook brings the clock along)
+        SetWindowPos(static_cast<HWND>(m_window.getNativeHandle()), nullptr, target.x, target.y, 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    // How fast it's carried, in window units per second, smoothed a little
+    if (dt > 0.0f) {
+        const sf::Vector2f raw = sf::Vector2f(target - m_prevCatPos) / (dt * m_mainScale);
+        m_carryVel += (raw - m_carryVel) * std::min(1.0f, 14.0f * dt);
+    }
+    m_prevCatPos = target;
 }
 
 /**
@@ -772,6 +842,7 @@ void DesktopCompanion::run() {
     while (m_window.isOpen()) {
         float dt = deltaClock.restart().asSeconds();
         processEvents();
+        updateCatDrag(dt);
         if (!m_window.isOpen()) break;
         checkSettingsFile(dt);
         updateAnimation(dt);
@@ -1700,6 +1771,10 @@ void DesktopCompanion::updateAnimation(float dt) {
             m_isHovered = false;
         }
     }
+    if (m_carrying) {   // No media buttons popping up while it's carried about
+        m_isHovered  = false;
+        m_hoverTimer = 0.0f;
+    }
 
     // -------------------------------------------------------------------------
     // Cat Motion (breathing, tail, blinks, grooving, looking at the cursor...)
@@ -1711,6 +1786,9 @@ void DesktopCompanion::updateAnimation(float dt) {
         in.beat        = m_beatThisFrame;
         in.raining     = m_isRaining;
         in.sleepy      = !m_musicActive && isUserIdle();
+        in.held          = m_carrying;            // Picked up: dangles and swings
+        in.carryVelocity = m_carryVel;
+        in.grabPoint     = m_grabRig;
 
         // Cursor anywhere on screen, in the cat's art coordinates
         const sf::Vector2i mousePixel = sf::Mouse::getPosition();
@@ -1733,6 +1811,7 @@ void DesktopCompanion::updateAnimation(float dt) {
                 m_lastMoveDir = dir;
             }
             m_cursorZigzag *= std::exp(-1.5f * dt);
+            if (m_catGrabbed) m_cursorBuzz = m_cursorZigzag = 0.0f;   // Carrying it about is not a toy to chase
             // Only when it's near enough for the cat to care (its window's centre)
             const sf::Vector2f catCentre = sf::Vector2f(m_window.getPosition()) + sf::Vector2f(m_window.getSize()) * 0.5f;
             const sf::Vector2f off = sf::Vector2f(mousePixel) - catCentre;
@@ -1744,7 +1823,7 @@ void DesktopCompanion::updateAnimation(float dt) {
 
         // Purrs while the mouse is over it: on the cat itself (not the space
         // around it), and only if no other window is on top of it there
-        if (m_settings.showCat && m_cat.isOver(*in.lookAt)) {
+        if (m_settings.showCat && !m_carrying && m_cat.isOver(*in.lookAt)) {   // (Not while it dangles)
             const HWND under = WindowFromPoint(POINT{mousePixel.x, mousePixel.y});
             if (under && GetAncestor(under, GA_ROOT) == m_window.getNativeHandle()) {
                 purr(1.0f);
@@ -2297,7 +2376,7 @@ void DesktopCompanion::processEvents() {
                 }
                 else {
                     triggerPetEffect(clickPos);
-                    dragWindow(m_window, m_settings.catPosition);
+                    beginCatDrag(clickPos);
                 }
             }
         }
