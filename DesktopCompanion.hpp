@@ -208,6 +208,7 @@ private:
     std::vector<float>                m_meowEnd;         // Seconds into each meow where it falls silent
     std::optional<sf::Sound>          m_meow;
     int                               m_meowIndex = -1;  // Meow playing (or last played)
+    float                             m_meowGain  = 1.0f; // This meow's loudness, 0.55..1 of meow_volume
     bool                       m_hasAudio    = false;
     bool                       m_wasPlaying  = false;
     bool                       m_isPlaying   = false; // Cached music status, refreshed once per frame

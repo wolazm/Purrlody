@@ -1180,7 +1180,8 @@ void DesktopCompanion::triggerPetEffect(sf::Vector2f clickPos) {
         if (count > 1 && pick == m_meowIndex) pick = (pick + 1 + std::uniform_int_distribution<int>(0, count - 2)(m_rng)) % count;
         m_meowIndex = pick;
         m_meow->setBuffer(m_meowBuffers[pick]);
-        m_meow->setVolume(static_cast<float>(m_settings.meowVolume));
+        m_meowGain = std::uniform_real_distribution<float>(0.55f, 1.0f)(m_rng);   // Some soft, some loud
+        m_meow->setVolume(m_meowGain * static_cast<float>(m_settings.meowVolume));
         m_meow->play();
     }
     m_cat.pet(canMeow);
@@ -1678,7 +1679,7 @@ void DesktopCompanion::updateAnimation(float dt) {
         if (m_meow && m_meowIndex >= 0 && m_meow->getStatus() == sf::Sound::Status::Playing) {
             const std::vector<float>& loudness = m_meowLoudness[m_meowIndex];
             const size_t step = static_cast<size_t>((m_meow->getPlayingOffset().asSeconds() + 0.05f) * 100.0f);
-            if (step < loudness.size()) in.voice = loudness[step];
+            if (step < loudness.size()) in.voice = loudness[step] * (0.5f + 0.5f * m_meowGain);   // A soft meow opens less
         }
 
         m_cat.update(dt, in);
