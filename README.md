@@ -55,7 +55,7 @@ Purrlody/
 │   │   └── Comfortaa.ttf
 │   ├── music/            # Drop your custom .mp3 / .wav audio files here
 │   └── sounds/
-│       ├── meow1.mp3, meow2.mp3, meow3.mp3   # Meows when petted (add more meow* files and they join in)
+│       ├── meow1.mp3 ... meow5.mp3   # Meows when petted (add more meow* files and they join in)
 │       └── purr.mp3      # The purr while hovered: "purring-cat_01" by freesound_community on Pixabay (#63402)
 └── .gitignore            # Build artifact exclusions (.exe, .o, build files)
 ```
