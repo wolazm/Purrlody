@@ -687,10 +687,12 @@ void CatRig::update(float dt, const Inputs& in) {
     const bool calm = sleep < 0.3f && !in.purring && m_attention < 0.3f && m_batSide < 0 && m_rollTime < 0.0f
                    && m_hunt < 0.05f && m_pounceTime < 0.0f && m_happyWiggle < 0.0f && m_grumpyTime <= 0.0f;
     if (m_groomTimer <= 0.0f) {
-        m_groomTimer = uniform(35.0f, 80.0f);
         if (calm && m_groomTime < 0.0f && m_kneadTime <= 0.0f) {
-            m_groomTime = 0.0f;
-            m_groomSide = (uniform(0.0f, 1.0f) < 0.5f) ? 0 : 1;
+            m_groomTime  = 0.0f;
+            m_groomSide  = (uniform(0.0f, 1.0f) < 0.5f) ? 0 : 1;
+            m_groomTimer = uniform(15.0f, 35.0f);
+        } else {
+            m_groomTimer = uniform(3.0f, 8.0f);   // Busy: tries again soon
         }
     }
     float groomLick = 0.0f, groomWipe = 0.0f, groomTongue = 0.0f;

@@ -234,7 +234,7 @@ private:
     float  m_blepTimer  = 40.0f;       // Until the tongue next pokes out
     float  m_blepTime   = -1.0f;       // Seconds left with the tongue out, -1 = none
     float  m_lickTime   = -1.0f;       // Seconds into a quick lick, -1 = none
-    float  m_groomTimer = 45.0f;       // Until it next grooms (licks a paw, wipes its face)
+    float  m_groomTimer = 12.0f;       // Until it next grooms (licks a paw, wipes its face)
     float  m_groomTime  = -1.0f;       // Seconds into grooming, <0 = none
     int    m_groomSide  = 0;           // Paw it grooms with (0 left, 1 right)
     Spring m_groomX, m_groomY;         // That paw's offset from its resting spot, art px
