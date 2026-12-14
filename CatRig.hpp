@@ -48,6 +48,7 @@ public:
         sf::Vector2f carryVelocity;         // How fast it is being carried, window px/s
         std::optional<sf::Vector2f> grabPoint; // Where it is held, rig coordinates (it swings from there)
         bool  loaf        = false;          // Settled in a loaf, paws tucked and tail wrapped, but awake (keeping you company while you focus)
+        bool  basking     = false;          // A sunny day: eyes drift shut contentedly, chin up, ears soft
     };
 
     // Loads custom art from a folder's rig.ini, or draws the built-in cat when there is none.
@@ -100,7 +101,7 @@ public:
     bool busy() const {
         return m_batSide >= 0 || m_pounceTime >= 0.0f || m_dilate > 0.01f || m_hunt > 0.01f ||
                m_rollTime >= 0.0f || m_happyWiggle >= 0.0f || m_grumpyTime > 0.0f || m_groomTime >= 0.0f ||
-               m_dripTime > 0.0f || m_held > 0.001f || m_shakeTime >= 0.0f || m_reachTime >= 0.0f || std::abs(m_swing.value) > 0.05f;
+               m_dripTime > 0.0f || m_held > 0.001f || m_shakeTime >= 0.0f || m_reachTime >= 0.0f || m_puffTime >= 0.0f || std::abs(m_swing.value) > 0.05f;
     }
     bool bat(sf::Vector2f target);
     // Reaches a front paw up toward a point (however far: it only shows the way) and taps
@@ -111,6 +112,14 @@ public:
     // A new song came on: ears flick, a curious glance and head tilt, and for a
     // few seconds the tail tip flicks on the beat
     void noticeSong();
+    // A thunderclap: it puffs up (fur and tail fluffed, ears flat, eyes wide) for a few seconds
+    void thunder();
+    // Shakes its head (snow on its ears); false if asleep, carried or already shaking
+    bool shakeOff();
+    // The head's transform, rig coordinates (things resting on its head move with it)
+    sf::Transform headTransform() const { return worldTransform(Head); }
+    // Whether a point (rig coordinates) is on its head or ears
+    bool isOverHead(sf::Vector2f point) const;
     std::optional<std::pair<sf::Vector2f, float>> batStrike() const;
 
     // A heavy drip from the leaf plopped down right beside it: ears flatten
@@ -244,6 +253,11 @@ private:
     float m_reachTime     = -1.0f;     // Seconds into reaching up and tapping toward something, <0 = none
     float m_songTime      = -1.0f;     // Seconds since a new song came on (flicks its tail tip on the beat for a while), <0 = none
     float m_songFlickDir  = 1.0f;      // Alternates each beat
+    float m_bask          = 0.0f;      // 0..1 basking in the sun
+    bool  m_baskClosed    = false;     // In an eyes-shut spell of it
+    float m_baskTimer     = 2.0f;
+    float m_puffTime      = -1.0f;     // Seconds since a thunderclap made it puff up, <0 = none
+    float m_puff          = 0.0f;      // 0..1 how puffed up it is (the tail is drawn thicker)
     sf::Vector2f m_reachDir;           // Which way it reaches (unit, up)
     float m_held          = 0.0f;      // 0..1 dangling, picked up
     bool  m_wasHeld       = false;

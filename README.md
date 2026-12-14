@@ -26,6 +26,7 @@ All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkl
   * **Naps When You're Away**: After a few minutes with no keyboard or mouse input (5 by default; `sleep_after_minutes` in settings.ini or "Nap after" in the settings window, 0 = never) it dozes off: eyes shut, ears and head droop, breathing slows, a yawn or two and a nod. Once fast asleep it settles down into a low, round loaf, chin sunk, and sweeps its tail round to lie across its paws, while little "z"s float up from above its ear. Music keeps it awake. Touch the mouse or keyboard and it uncurls and wakes with a big stretch and a yawn
   * **Dangles When Carried**: Pick the cat up by dragging it and it hangs from where you hold it: lifted up, body stretched long, forelegs dangling and paddling the air, tail drooping in a lazy curl. It swings behind the way you carry it, trailing back as you move and swinging past and back when you stop. Let go and it drops onto its feet with a squash and gives itself a quick shake. A click without moving is still just a pet
   * **Keeps You Company While You Focus**: Start a focus session on the clock and the cat settles into a loaf beside you, paws tucked and tail wrapped round, eyes open. A break starts with a big stretch and a yawn. When a session runs out it lets you know: it gets up, meows and reaches a paw up toward the clock, tapping at it, and keeps doing so every 15 seconds (four times in all) until you move the timer on; it stays awake for it even if it had dozed off
+  * **Weather Moods**: The weather sets its mood too. On a sunny day (when no music is playing) it sits back and basks, dozing with its eyes closed in contentment and peeking out now and then. When it snows, flakes drift down in front of and behind it, settle on its head and ears and melt away on the ground; once a few have piled up on its head it gives a quick shake and flings them off. In a thunderstorm, every so often a bolt of lightning flashes in a corner and the cat puffs right up, bigger all over with a bottle-brush tail, ears flat and pupils wide, before slowly smoothing back down. (Snow no longer brings the rain leaf.)
 * **Tray Icon & Settings**: A system tray icon with media controls, show/hide, "Start with Windows", and quit, plus a **Settings** window for weather, music, hotkeys, and Pomodoro options. Changes apply instantly; window positions are remembered (see [Settings](#settings-settingsini)).
 * **High-DPI Aware**: Renders sharply at any Windows display scale (125%, 150%, 200%...). Windows resize to match each monitor's scaling, including when dragged between monitors with different settings.
 * **Native Win32 Transparency & Dragging**: Uses Chroma Keying (`LWA_COLORKEY`) for borderless transparency, and drags the cat window itself (mouse capture, moved every frame) so the cat keeps animating while carried; the clock window hands its drags to the OS via `WM_NCLBUTTONDOWN`.
@@ -44,7 +45,7 @@ Purrlody/
 ├── Settings.hpp/.cpp     # User settings: load/save %APPDATA%\Purrlody\settings.ini
 ├── Tray.hpp/.cpp         # Tray icon + menu, global hotkeys, "Start with Windows"
 ├── SettingsWindow.hpp/.cpp # Native settings form (opened from the tray)
-├── Particles.hpp         # Flower, Sparkle (music note), RainDrop, RainSplash and RainRipple structs
+├── Particles.hpp         # Flower, Sparkle (music note), RainDrop, RainSplash, RainRipple, SleepZ and SnowFlake structs
 ├── Utils.hpp             # Win32, WinINet and JSON parsing declarations
 ├── Utils.cpp             # Utility implementations (API queries, media keys, transparency keying)
 ├── AudioMonitor.hpp/.cpp # WASAPI loopback capture of system audio for beat detection
@@ -231,6 +232,7 @@ The cat reacts to **any** audio playing on your PC, whichever source is selected
   * **`→` / `←`**: Next / Previous track.
   * **`M`**: Switch music source (System ↔ Local).
   * **`R`**: Toggle manual rain state on/off.
+  * **`W`**: Weather debug: cycle sunny → snow → thunderstorm → cloudy.
   * **`T`** / **`Y`**: Weather debug: lower / raise the temperature by 10°.
   * **`ESC`**: Exit application.
 * **`Alt+F4`** on the clock hides it (bring it back from the tray menu); on the cat it quits.

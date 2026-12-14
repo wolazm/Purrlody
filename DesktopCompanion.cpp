@@ -912,7 +912,7 @@ void DesktopCompanion::run() {
 bool DesktopCompanion::isMainWindowAnimating() const {
     return m_musicActive || m_isRaining || m_mouseMovedTimer > 0.0f ||
            (m_trackText && m_sourcePlaying) ||
-           !m_flowers.empty() || !m_sparkles.empty() || !m_starBits.empty() || !m_sleepZs.empty() ||
+           !m_flowers.empty() || !m_sparkles.empty() || !m_starBits.empty() || !m_sleepZs.empty() || isSnowing() || !m_snow.empty() || m_boltTime >= 0.0f ||
            !m_raindrops.empty() || !m_splashes.empty() || !m_ripples.empty() ||
            m_purrTime > 0.0f || m_purrLevel > 0.0f || (m_settings.showCat && m_cat.busy());
 }
@@ -1174,7 +1174,8 @@ void DesktopCompanion::startWeatherWorker() {
             if (json.find("\"temp\":") != std::string::npos) {
                 m_pendingWeather = WeatherReport{ parseIsRaining(json),
                                                   parseTemperature(json),
-                                                  parseWeatherCondition(json) };
+                                                  parseWeatherCondition(json),
+                                                  parseIsDaytime(json) };
             }
 
             // Sleep until the next poll, waking immediately on shutdown
@@ -1216,6 +1217,7 @@ void DesktopCompanion::applyPendingWeather() {
     m_isRaining        = report->isRaining;
     m_currentTemp      = report->temp;
     m_weatherCondition = std::move(report->condition);
+    m_isDaytime        = report->isDay;
     updateMarqueeText();
 }
 
@@ -1811,6 +1813,7 @@ void DesktopCompanion::updateAnimation(float dt) {
         z.position += sf::Vector2f{9.0f + 7.0f * std::sin(z.phase + z.age * 2.2f), -15.0f} * dt;   // Up and away, swaying
         return z.age >= z.life;
     });
+    updateWeatherMoods(dt);
 
     // -------------------------------------------------------------------------
     // Marquee Scrolling & UI Hover Fading
@@ -1856,6 +1859,7 @@ void DesktopCompanion::updateAnimation(float dt) {
         in.raining     = m_isRaining;
         in.sleepy      = !m_musicActive && isUserIdle() && m_pomodoroAlert <= 0.0f;   // (Time's up: it stays awake to tell you)
         in.loaf        = m_pomodoroMode == PomodoroMode::Focus && m_pomodoroRunning;   // Keeps you company while you focus
+        in.basking     = m_weatherCondition == "Sunny" && m_isDaytime && !m_isRaining && !m_musicActive;   // Sunbathing
         in.held          = m_carrying;            // Picked up: dangles and swings
         in.carryVelocity = m_carryVel;
         in.grabPoint     = m_grabRig;
@@ -2164,6 +2168,178 @@ void DesktopCompanion::drawStarBit(const StarBit& bit) {
 }
 
 /**
+ *  Weather moods: snow falls (and settles on the cat's head until it shakes
+ * it off), and in a thunderstorm a thunderclap now and then makes it puff up,
+ * with a flash of lightning in the corner.
+ */
+void DesktopCompanion::updateWeatherMoods(float dt) {
+    auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+    const sf::Vector2f catOrigin(Config::SIDE_PADDING, Config::TOP_PADDING);
+    const sf::Vector2f windowSize = m_mainLogicalSize;
+    const float groundY = Config::TOP_PADDING + m_cat.groundPoint().y * Config::SCALE_FACTOR;
+    const sf::Transform head = m_cat.headTransform();
+
+    // Snow: soft and slow, near flakes bigger and quicker
+    if (isSnowing()) {
+        m_snowSpawn += dt * 16.0f;
+        for (; m_snowSpawn >= 1.0f; m_snowSpawn -= 1.0f) {
+            SnowFlake flake;
+            flake.depth    = uniform(0.0f, 1.0f);
+            flake.size     = 1.3f + 1.7f * flake.depth + uniform(-0.2f, 0.2f);
+            flake.velocity = {uniform(-4.0f, 6.0f), 20.0f + 24.0f * flake.depth + uniform(-3.0f, 3.0f)};
+            flake.position = {uniform(-10.0f, windowSize.x + 10.0f), uniform(-12.0f, -3.0f)};
+            flake.phase    = uniform(0.0f, 2.0f * PI);
+            m_snow.push_back(flake);
+        }
+    }
+
+    // Picked up, it loses what was on its head
+    const bool catHere = m_settings.showCat && !m_carrying;
+    int onHead = 0;
+    for (SnowFlake& flake : m_snow) {
+        if (!flake.onHead) continue;
+        if (!catHere) {
+            flake.position = catOrigin + head.transformPoint(flake.position) * Config::SCALE_FACTOR;
+            flake.onHead = false;
+            flake.flying = flake.checked = true;
+            flake.velocity = {uniform(-30.0f, 30.0f), 0.0f};
+        } else {
+            ++onHead;
+        }
+    }
+    // Enough on its head: a good shake, and off they fly
+    if (onHead >= m_shakeAt && m_cat.shakeOff()) {
+        m_shakeAt = static_cast<int>(uniform(4.0f, 7.99f));
+        const sf::Vector2f centre = head.transformPoint({145.0f, 125.0f});
+        for (SnowFlake& flake : m_snow) {
+            if (!flake.onHead) continue;
+            const float side = (flake.position.x < centre.x) ? -1.0f : 1.0f;
+            flake.position = catOrigin + head.transformPoint(flake.position) * Config::SCALE_FACTOR;
+            flake.onHead   = false;
+            flake.flying   = flake.checked = true;
+            flake.velocity = {side * uniform(45.0f, 110.0f), -uniform(35.0f, 85.0f)};
+        }
+    }
+
+    m_weatherTime += dt;
+    const float t = m_weatherTime;
+    eraseIf(m_snow, [&](SnowFlake& flake) {
+        if (flake.onHead) {                    // Melts slowly where it sits
+            flake.age += dt;
+            return flake.age > 30.0f;
+        }
+        if (flake.melting) {                   // On the ground: gone in a moment
+            flake.age += dt;
+            return flake.age > 1.4f;
+        }
+        if (flake.flying) flake.velocity.y = std::min(flake.velocity.y + 140.0f * dt, 45.0f);
+        const float sway = flake.flying ? 0.0f : 12.0f * std::sin(flake.phase + t * 1.4f);
+        flake.position += sf::Vector2f{flake.velocity.x + sway, flake.velocity.y} * dt;
+
+        // A near one coming down on its head may settle there
+        if (catHere && !flake.checked && flake.depth > 0.45f) {
+            const sf::Vector2f rig = (flake.position - catOrigin) / Config::SCALE_FACTOR;
+            if (m_cat.isOverHead(rig)) {
+                flake.checked = true;
+                if (uniform(0.0f, 1.0f) < 0.5f) {
+                    flake.onHead   = true;
+                    flake.age      = 0.0f;
+                    flake.position = head.getInverse().transformPoint(rig);
+                    return false;
+                }
+            }
+        }
+        // Far ones settle a little higher up the ground, behind the cat
+        if (flake.position.y >= groundY - 6.0f * (1.0f - flake.depth)) {
+            flake.melting = true;
+            flake.age = 0.0f;
+        }
+        return flake.position.y > windowSize.y + 6.0f || flake.position.x < -20.0f || flake.position.x > windowSize.x + 20.0f;
+    });
+
+    // Thunderstorm: now and then a clap of thunder and a flash of lightning
+    if (isStormy()) {
+        m_thunderTimer -= dt;
+        if (m_thunderTimer <= 0.0f) {
+            m_thunderTimer = uniform(10.0f, 28.0f);
+            if (m_settings.showCat) m_cat.thunder();
+            m_boltTime = 0.0f;
+            const bool left = uniform(0.0f, 1.0f) < 0.5f;
+            m_boltPos  = {left ? uniform(30.0f, 80.0f) : windowSize.x - uniform(30.0f, 80.0f), 4.0f};
+            m_boltSeed = static_cast<unsigned>(uniform(0.0f, 1.0e6f));
+        }
+    } else {
+        m_thunderTimer = std::uniform_real_distribution<float>(3.0f, 8.0f)(m_rng);   // The first comes soon after it starts
+    }
+    if (m_boltTime >= 0.0f) {
+        m_boltTime += dt;
+        if (m_boltTime > 0.45f) m_boltTime = -1.0f;
+    }
+}
+
+/**
+ *  Snowflakes: far ones behind the cat, near ones (and those on its head) in
+ * front. White with a cool grey edge, so they show on light backgrounds too;
+ * solid colours only, so melting ones shrink away.
+ */
+void DesktopCompanion::drawSnow(bool nearLayer) {
+    const sf::Vector2f catOrigin(Config::SIDE_PADDING, Config::TOP_PADDING);
+    const sf::Transform head = m_cat.headTransform();
+    sf::CircleShape dot(1.0f, 12);
+    dot.setFillColor(sf::Color(252, 253, 255));
+    dot.setOutlineColor(sf::Color(150, 165, 190));
+    for (const SnowFlake& flake : m_snow) {
+        const bool front = flake.onHead || flake.depth > 0.45f;
+        if (front != nearLayer) continue;
+        float r = flake.size;
+        if (flake.melting)                   r *= 1.0f - flake.age / 1.4f;
+        else if (flake.onHead && flake.age > 24.0f) r *= 1.0f - (flake.age - 24.0f) / 6.0f;
+        if (r < 0.5f) continue;
+        const sf::Vector2f p = flake.onHead ? catOrigin + head.transformPoint(flake.position) * Config::SCALE_FACTOR
+                                            : flake.position;
+        dot.setRadius(r);
+        dot.setOrigin({r, r});
+        dot.setOutlineThickness(r > 1.6f ? 0.8f : 0.0f);
+        dot.setPosition(p);
+        m_target->draw(dot);
+    }
+}
+
+/**
+ *  A lightning bolt in the corner of the sky, flashing in and narrowing away.
+ */
+void DesktopCompanion::drawBolt() {
+    if (m_boltTime < 0.0f) return;
+    const float u = m_boltTime / 0.45f;
+    const float width = 6.5f * ((u < 0.1f) ? u / 0.1f : 1.0f - (u - 0.1f) / 0.9f);
+    if (width < 0.6f) return;
+    std::mt19937 shape(m_boltSeed);   // Same zigzag every frame of this flash
+    std::uniform_real_distribution<float> jag(-1.0f, 1.0f);
+    std::vector<sf::Vector2f> pts{m_boltPos};
+    for (int i = 0; i < 5; ++i)
+        pts.push_back(pts.back() + sf::Vector2f{((i % 2) ? 1.0f : -1.0f) * (9.0f + 5.0f * jag(shape)), 16.0f + 4.0f * jag(shape)});
+    auto stroke = [&](float w, sf::Color color) {
+        for (size_t i = 0; i + 1 < pts.size(); ++i) {
+            const sf::Vector2f d = pts[i + 1] - pts[i];
+            const float taper = 1.0f - 0.12f * i;   // Thins toward its end
+            sf::RectangleShape bar({std::hypot(d.x, d.y), w * taper});
+            bar.setOrigin({0.0f, w * taper / 2.0f});
+            bar.setPosition(pts[i]);
+            bar.setRotation(sf::radians(std::atan2(d.y, d.x)));
+            bar.setFillColor(color);
+            m_target->draw(bar);
+            sf::CircleShape joint(w * taper / 2.0f, 10);
+            joint.setOrigin({w * taper / 2.0f, w * taper / 2.0f});
+            joint.setPosition(pts[i + 1]);
+            joint.setFillColor(color);
+            m_target->draw(joint);
+        }
+    };
+    stroke(width + 3.0f, ShapeArt::OUTLINE);
+    stroke(width, sf::Color(255, 236, 120));
+}
+
+/**
  *  Draws a sleepy "z": three thick strokes, cream with the cat's dark outline.
  * Solid colours only (the window's transparency is a colour key), so it grows
  * in and shrinks away instead of fading.
@@ -2405,6 +2581,20 @@ void DesktopCompanion::processEvents() {
                     std::cout << "[Debug] Rain toggled: " << (m_isRaining ? "ON" : "OFF") << std::endl;
                     break;
 
+                // Debug key 'W': cycle the weather moods (sunny day, snow, thunderstorm, cloudy)
+                case sf::Keyboard::Scan::W: {
+                    static const char* moods[] = {"Sunny", "Snow", "Thunderstorm", "Clouds"};
+                    int next = 0;
+                    for (int i = 0; i < 4; ++i) if (m_weatherCondition == moods[i]) next = (i + 1) % 4;
+                    m_weatherCondition = moods[next];
+                    m_isRaining = m_weatherCondition == "Thunderstorm";
+                    m_isDaytime = true;
+                    if (m_isRaining) m_thunderTimer = 1.0f;   // Thunder right away, to see it
+                    updateMarqueeText();
+                    std::cout << "[Debug] Weather: " << m_weatherCondition << std::endl;
+                    break;
+                }
+
                 // Debug keys 'T' / 'Y': decrement / increment temperature readout
                 case sf::Keyboard::Scan::T:
                 case sf::Keyboard::Scan::Y:
@@ -2511,8 +2701,11 @@ void DesktopCompanion::render(bool redrawMain) {
 
     // Far rain behind the cat, then the cat, then near rain in front
     drawRain(false);
+    drawSnow(false);
     drawCat();
     drawRain(true);
+    drawSnow(true);
+    drawBolt();
 
     // Draw audio-reactive Sparkles (music notes / stars)
     for (const auto& sparkle : m_sparkles) {

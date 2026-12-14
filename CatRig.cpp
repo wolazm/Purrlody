@@ -668,8 +668,32 @@ void CatRig::update(float dt, const Inputs& in) {
         m_blissClosed = false;
         m_blissTimer = std::max(0.0f, m_blissTimer - dt);   // A pet just before the purr still keeps them open
     }
-    m_content = approach(m_content, in.purring ? 1.0f : 0.0f, in.purring ? 2.2f : 4.0f, dt);
-    m_bliss = approach(m_bliss, (in.purring && m_blissClosed && sleep < 0.65f) ? 1.0f : 0.0f, m_blissClosed ? 1.6f : 3.0f, dt);
+    // Basking on a sunny day (nothing else going on): chin up into the warmth,
+    // ears soft, and its eyes drift shut for a few seconds at a time
+    const bool basking = in.basking && !in.purring && !in.cursorActive && !in.held && sleep < 0.5f;
+    m_bask = approach(m_bask, basking ? 1.0f : 0.0f, basking ? 0.5f : 3.0f, dt);
+    if (basking) {
+        m_baskTimer -= dt;
+        if (m_baskTimer <= 0.0f) {
+            m_baskClosed = !m_baskClosed;
+            m_baskTimer  = m_baskClosed ? uniform(5.0f, 10.0f) : uniform(1.2f, 2.5f);   // Mostly dozing, with a peek now and then
+        }
+    } else {
+        m_baskClosed = false;
+    }
+    const bool shut = (in.purring && m_blissClosed) || (m_baskClosed && m_bask > 0.6f);
+    m_content = approach(m_content, in.purring ? 1.0f : 0.6f * m_bask, in.purring ? 2.2f : 4.0f, dt);
+    m_bliss = approach(m_bliss, (shut && sleep < 0.65f) ? 1.0f : 0.0f, shut ? 1.6f : 3.0f, dt);
+
+    // A thunderclap: it puffs right up (bigger, fluffed tail, ears flat, eyes
+    // wide), then slowly calms down
+    float puff = 0.0f;
+    if (m_puffTime >= 0.0f) {
+        m_puffTime += dt;
+        puff = smoothstep(m_puffTime / 0.12f) * (1.0f - smoothstep((m_puffTime - 1.6f) / 1.4f));
+        if (m_puffTime > 3.0f) m_puffTime = -1.0f;
+    }
+    m_puff = puff;
 
     // Playing: a fast, zig-zagging cursor is prey. Its pupils go big, it
     // crouches low and watches, its haunches wiggle (faster and faster), the
@@ -715,7 +739,7 @@ void CatRig::update(float dt, const Inputs& in) {
         m_stalkTime = std::max(0.0f, m_stalkTime - 2.0f * dt);
     }
     const bool pouncing = m_pounceTime >= 0.0f;
-    m_dilate = approach(m_dilate, pouncing ? 1.0f : m_hunt, (pouncing || prey) ? 6.0f : 0.6f, dt);   // Stays big a while after
+    m_dilate = approach(m_dilate, pouncing ? 1.0f : std::max(m_hunt, 0.9f * puff), (pouncing || prey || puff > 0.1f) ? 6.0f : 0.6f, dt);   // Stays big a while after
 
     // Pet streaks: pleasure fades a few seconds after the last pet (slower
     // while it's still being purred over); grumpiness wears off
@@ -772,7 +796,7 @@ void CatRig::update(float dt, const Inputs& in) {
     m_groomTimer -= dt;
     const bool calm = sleep < 0.3f && !in.purring && m_attention < 0.3f && m_batSide < 0 && m_rollTime < 0.0f
                    && m_hunt < 0.05f && m_pounceTime < 0.0f && m_happyWiggle < 0.0f && m_grumpyTime <= 0.0f
-                   && m_curl < 0.05f && m_reachTime < 0.0f;   // (Not tucked up in a loaf, or reaching)
+                   && m_curl < 0.05f && m_reachTime < 0.0f && m_puffTime < 0.0f;   // (Not tucked up in a loaf, reaching or spooked)
     if (m_groomTimer <= 0.0f) {
         if (calm && m_groomTime < 0.0f && m_kneadTime <= 0.0f) {
             m_groomTime  = 0.0f;
@@ -784,7 +808,7 @@ void CatRig::update(float dt, const Inputs& in) {
     }
     float groomLick = 0.0f, groomWipe = 0.0f, groomTongue = 0.0f;
     if (m_groomTime >= 0.0f) {
-        if ((in.purring || m_petTimer > 0.0f || m_hunt > 0.05f || m_batSide >= 0 || m_rollTime >= 0.0f) && m_groomTime < GROOM_DOWN)
+        if ((in.purring || m_petTimer > 0.0f || m_hunt > 0.05f || m_batSide >= 0 || m_rollTime >= 0.0f || m_puffTime >= 0.0f) && m_groomTime < GROOM_DOWN)
             m_groomTime = GROOM_DOWN;                     // Interrupted: paw back down
         m_groomTime += dt;
         const float g = m_groomTime;
@@ -870,7 +894,8 @@ void CatRig::update(float dt, const Inputs& in) {
     m_pose[Body].scale.y *= (1.0f - 0.08f * crouch) * (1.0f - 0.06f * roll);
     m_pose[Body].scale.x *= 1.0f + 0.07f * curled;    // Curled up: a low, round loaf
     m_pose[Body].scale.y *= 1.0f - 0.13f * curled;
-    m_pose[Body].scale.x *= 1.0f - 0.04f * held;     // Dangling: stretched long
+    m_pose[Body].scale.x *= (1.0f - 0.04f * held) * (1.0f + 0.09f * puff);   // Dangling: stretched long. Puffed up: bigger all over
+    m_pose[Body].scale.y *= 1.0f + 0.06f * puff;
     m_pose[Body].scale.y *= 1.0f + 0.07f * held;
     m_pose[Body].offset   = {1.2f * wiggle + rollShift, -hop + 10.0f * roll - DANGLE_LIFT * held};   // Rolling over, it sinks and shifts to stay in view
 
@@ -972,7 +997,8 @@ void CatRig::update(float dt, const Inputs& in) {
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
     m_headBob.update(12.0f * sleep + 14.0f * curled * sunk + 6.0f * crouch + 4.0f * m_windSquint + groomLick * (5.0f + 3.0f * groomTongue) + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
-                     - 4.0f * std::clamp(in.voice, 0.0f, 1.0f),   // Chin lifts as it meows
+                     - 4.0f * std::clamp(in.voice, 0.0f, 1.0f)    // Chin lifts as it meows
+                     - 5.0f * m_bask,                             // ...and basking, into the sun
                      160.0f, 10.0f, dt);
     // The groove goes on top, in time (not through the springs, which would lag it)
     m_pose[Head].rotation = m_headTilt.value + grooveSway + m_rollSide * 8.0f * roll   // Lying on its side, the cheek goes further down
@@ -1224,7 +1250,8 @@ void CatRig::update(float dt, const Inputs& in) {
     }
 
     const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention - 4.0f * m_hunt) + 6.0f * yawn + 16.0f * grumpy + 9.0f * m_windSquint + 15.0f * dripFlat
-                        + 5.0f * m_content;   // Relaxed, a little out to the sides
+                        + 5.0f * m_content    // Relaxed, a little out to the sides
+                        + 24.0f * m_puff;     // Puffed up: flat back
     const float headDrag = -0.05f * m_headTilt.velocity;   // Ears trail quick head turns
     for (int e = 0; e < 2; ++e) {
         m_earListenTimer[e] -= dt;
@@ -1322,7 +1349,7 @@ void CatRig::update(float dt, const Inputs& in) {
     // contented "cat kiss" blink. Closed while asleep or just petted.
     enum { Open, Half, Closed } eyes = Open;
     m_blinkTimer -= dt;
-    if (m_hunt > 0.3f) m_blinkTimer = std::max(m_blinkTimer, 0.4f);   // Never takes its eyes off prey
+    if (m_hunt > 0.3f || m_puff > 0.3f) m_blinkTimer = std::max(m_blinkTimer, 0.4f);   // Never takes its eyes off prey (or the storm)
     if (m_blinkPhase < 0.0f && m_blinkTimer <= 0.0f) {
         m_blinkPhase  = 0.0f;
         m_doubleBlink = uniform(0.0f, 1.0f) < 0.2f;
@@ -1632,7 +1659,7 @@ void CatRig::drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base
             const float u = static_cast<float>(s) / SUB, u2 = u * u, u3 = u2 * u;
             const sf::Vector2f p = a * (2 * u3 - 3 * u2 + 1) + ta * (u3 - 2 * u2 + u)
                                  + b * (-2 * u3 + 3 * u2) + tb * (u3 - u2);
-            pts.push_back({p, {}, 36.0f - 14.0f * (i + u) / TAIL_SEGMENTS});   // Same 36 -> 22 taper as the pieces
+            pts.push_back({p, {}, (36.0f - 14.0f * (i + u) / TAIL_SEGMENTS) * (1.0f + 0.55f * m_puff)});   // Same 36 -> 22 taper as the pieces; fluffed up when puffed
         }
     }
     for (size_t k = 0; k < pts.size(); ++k) {   // Normals from the drawn curve itself
@@ -1908,6 +1935,32 @@ void CatRig::drawForeleg(sf::RenderTarget& target, const sf::Transform& base, in
     constexpr float FILL = 30.0f;
     tube(FILL + 2.0f * LINE * 0.86f, OUTLINE);
     tube(FILL, FUR);
+}
+
+void CatRig::thunder() {
+    m_puffTime = 0.0f;
+    m_squash.kick(1.6f);             // Jolts up tall
+    m_blinkPhase = -1.0f;            // Eyes snap open
+    m_baskClosed = m_blissClosed = false;
+}
+
+bool CatRig::shakeOff() {
+    if (m_sleepAmount > 0.5f || m_held > 0.05f || m_shakeTime >= 0.0f) return false;
+    m_shakeTime = 0.25f;             // Straight into the shake (no landing first)
+    return true;
+}
+
+bool CatRig::isOverHead(sf::Vector2f point) const {
+    for (int part : {Head, EarLeft, EarRight}) {
+        const PartDef& def = m_parts[part];
+        if (!def.loaded || def.mask.getSize().x == 0) continue;
+        const sf::Vector2f local = worldTransform(part).getInverse().transformPoint(point);
+        if (local.x < 0.0f || local.y < 0.0f) continue;
+        const sf::Vector2u pixel(static_cast<unsigned>(local.x), static_cast<unsigned>(local.y));
+        if (pixel.x < def.mask.getSize().x && pixel.y < def.mask.getSize().y && def.mask.getPixel(pixel).a > 128)
+            return true;
+    }
+    return false;
 }
 
 bool CatRig::isOver(sf::Vector2f point) const {

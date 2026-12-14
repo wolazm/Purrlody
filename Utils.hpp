@@ -16,6 +16,7 @@ std::string fetchURL(const std::string& host, const std::string& path);
 
 // OpenWeatherMap JSON response parsing helpers
 bool parseIsRaining(const std::string& json);
+bool parseIsDaytime(const std::string& json);   // From the icon code; true if it can't tell
 float parseTemperature(const std::string& json);
 std::string parseWeatherCondition(const std::string& json);
 

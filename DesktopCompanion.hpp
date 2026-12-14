@@ -23,6 +23,7 @@ struct WeatherReport {
     bool        isRaining = false;
     float       temp      = 82.0f; // In the units requested from the API
     std::string condition = "Sunny";
+    bool        isDay     = true;
 };
 
 // ============================================================================
@@ -61,6 +62,11 @@ private:
     void drawSparkle(const Sparkle& sparkle);
     void drawStarBit(const StarBit& bit);
     void drawSleepZ(const SleepZ& z);
+    void updateWeatherMoods(float dt);
+    void drawSnow(bool nearLayer);
+    void drawBolt();
+    bool isSnowing() const { return m_weatherCondition == "Snow"; }
+    bool isStormy() const  { return m_weatherCondition == "Thunderstorm"; }
     void drawCircle(sf::Vector2f center, float radius, sf::Color color);
     void spawnRainSplash(sf::Vector2f hitPos, float bounceDirX = 0.0f, bool onGround = false);
     void drawRain(bool nearLayer);
@@ -210,6 +216,7 @@ private:
 
     // Weather State (main thread only)
     bool                       m_isRaining = false;
+    bool                       m_isDaytime = true;          // Sun up where the weather is from
     float                      m_currentTemp = 82.0f;
     std::string                m_weatherCondition = "Sunny";
 
@@ -244,6 +251,14 @@ private:
     std::vector<FlowerParticle> m_flowers;
     std::vector<StarBit>        m_starBits;      // Glints from notes the cat batted
     std::vector<SleepZ>         m_sleepZs;       // "z"s floating up while it sleeps
+    std::vector<SnowFlake>      m_snow;
+    float                       m_snowSpawn   = 0.0f;
+    float                       m_weatherTime = 0.0f;     // Running clock for the snow's sway
+    int                         m_shakeAt     = 5;        // Flakes on its head before it shakes them off
+    float                       m_thunderTimer = 6.0f;    // Until the next thunderclap (in a thunderstorm)
+    float                       m_boltTime    = -1.0f;    // Seconds into a lightning bolt's flash, <0 = none
+    sf::Vector2f                m_boltPos;                // Its top, window units
+    unsigned                    m_boltSeed    = 0;        // Shape of its zigzag
     float                       m_sleepZTimer = 1.0f;     // Until the next one
     bool                        m_sleepZBig   = false;    // Small and big in turn
     std::vector<Sparkle>     m_sparkles;

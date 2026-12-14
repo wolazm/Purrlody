@@ -92,3 +92,19 @@ struct SleepZ {
     float life  = 3.4f;
     float phase = 0.0f;             // Sway phase, radians
 };
+
+// A snowflake: drifts down swaying. Near ones may land on the cat's head and
+// stay there (riding along as it moves) until it shakes them off; on the
+// ground they melt away
+struct SnowFlake {
+    sf::Vector2f position;          // Window units (while on the head: head-local rig coordinates)
+    sf::Vector2f velocity;
+    float size    = 2.0f;           // Radius, px
+    float depth   = 0.5f;           // 0 far (behind the cat) .. 1 near
+    float phase   = 0.0f;           // Sway phase, radians
+    float age     = 0.0f;           // Seconds since it landed (on the head or the ground)
+    bool  onHead  = false;
+    bool  melting = false;          // Landed on the ground
+    bool  flying  = false;          // Shaken off: thrown, then falls (doesn't land on the head again)
+    bool  checked = false;          // Already passed over the head (and didn't stick)
+};

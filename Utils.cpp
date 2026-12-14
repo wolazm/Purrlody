@@ -77,8 +77,14 @@ bool parseIsRaining(const std::string& json) {
     if (json.empty()) return false;
     return (json.find("\"main\":\"Rain\"") != std::string::npos ||
             json.find("\"main\":\"Drizzle\"") != std::string::npos ||
-            json.find("\"main\":\"Thunderstorm\"") != std::string::npos ||
-            json.find("\"main\":\"Snow\"") != std::string::npos);
+            json.find("\"main\":\"Thunderstorm\"") != std::string::npos);   // (Snow falls as snow, not rain)
+}
+
+bool parseIsDaytime(const std::string& json) {
+    // The icon code ends in 'd' by day and 'n' by night ("01d", "10n")
+    const size_t pos = json.find("\"icon\":\"");
+    if (pos == std::string::npos || pos + 10 >= json.size()) return true;
+    return json[pos + 10] != 'n';
 }
 
 float parseTemperature(const std::string& json) {
