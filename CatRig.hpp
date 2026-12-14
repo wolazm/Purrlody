@@ -171,7 +171,7 @@ private:
     float m_stretchTime   = -1.0f;     // Seconds into a wake-up stretch, -1 = none
     bool  m_wasAsleep     = false;
     float m_tipFlickTimer = 4.0f;      // Until the tail tip's next little flick
-    float m_petTimer      = 0.0f;      // Happy closed eyes after a pet
+    float m_petTimer      = 0.0f;      // Happy head tilt after a pet
     float m_bliss         = 0.0f;      // 0..1 how blissed out it is while purring
     float m_purringFor    = 0.0f;      // Seconds it has been purring
     float m_content       = 0.0f;      // 0..1 relaxed posture (tilt, ears) for the whole purr

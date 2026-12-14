@@ -945,7 +945,7 @@ void CatRig::update(float dt, const Inputs& in) {
         if (p >= 1.45f) m_slowBlinkPhase = -1.0f;
     }
 
-    if (sleep > 0.65f || m_petTimer > 0.0f || yawn > 0.4f || m_bliss > 0.8f) eyes = Closed;
+    if (sleep > 0.65f || yawn > 0.4f || m_bliss > 0.8f) eyes = Closed;
     else if (m_bliss > 0.6f) eyes = Half;   // A moment on the way shut (or open), like a slow blink
     else if (sleep > 0.3f) eyes = Half;
     if (eyes == Half && !m_parts[EyesHalf].loaded) eyes = Closed;
