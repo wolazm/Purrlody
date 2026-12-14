@@ -20,8 +20,8 @@ namespace {
     // Built-in tail: where each piece's top joint sits in its texture, where the
     // cream end begins (in pieces from the base) and which pieces carry a stripe
     constexpr float TAIL_JOINT_Y           = 26.0f;
-    constexpr float TAIL_CREAM_START       = 10.5f;
-    constexpr int   TAIL_STRIPE_SEGMENTS[] = {0, 3, 6};
+    constexpr float TAIL_CREAM_START       = 10.7f;
+    constexpr int   TAIL_STRIPE_SEGMENTS[] = {1, 4, 7};
 
     struct PartInfo {
         const char* name;
@@ -265,22 +265,23 @@ void CatRig::buildBuiltInCat() {
         }
     };
 
-    // Resting S: the base leans out, the middle curves up, the tip hooks back out
+    // Resting S: the base leans out, the middle curves up, the tip hooks back out.
+    // The base piece is short, so the curve (and the sway) starts right at the body
     struct TailSegment { float length, restRotation; bool stripe; };
     // Short pieces with small bends, so no joint shows as a corner
     const TailSegment shape[TAIL_SEGMENTS] = {
-        {64.0f,  46.0f, true},
-        {17.0f,   -8.0f, false},
-        {17.0f,  -10.0f, false},
-        {17.0f,  -10.0f, true},
-        {17.0f,   -8.0f, false},
-        {17.0f,   -4.0f, false},
-        {17.0f,    1.0f, true},
-        {17.0f,    5.0f, false},
-        {17.0f,    8.0f, false},
-        {17.0f,    9.0f, false},
-        {17.0f,    8.0f, false},   // Cream starts halfway along this piece...
-        {17.0f,    7.0f, false},   // ...and fills the tip, so the white end bends in the middle
+        {34.0f,  52.0f, false},
+        {19.5f,   -6.0f, true},
+        {19.5f,  -8.0f, false},
+        {19.5f,  -9.0f, false},
+        {19.5f,   -8.0f, true},
+        {19.5f,   -4.0f, false},
+        {19.5f,    1.0f, false},
+        {19.5f,    5.0f, true},
+        {19.5f,    8.0f, false},
+        {19.5f,    9.0f, false},
+        {19.5f,    8.0f, false},   // Cream starts halfway along this piece...
+        {19.5f,    7.0f, false},   // ...and fills the tip, so the white end bends in the middle
     };
     constexpr int CREAM_START = TAIL_SEGMENTS - 2;
     constexpr float pad = TAIL_JOINT_Y, w = 70.0f, cx = w / 2.0f;   // Room for the round ends
