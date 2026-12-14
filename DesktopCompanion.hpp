@@ -122,8 +122,9 @@ private:
 
     // High DPI: windows draw in logical units through a view; the OS window is
     // logical size x monitor scale, so art and text render at full resolution
-    void updateDpiScales();
-    bool fitWindowToDpi(sf::RenderWindow& window, sf::Vector2f logicalSize, float& scale);
+    void updateDpiScales(bool keepCatBottom = false);   // keepCatBottom: a size change, the cat stays sitting where it is
+    bool fitWindowToDpi(sf::RenderWindow& window, sf::Vector2f logicalSize, float& scale, bool keepBottom = false);
+    void applySize();                                   // After the size setting changed: resize both windows and keep their spots
     void styleTextForScale(sf::Text& text, unsigned int baseSize, float outline, float scale);
     void refreshClockTextStyle();
     void cyclePomodoro();

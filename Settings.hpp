@@ -30,6 +30,8 @@ struct Settings {
     bool        musicNotes     = true;               // Notes float up to the beat while music plays
     bool        yarnBall       = true;               // A ball of yarn to play with, beside the cat
     bool        hideInFullscreen = true;             // Steps aside while a game, video or presentation is full screen on its monitor
+    int         size           = 1;                  // 0 small, 1 medium, 2 large (cat and clock)
+    float sizeScale() const { return size == 0 ? 0.75f : size == 2 ? 1.5f : 1.0f; }
     int         sleepAfterMinutes = 5;               // Naps after this long with no keyboard or mouse input; 0 = never
 
     // Global hotkeys: Ctrl+Alt+<key>, uppercase letter or digit; 0 = disabled

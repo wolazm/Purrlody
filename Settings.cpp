@@ -147,6 +147,11 @@ Settings Settings::load(const fs::path& path) {
         else if (key == "music_notes")            parseBool(key, value, s.musicNotes);
         else if (key == "yarn_ball")              parseBool(key, value, s.yarnBall);
         else if (key == "hide_in_fullscreen")     parseBool(key, value, s.hideInFullscreen);
+        else if (key == "size") {
+            const std::string v = toLower(value);
+            if (v == "small" || v == "medium" || v == "large") s.size = (v == "small") ? 0 : (v == "large") ? 2 : 1;
+            else warn(key, value);
+        }
         else if (key == "sleep_after_minutes")    parseInt(key, value, 0, 240, s.sleepAfterMinutes);
         else if (key == "meow_volume")            parseInt(key, value, 0, 100, s.meowVolume);
         else if (key == "play_pause")             parseHotkey(key, value, s.hotkeyPlayPause);
@@ -207,6 +212,8 @@ bool Settings::save(const fs::path& path) const {
            "yarn_ball = " << (yarnBall ? "true" : "false") << "\n"
            "# Hide the cat and clock while a game, video or presentation is full screen on their monitor\n"
            "hide_in_fullscreen = " << (hideInFullscreen ? "true" : "false") << "\n"
+           "# How big the cat and clock are: small, medium or large\n"
+           "size = " << (size == 0 ? "small" : size == 2 ? "large" : "medium") << "\n"
            "# Minutes with no keyboard or mouse input before it curls up for a nap (0 = never)\n"
            "sleep_after_minutes = " << sleepAfterMinutes << "\n"
            "\n"

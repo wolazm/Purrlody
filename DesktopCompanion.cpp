@@ -179,7 +179,7 @@ bool DesktopCompanion::initialize() {
     // isn't shifted by a resize right after placement
     const sf::IntRect primaryWork = getWorkAreaAt({0, 0});
     m_mainScale = getDpiForPoint(m_settings.catPosition.value_or(
-                      primaryWork.position + primaryWork.size - sf::Vector2i{1, 1})) / 96.0f;
+                      primaryWork.position + primaryWork.size - sf::Vector2i{1, 1})) / 96.0f * m_settings.sizeScale();
 
     // Create primary borderless SFML window using SFML 3 Vector2u mode syntax
     m_window.create(sf::VideoMode(scaledSize(m_mainLogicalSize, m_mainScale)),
@@ -215,7 +215,7 @@ bool DesktopCompanion::initialize() {
         m_clockTextArea    = sf::FloatRect(signTextArea.position * clockScale, signTextArea.size * clockScale);
         m_clockLogicalSize = {Config::CLOCK_STANDALONE_WIDTH, clockHeight};
         m_clockScale = getDpiForPoint(m_settings.clockPosition.value_or(
-                           primaryWork.position + primaryWork.size - sf::Vector2i{1, 1})) / 96.0f; // Default: above the cat
+                           primaryWork.position + primaryWork.size - sf::Vector2i{1, 1})) / 96.0f * m_settings.sizeScale(); // Default: above the cat
 
         m_clockWindow.create(sf::VideoMode(scaledSize(m_clockLogicalSize, m_clockScale)),
                              "Purrlody Clock", sf::Style::None);
@@ -405,6 +405,10 @@ void DesktopCompanion::applySettings(const Settings& previous) {
         placeWindows();
         updateDpiScales();
     }
+    if (s.size != previous.size) {   // Bigger or smaller: resize in place and remember the new spots
+        applySize();
+        saveSettings();
+    }
     setCatVisible(s.showCat);
     setClockVisible(s.showClock);
     if (s.alwaysOnTop != previous.alwaysOnTop) applyAlwaysOnTop();
@@ -458,6 +462,14 @@ void DesktopCompanion::handleTrayCommands() {
         m_settings.musicNotes = !m_settings.musicNotes;
         changed = true;
     }
+    for (const auto& [bit, size] : {std::pair{TrayController::CmdSizeSmall, 0}, std::pair{TrayController::CmdSizeMedium, 1},
+                                   std::pair{TrayController::CmdSizeLarge, 2}}) {
+        if ((commands & bit) && m_settings.size != size) {
+            m_settings.size = size;
+            applySize();
+            changed = true;
+        }
+    }
     if (commands & TrayController::CmdToggleYarn) {
         m_settings.yarnBall = !m_settings.yarnBall;
         changed = true;
@@ -485,7 +497,8 @@ void DesktopCompanion::syncTrayMenu() {
                         m_settings.purrSound,
                         m_settings.meowSound,
                         m_settings.musicNotes,
-                        m_settings.yarnBall);
+                        m_settings.yarnBall,
+                        m_settings.size);
 }
 
 /**
@@ -684,11 +697,21 @@ void DesktopCompanion::onCatWindowMoved(sf::Vector2i catPos) {
 }
 
 /**
+ *  The size setting changed: both windows grow or shrink (the cat staying
+ * sat on the same spot), and their saved positions follow.
+ */
+void DesktopCompanion::applySize() {
+    updateDpiScales(true);
+    if (m_settings.catPosition) m_settings.catPosition = m_window.getPosition();
+    if (m_settings.clockPosition && m_clockWindow.isOpen()) m_settings.clockPosition = m_clockWindow.getPosition();
+}
+
+/**
  *  Re-fits both windows to their monitors' display scaling (after a drag, a
  * placement change, or the user changing Windows' Scale setting).
  */
-void DesktopCompanion::updateDpiScales() {
-    if (fitWindowToDpi(m_window, m_mainLogicalSize, m_mainScale)) {
+void DesktopCompanion::updateDpiScales(bool keepCatBottom) {
+    if (fitWindowToDpi(m_window, m_mainLogicalSize, m_mainScale, keepCatBottom)) {
         updateMarqueeText();     // Re-rasterize text at the new size
         resizeSceneBuffer();       // Re-render the scene at the new resolution
         m_mainDirty = true;
@@ -704,14 +727,15 @@ void DesktopCompanion::updateDpiScales() {
  * Keeps the center in place (so the monitor, and therefore the scale, can't flip
  * back and forth), keeps it against any work-area edge it was touching (so the
  * default corners stay corners), and keeps it inside that monitor's work area.
+ * With keepBottom (a size change, on the same monitor) its bottom edge stays put instead.
  * @return True if the scale changed.
  */
-bool DesktopCompanion::fitWindowToDpi(sf::RenderWindow& window, sf::Vector2f logicalSize, float& scale) {
+bool DesktopCompanion::fitWindowToDpi(sf::RenderWindow& window, sf::Vector2f logicalSize, float& scale, bool keepBottom) {
     const sf::Vector2i pos    = window.getPosition();
     const sf::Vector2i size   = sf::Vector2i(window.getSize());
     const sf::Vector2i center = pos + size / 2;
 
-    const float newScale = getDpiForPoint(center) / 96.0f;
+    const float newScale = getDpiForPoint(center) / 96.0f * m_settings.sizeScale();   // (Times the size setting)
     if (std::abs(newScale - scale) < 0.01f) return false;
     scale = newScale;
 
@@ -723,6 +747,7 @@ bool DesktopCompanion::fitWindowToDpi(sf::RenderWindow& window, sf::Vector2f log
     constexpr int EDGE_SNAP = 2;
 
     sf::Vector2i newPos = center - newSize / 2;
+    if (keepBottom) newPos.y = pos.y + size.y - newSize.y;   // Resized in place: still sitting on the same spot
     if (std::abs(pos.x - work.position.x) <= EDGE_SNAP)        newPos.x = work.position.x;
     else if (std::abs(pos.x + size.x - workRight) <= EDGE_SNAP) newPos.x = workRight - newSize.x;
     if (std::abs(pos.y - work.position.y) <= EDGE_SNAP)         newPos.y = work.position.y;

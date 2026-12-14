@@ -22,6 +22,7 @@ namespace {
     enum MenuId : UINT {
         ID_PLAY_PAUSE = 1, ID_NEXT, ID_PREVIOUS,
         ID_SOURCE_SYSTEM, ID_SOURCE_LOCAL,
+        ID_SIZE_SMALL, ID_SIZE_MEDIUM, ID_SIZE_LARGE,
         ID_SHOW_CAT, ID_SHOW_CLOCK, ID_ALWAYS_ON_TOP, ID_PURR_SOUND, ID_MEOW_SOUND, ID_MUSIC_NOTES, ID_YARN_BALL, ID_RESET_POSITIONS,
         ID_START_WITH_WINDOWS, ID_EDIT_SETTINGS, ID_QUIT
     };
@@ -353,6 +354,12 @@ void TrayController::showMenu() {
     AppendMenuW(menu, checked(m_meowOn), ID_MEOW_SOUND, L"Meow sound");
     AppendMenuW(menu, checked(m_notesOn), ID_MUSIC_NOTES, L"Music notes");
     AppendMenuW(menu, checked(m_yarnOn), ID_YARN_BALL, L"Yarn ball");
+    HMENU sizeMenu = CreatePopupMenu();
+    AppendMenuW(sizeMenu, MF_STRING, ID_SIZE_SMALL, L"Small");
+    AppendMenuW(sizeMenu, MF_STRING, ID_SIZE_MEDIUM, L"Medium");
+    AppendMenuW(sizeMenu, MF_STRING, ID_SIZE_LARGE, L"Large");
+    CheckMenuRadioItem(sizeMenu, ID_SIZE_SMALL, ID_SIZE_LARGE, ID_SIZE_SMALL + std::clamp(m_size.load(), 0, 2), MF_BYCOMMAND);
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sizeMenu), L"Size");
     AppendMenuW(menu, MF_STRING, ID_RESET_POSITIONS, L"Reset window positions");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, checked(isStartWithWindowsEnabled()), ID_START_WITH_WINDOWS, L"Start with Windows");
@@ -386,6 +393,9 @@ void TrayController::onMenuCommand(unsigned int id) {
         case ID_MEOW_SOUND:      m_commands.fetch_or(CmdToggleMeow);     break;
         case ID_MUSIC_NOTES:     m_commands.fetch_or(CmdToggleNotes);    break;
         case ID_YARN_BALL:       m_commands.fetch_or(CmdToggleYarn);     break;
+        case ID_SIZE_SMALL:      m_commands.fetch_or(CmdSizeSmall);      break;
+        case ID_SIZE_MEDIUM:     m_commands.fetch_or(CmdSizeMedium);     break;
+        case ID_SIZE_LARGE:      m_commands.fetch_or(CmdSizeLarge);      break;
         case ID_RESET_POSITIONS: m_commands.fetch_or(CmdResetPositions); break;
         case ID_QUIT:            m_commands.fetch_or(CmdQuit);           break;
 
@@ -421,9 +431,10 @@ void TrayController::setHotkeys(const Hotkeys& hotkeys) {
     }
 }
 
-void TrayController::setMenuState(bool localSource, bool catVisible, bool clockVisible, bool onTop, bool purrOn, bool meowOn, bool notesOn, bool yarnOn) {
+void TrayController::setMenuState(bool localSource, bool catVisible, bool clockVisible, bool onTop, bool purrOn, bool meowOn, bool notesOn, bool yarnOn, int size) {
     m_notesOn = notesOn;
     m_yarnOn  = yarnOn;
+    m_size    = size;
     m_meowOn = meowOn;
     m_purrOn = purrOn;
     m_onTop = onTop;

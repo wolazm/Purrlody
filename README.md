@@ -30,7 +30,7 @@ All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkl
   * **Plays With a Ball of Yarn**: A ball of yarn sits on the ground beside the cat, its loose end trailing. Pick it up with the mouse and toss it: it bounces, rolls and spins along, off the window's sides and off the cat, the strand trailing after it. The cat follows it with its eyes (a fast one gets big pupils and a crouch), and when it rolls within reach it swats it away with a low swipe along the ground (or bats it out of the air). Leave it lying close by and every so often the cat gives it a bat on its own. Carry the cat about and the ball rolls off behind. Turn it off in the tray menu or settings (`yarn_ball`)
 * **Tray Icon & Settings**: A system tray icon with media controls, show/hide, "Start with Windows", and quit, plus a **Settings** window for weather, music, hotkeys, and Pomodoro options. Changes apply instantly; window positions are remembered (see [Settings](#settings-settingsini)).
 * **Steps Aside for Full Screen**: When a game, a full-screen video or a presentation fills the screen, the cat and the clock hide themselves, and come back as soon as it leaves full screen. With several monitors only the ones on that monitor step aside. A maximised window doesn't count. Turn it off with `hide_in_fullscreen` (or "Hide in full screen" in the settings window).
-* **High-DPI Aware**: Renders sharply at any Windows display scale (125%, 150%, 200%...). Windows resize to match each monitor's scaling, including when dragged between monitors with different settings.
+* **High-DPI Aware**: Renders sharply at any Windows display scale (125%, 150%, 200%...). Pick a small, medium or large size too (tray menu or settings); the art is drawn at twice its medium size, so it stays sharp up to twice its size on screen (large at up to 133% display scale). Windows resize to match each monitor's scaling, including when dragged between monitors with different settings.
 * **Native Win32 Transparency & Dragging**: Uses Chroma Keying (`LWA_COLORKEY`) for borderless transparency, and drags the cat window itself (mouse capture, moved every frame) so the cat keeps animating while carried; the clock window hands its drags to the OS via `WM_NCLBUTTONDOWN`.
 * **Clean Edges**: The whole window (cat, text, buttons, particles) is drawn smoothly into an offscreen buffer, then a small shader cuts it out with a hard edge, so nothing gets a pink fringe from the colour-key transparency.
 
@@ -193,6 +193,7 @@ Purrlody adds an icon to the notification area (it may be under the **^** overfl
 * **Meow sound**: turn the meow on or off (on by default); with it off petting is silent and the mouth stays shut
 * **Music notes**: show or hide the notes that float up to the beat while music plays (on by default); with them off the cat still bobs to the music, it just has nothing to bat at
 * **Yarn ball**: show or hide the ball of yarn beside the cat (on by default)
+* **Size**: small, medium (the default) or large, for the cat and the clock together. The cat stays sitting on the same spot as it grows or shrinks
 * **Reset window positions**: move the cat back to the bottom-right corner and the clock to just above it
 * **Start with Windows**: launch automatically when you sign in
 * **Settings...**: opens the settings window (see [Settings](#settings-settingsini))
@@ -263,6 +264,7 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 | | `music_notes` | `true` | Notes float up to the beat while music plays (also set from the tray and the settings window) |
 | | `yarn_ball` | `true` | A ball of yarn beside the cat to toss about (also set from the tray and the settings window) |
 | | `hide_in_fullscreen` | `true` | Hide the cat and clock while a game, video or presentation is full screen on their monitor |
+| | `size` | `medium` | How big the cat and clock are: `small` (75%), `medium` or `large` (150%), on top of Windows' display scale (also set from the tray and the settings window) |
 | | `sleep_after_minutes` | `5` | Minutes with no keyboard or mouse input before it naps; 0 = never (also set in the settings window) |
 | | `purr_volume`, `meow_volume` | `60`, `70` | Loudness, 0-100 (0 = silent) |
 | `[hotkeys]` | `play_pause`, `next`, `previous`, `toggle_source` | `P`, `N`, `B`, `M` | `Ctrl+Alt+<letter or digit>`, or `none` |

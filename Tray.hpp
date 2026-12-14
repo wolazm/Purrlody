@@ -31,7 +31,10 @@ public:
         CmdTogglePurr     = 1u << 11,
         CmdToggleMeow     = 1u << 12,
         CmdToggleNotes    = 1u << 13,
-        CmdToggleYarn     = 1u << 14
+        CmdToggleYarn     = 1u << 14,
+        CmdSizeSmall      = 1u << 15,
+        CmdSizeMedium     = 1u << 16,
+        CmdSizeLarge      = 1u << 17
     };
 
     // Ctrl+Alt+<key> virtual-key codes; 0 disables that hotkey
@@ -58,7 +61,7 @@ public:
     void stop();
 
     void setHotkeys(const Hotkeys& hotkeys);
-    void setMenuState(bool localSource, bool catVisible, bool clockVisible, bool onTop, bool purrOn, bool meowOn, bool notesOn, bool yarnOn);
+    void setMenuState(bool localSource, bool catVisible, bool clockVisible, bool onTop, bool purrOn, bool meowOn, bool notesOn, bool yarnOn, int size);
     unsigned int takeCommands() { return m_commands.exchange(0); }
 
     // "Start with Windows" (HKCU Run key)
@@ -98,5 +101,6 @@ private:
     std::atomic<bool>        m_meowOn{true};
     std::atomic<bool>        m_notesOn{true};
     std::atomic<bool>        m_yarnOn{true};
+    std::atomic<int>         m_size{1};
     std::atomic<unsigned int> m_commands{0};
 };
