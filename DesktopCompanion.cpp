@@ -1159,7 +1159,7 @@ size_t DesktopCompanion::randomTrackIndex() {
  *  Keeps the cat purring for at least `seconds` more (fades in if it wasn't).
  */
 void DesktopCompanion::purr(float seconds) {
-    if (!m_purr || m_settings.purrVolume <= 0) return;
+    if (!m_purr || m_settings.purrVolume <= 0 || m_cat.grumpy() > 0.0f) return;
     m_purrTime = std::max(m_purrTime, seconds);
     if (m_purr->getStatus() != sf::Sound::Status::Playing) {   // From a random spot, so each purr differs
         const float length = m_purrBuffer.getDuration().asSeconds();
@@ -1172,6 +1172,8 @@ void DesktopCompanion::triggerPetEffect(sf::Vector2f clickPos) {
     // A meow, picked at random (not the same one twice running); a pet while
     // one is still going doesn't cut it off
     const bool canMeow = m_meow && m_settings.meowVolume > 0;
+    // Over-petted: no meow, no flowers, and the purr stops for a moment
+    if (!m_cat.pet(canMeow)) { m_purrTime = 0.0f; return; }
     const bool meowing = canMeow && m_meow->getStatus() == sf::Sound::Status::Playing && m_meowIndex >= 0
                       && m_meow->getPlayingOffset().asSeconds() < m_meowEnd[m_meowIndex];
     if (canMeow && !meowing) {
@@ -1184,7 +1186,6 @@ void DesktopCompanion::triggerPetEffect(sf::Vector2f clickPos) {
         m_meow->setVolume(m_meowGain * static_cast<float>(m_settings.meowVolume));
         m_meow->play();
     }
-    m_cat.pet(canMeow);
 
     static const sf::Color PETAL_PALETTE[] = {
         sf::Color(255, 183, 197),
@@ -1358,7 +1359,10 @@ void DesktopCompanion::updateSystemAudio(float dt) {
             m_purrLevel = 0.0f;
             if (playing) m_purr->stop();
         }
-        m_purr->setVolume(m_purrLevel * static_cast<float>(m_settings.purrVolume));
+        // A streak of pets makes it louder, and slower and deeper
+        const float pleased = m_cat.pleased();
+        m_purr->setVolume(std::min(100.0f, m_purrLevel * static_cast<float>(m_settings.purrVolume) * (1.0f + 0.7f * pleased)));
+        m_purr->setPitch(1.0f - 0.14f * pleased);
         if (playing) m_purrQuiet = 0.6f;   // Covers the tail end still in the loopback
         else         m_purrQuiet = std::max(0.0f, m_purrQuiet - dt);
     }

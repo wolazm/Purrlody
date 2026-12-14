@@ -497,7 +497,51 @@ void CatRig::Spring::update(float target, float stiffness, float damping, float 
     }
 }
 
-void CatRig::pet(bool withVoice) {
+bool CatRig::pet(bool withVoice) {
+    auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+
+    // Grumpy: pets are put up with, barely (a small flinch)
+    if (m_grumpyTime > 0.0f) {
+        m_squash.kick(-1.5f);
+        m_earLeft.kick(-260.0f);
+        m_earRight.kick(260.0f);
+        return false;
+    }
+
+    // A streak: each click soon after the last makes it more pleased...
+    m_petStreak = (m_time - m_lastPetAt < 1.6f) ? m_petStreak + 1 : 1;
+    m_lastPetAt = m_time;
+    m_pleased = std::min(1.0f, m_pleased + 0.17f);
+
+    // ...until it's too much: one grumpy flick of the tail and a twitch of
+    // the ears, flattened, eyes narrowed; it wants a moment
+    if (m_petStreak >= 10) {
+        m_grumpyTime = 2.2f;
+        m_petStreak  = 0;
+        m_pleased   *= 0.3f;
+        m_happyWiggle = -1.0f;
+        m_kneadTime   = std::min(m_kneadTime, 0.0f);
+        if (m_rollTime >= 0.0f) m_rollTime = std::max(m_rollTime, 3.0f);   // Gets up
+        const float spread[5] = {1.0f, 0.85f, 0.65f, 0.45f, 0.25f};
+        for (int j = 0; j < 5; ++j) m_tail[TAIL_SEGMENTS - 1 - j].kick(260.0f * spread[j]);
+        m_tail[TAIL_SEGMENTS - 7].kick(-120.0f);
+        m_earLeft.kick(-650.0f);
+        m_earRight.kick(650.0f);
+        m_squash.kick(-1.0f);
+        m_bliss = 0.0f;
+        m_blissClosed = false;
+        return false;
+    }
+
+    // Treats along the way: at the 3rd pet a happy wiggle or a good long
+    // knead; at the 6th it flops over on its side, paws curled in the air
+    if (m_petStreak == 3) {
+        if (uniform(0.0f, 1.0f) < 0.6f) m_happyWiggle = 0.0f;
+        else m_kneadTime = 4.5f;
+    } else if (m_petStreak == 6 && m_rollTime < 0.0f) {
+        m_rollTime = 0.0f;
+    }
+
     m_petTimer = 0.9f;
     // Eyes pop open to look at you, even mid-purr; they stay open a while
     // before drifting shut again
@@ -513,7 +557,8 @@ void CatRig::pet(bool withVoice) {
     m_whisker[0].kick(150.0f);   // Whiskers spread up
     m_whisker[1].kick(-150.0f);
     if (!withVoice) m_mouth.kick(20.0f);   // A little silent meow
-    m_kneadTime = 2.6f;          // Happy kneading
+    m_kneadTime = std::max(m_kneadTime, 2.6f);   // Happy kneading
+    return true;
 }
 
 void CatRig::update(float dt, const Inputs& in) {
@@ -563,7 +608,7 @@ void CatRig::update(float dt, const Inputs& in) {
     // tail tip twitches, and then: a little pounce, a hop with both front
     // paws up, and a squishy landing. Then it gets ready to go again
     constexpr float POUNCE_GATHER = 0.14f, POUNCE_LAND = 0.38f, POUNCE_SECONDS = 0.62f;
-    const bool prey = in.jitter > 0.35f && sleep < 0.3f && !in.purring && m_batSide < 0;
+    const bool prey = in.jitter > 0.35f && sleep < 0.3f && !in.purring && m_batSide < 0 && m_rollTime < 0.0f;
     m_hunt = approach(m_hunt, prey ? 1.0f : 0.0f, prey ? 4.0f : 1.2f, dt);
     m_pounceRest -= dt;
     float crouch = smoothstep(m_hunt), wiggle = 0.0f, hop = 0.0f, pawUp = 0.0f, pawIn = 0.0f;
@@ -603,6 +648,33 @@ void CatRig::update(float dt, const Inputs& in) {
     }
     const bool pouncing = m_pounceTime >= 0.0f;
     m_dilate = approach(m_dilate, pouncing ? 1.0f : m_hunt, (pouncing || prey) ? 6.0f : 0.6f, dt);   // Stays big a while after
+
+    // Pet streaks: pleasure fades a few seconds after the last pet (slower
+    // while it's still being purred over); grumpiness wears off
+    if (m_time - m_lastPetAt > 3.0f) m_pleased = std::max(0.0f, m_pleased - (in.purring ? 0.04f : 0.12f) * dt);
+    m_grumpyTime = std::max(0.0f, m_grumpyTime - dt);
+    const float grumpy = smoothstep(std::min(1.0f, m_grumpyTime / 0.4f));   // Eases out at the end
+
+    // A happy wiggle: a quick wriggle side to side, eyes squeezed shut
+    float happySway = 0.0f;
+    if (m_happyWiggle >= 0.0f) {
+        m_happyWiggle += dt;
+        constexpr float WIGGLE_SECONDS = 1.1f;
+        const float env = std::sin(PI * std::min(1.0f, m_happyWiggle / WIGGLE_SECONDS));
+        happySway = 4.5f * env * std::sin(2.0f * PI * 3.6f * m_happyWiggle);
+        if (m_happyWiggle >= WIGGLE_SECONDS) m_happyWiggle = -1.0f;
+    }
+
+    // Flopping on its side: it tips over, sinks down and lies there a while,
+    // squirming a little, paws curled up kneading the air, then gets back up
+    float roll = 0.0f;
+    if (m_rollTime >= 0.0f) {
+        m_rollTime += dt;
+        constexpr float ROLL_SECONDS = 3.8f;
+        roll = smoothstep(m_rollTime / 0.55f) * (1.0f - smoothstep((m_rollTime - (ROLL_SECONDS - 0.7f)) / 0.7f));
+        if (m_rollTime >= ROLL_SECONDS) m_rollTime = -1.0f;
+    }
+    const float rollAngle = -24.0f * roll + roll * 2.0f * std::sin(m_time * 4.0f);   // Degrees, onto its left side
 
     // Yawns: now and then while dozing off, and on waking (with the stretch).
     // Open wide, hold, close; eyes shut, head lifts, ears go back a little
@@ -667,8 +739,8 @@ void CatRig::update(float dt, const Inputs& in) {
     m_pose[Body].scale = {1.0f - 0.006f * breath - 0.7f * squash - 0.035f * stretch,
                           1.0f + (0.016f + 0.014f * sleep) * breath + squash + 0.07f * stretch};
     m_pose[Body].scale.x *= 1.0f + 0.04f * crouch;   // Crouching low (or, mid-pounce, stretched tall)
-    m_pose[Body].scale.y *= 1.0f - 0.08f * crouch;
-    m_pose[Body].offset   = {1.2f * wiggle, -hop};
+    m_pose[Body].scale.y *= (1.0f - 0.08f * crouch) * (1.0f - 0.06f * roll);
+    m_pose[Body].offset   = {1.2f * wiggle + 26.0f * roll, -hop + 10.0f * roll};   // Rolling over, it sinks and shifts to stay in view
 
     // What holds its attention: a moving cursor first; with the cursor idle,
     // whatever it's been given to watch (a floating music note); otherwise
@@ -771,7 +843,7 @@ void CatRig::update(float dt, const Inputs& in) {
                      - 4.0f * std::clamp(in.voice, 0.0f, 1.0f),   // Chin lifts as it meows
                      160.0f, 10.0f, dt);
     // The groove goes on top, in time (not through the springs, which would lag it)
-    m_pose[Head].rotation = m_headTilt.value + grooveSway;
+    m_pose[Head].rotation = m_headTilt.value + grooveSway - 8.0f * roll;   // Lying on its side, the cheek goes further down
     m_pose[Head].offset   = {m_headSide.value + 0.6f * grooveSway,
                              std::clamp(m_headBob.value + grooveBob, -12.0f, 22.0f)};
 
@@ -805,7 +877,7 @@ void CatRig::update(float dt, const Inputs& in) {
     }
     const float leanTarget = awake * (m_shiftLean + 1.5f * look.x) + 0.35f * groove + batSide * 2.5f * batOut;
     m_bodyLean.update(std::clamp(leanTarget, -3.5f, 1.8f), 14.0f, 5.0f, dt);
-    m_pose[Body].rotation = m_bodyLean.value + wiggle;   // (the haunch wiggle rocks it side to side)
+    m_pose[Body].rotation = m_bodyLean.value + wiggle + happySway + rollAngle;   // (haunch wiggle, happy wiggle, flopped over)
 
     // Front paws stand on the ground on their own, so they stay put while the
     // body breathes, and move a little:
@@ -859,6 +931,14 @@ void CatRig::update(float dt, const Inputs& in) {
         Pose& pose = m_pose[part];
         pose.offset   = {m_pawSlide[e].value + outward * 31.0f * bodyWiden - outward * pawIn, -std::max(lift, 0.0f) - hop - pawUp};
         pose.rotation = -outward * 1.5f * std::max(lift, 0.0f);    // Toes tip inward as it lifts
+        if (roll > 0.001f) {   // On its side: the paws go over with the body, curled up, kneading the air
+            const sf::Vector2f rest{outward * 31.0f, 2.0f};
+            const float a = rollAngle * PI / 180.0f;
+            const sf::Vector2f turned{rest.x * std::cos(a) - rest.y * std::sin(a), rest.x * std::sin(a) + rest.y * std::cos(a)};
+            pose.offset   += turned - rest + sf::Vector2f{26.0f * roll + outward * 7.0f * roll, 10.0f * roll}
+                           - sf::Vector2f{0.0f, roll * (14.0f + 6.0f * std::max(0.0f, std::sin(m_time * 6.0f + e * PI)))};
+            pose.rotation += rollAngle - outward * 18.0f * roll;
+        }
         if (lift < 0.0f) pose.scale = {1.0f - 0.03f * lift, 1.0f + 0.05f * lift};   // Pressing down squishes it
         if (m_batSide == e) {   // Swiping: up and out, the toes turned toward the note
             pose.offset   += m_batPaw;
@@ -946,7 +1026,7 @@ void CatRig::update(float dt, const Inputs& in) {
         }
     }
 
-    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention - 4.0f * m_hunt) + 6.0f * yawn
+    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention - 4.0f * m_hunt) + 6.0f * yawn + 16.0f * grumpy
                         + 5.0f * m_content;   // Relaxed, a little out to the sides
     const float headDrag = -0.05f * m_headTilt.velocity;   // Ears trail quick head turns
     for (int e = 0; e < 2; ++e) {
@@ -1071,7 +1151,8 @@ void CatRig::update(float dt, const Inputs& in) {
         if (p >= 1.45f) m_slowBlinkPhase = -1.0f;
     }
 
-    if (sleep > 0.65f || yawn > 0.4f || m_bliss > 0.8f) eyes = Closed;
+    if (sleep > 0.65f || yawn > 0.4f || m_bliss > 0.8f || m_happyWiggle >= 0.0f || roll > 0.5f) eyes = Closed;   // (squeezed shut, happy)
+    else if (grumpy > 0.3f) eyes = Half;   // Narrowed, unimpressed
     else if (m_bliss > 0.6f) eyes = Half;   // A moment on the way shut (or open), like a slow blink
     else if (sleep > 0.3f) eyes = Half;
     if (eyes == Half && !m_parts[EyesHalf].loaded) eyes = Closed;
@@ -1515,7 +1596,7 @@ bool CatRig::canReach(sf::Vector2f point) const {
 }
 
 bool CatRig::bat(sf::Vector2f target) {
-    if (m_batSide >= 0 || m_sleepAmount > 0.2f || !canReach(target)) return false;
+    if (m_batSide >= 0 || m_rollTime >= 0.0f || m_sleepAmount > 0.2f || !canReach(target)) return false;
     m_batSide  = (target.x < m_ground.x) ? 0 : 1;
     m_batTime  = 0.0f;
     m_batReach = target - pawRestCentre(m_batSide);
