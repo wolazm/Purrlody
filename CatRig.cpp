@@ -25,8 +25,8 @@ namespace {
     constexpr int   TAIL_STRIPE_SEGMENTS[] = {1, 4, 7};
     // Curled up asleep: extra bend per joint, base out, so the tail goes out,
     // arcs down round its hip and lies along the ground across its paws
-    constexpr float TAIL_CURL[] = {43.0f, 23.0f, 36.0f, 37.0f, 36.0f, 32.0f, 27.0f, 13.0f, -6.0f, -9.0f, 12.0f, 19.0f};
-    constexpr float TAIL_CURL_RAISE = 60.0f;   // Its base rises behind the body, so the tail has room to wrap down round
+    constexpr float TAIL_CURL[] = {70.0f, 40.0f, 30.0f, 28.0f, 26.0f, 24.0f, 20.0f, 12.0f, -2.0f, -6.0f, 8.0f, 14.0f};
+    constexpr float TAIL_CURL_RAISE = 74.0f;   // Its base rises behind the body, so the tail has room to wrap down round
     constexpr float TAIL_FRONT_FROM = 4.5f;    // Curled, the tail is drawn again in front of the paws from this joint out
     // Dangling, picked up: how far it lifts in its window (art px), how much lower
     // its paws hang, its tail drooping in a lazy J (extra bend per joint), and
@@ -1076,7 +1076,7 @@ void CatRig::update(float dt, const Inputs& in) {
                           1.0f + (0.016f + 0.014f * sleep) * breath + squash + 0.07f * stretch};
     m_pose[Body].scale.x *= 1.0f + 0.04f * crouch;   // Crouching low (or, mid-pounce, stretched tall)
     m_pose[Body].scale.y *= (1.0f - 0.08f * crouch) * (1.0f - 0.06f * roll);
-    m_pose[Body].scale.x *= 1.0f + 0.07f * curled;    // Curled up: a low, round loaf
+    m_pose[Body].scale.x *= 1.0f + 0.16f * curled;    // Curled up: a low, round, chubby loaf
     m_pose[Body].scale.y *= 1.0f - 0.13f * curled;
     m_pose[Body].scale.x *= (1.0f - 0.04f * held) * (1.0f + 0.09f * puff);   // Dangling: stretched long. Puffed up: bigger all over
     m_pose[Body].scale.y *= 1.0f + 0.06f * puff;
@@ -1180,7 +1180,7 @@ void CatRig::update(float dt, const Inputs& in) {
                            + 4.0f * m_content;   // Leans into it, purring
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
-    m_headBob.update(12.0f * sleep + 14.0f * curled * sunk + 6.0f * crouch + 4.0f * m_windSquint + groomLick * (5.0f + 3.0f * groomTongue) + 3.0f * chew + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
+    m_headBob.update(12.0f * sleep + 24.0f * curled * sunk + 6.0f * crouch + 4.0f * m_windSquint + groomLick * (5.0f + 3.0f * groomTongue) + 3.0f * chew + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
                      - 4.0f * std::clamp(in.voice, 0.0f, 1.0f)    // Chin lifts as it meows
                      - 5.0f * m_bask,                             // ...and basking, into the sun
                      160.0f, 10.0f, dt);
@@ -1190,7 +1190,7 @@ void CatRig::update(float dt, const Inputs& in) {
                           + 5.0f * windAway                                           // Turning from a gust
                           + shake;                                                    // Shaking itself off after being set down
     m_pose[Head].offset   = {m_headSide.value + 0.6f * grooveSway,
-                             std::clamp(m_headBob.value + grooveBob, -12.0f, 22.0f + 16.0f * curled)};
+                             std::clamp(m_headBob.value + grooveBob, -12.0f, 22.0f + 26.0f * curled)};
 
     // Batting at a note: the swiping paw follows the swipe's curve, the body
     // leans into it and the other paw takes the weight
