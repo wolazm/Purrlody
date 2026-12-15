@@ -49,6 +49,7 @@ public:
         std::optional<sf::Vector2f> grabPoint; // Where it is held, rig coordinates (it swings from there)
         bool  loaf        = false;          // Settled in a loaf, paws tucked and tail wrapped, but awake (keeping you company while you focus)
         bool  basking     = false;          // A sunny day: eyes drift shut contentedly, chin up, ears soft
+        bool  loud        = false;          // Music playing very loud: ears flat, and now and then a paw over an ear
     };
 
     // Loads custom art from a folder's rig.ini, or draws the built-in cat when there is none.
@@ -337,6 +338,9 @@ private:
     float  m_groomTime  = -1.0f;       // Seconds into grooming, <0 = none
     int    m_groomSide  = 0;           // Paw it grooms with (0 left, 1 right)
     bool   m_groomEat   = false;       // This time it's a treat on its paw: chewing, not licking
+    bool   m_groomCover = false;       // This time it's a paw held over an ear (loud music)
+    float  m_loud       = 0.0f;        // 0..1 bothered by loud music
+    float  m_coverTimer = 3.0f;        // Until it next covers an ear while it's loud
     bool   m_eatScoop   = false;       // The swipe going is to fish out a treat
     bool   m_hasTreat   = false;       // Holding a treat on its paw
     bool   m_justAte    = false;       // A treat just went in (for takeAte)

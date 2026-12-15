@@ -1934,6 +1934,9 @@ void DesktopCompanion::updateAnimation(float dt) {
         CatRig::Inputs in;
         in.musicActive = m_musicActive;
         in.audioEnergy = m_audioEnergy;
+        // Very loud: music turned up (the output at 80% or more) and not a quiet passage
+        m_loudEnergy += ((m_musicActive ? m_audioEnergy : 0.0f) - m_loudEnergy) * std::min(1.0f, dt / 2.0f);
+        in.loud        = m_musicActive && m_systemAudio.volume() >= 0.8f && m_loudEnergy >= 0.012f;
         in.beat        = m_beatThisFrame;
         in.raining     = m_isRaining;
         in.sleepy      = !m_musicActive && isUserIdle() && m_pomodoroAlert <= 0.0f;   // (Time's up: it stays awake to tell you)

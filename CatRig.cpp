@@ -885,6 +885,8 @@ void CatRig::update(float dt, const Inputs& in) {
     const float windAway = ((m_gust >= 0.0f) ? -1.0f : 1.0f) * m_windSquint;   // Head leans away from the wind
     m_dripTime = std::max(0.0f, m_dripTime - dt);
     const float dripFlat = smoothstep(std::min(1.0f, m_dripTime / 0.5f));
+    // Loud music: the ears go back and stay back while it lasts
+    m_loud = approach(m_loud, (in.loud && sleep < 0.5f) ? 1.0f : 0.0f, 1.2f, dt);
 
     // A happy wiggle: a quick wriggle side to side, eyes squeezed shut
     float happySway = 0.0f;
@@ -926,6 +928,22 @@ void CatRig::update(float dt, const Inputs& in) {
             m_groomTimer = uniform(3.0f, 8.0f);   // Busy: tries again soon
         }
     }
+    // ...and while the music is very loud, every so often a paw goes up over an ear for a few seconds
+    if (m_loud > 0.6f) {
+        m_coverTimer -= dt;
+        if (m_coverTimer <= 0.0f) {
+            if (m_groomTime < 0.0f && m_batSide < 0 && m_reachTime < 0.0f && m_rollTime < 0.0f && m_held < 0.05f && !in.purring) {
+                m_groomTime  = 0.0f;
+                m_groomSide  = (uniform(0.0f, 1.0f) < 0.5f) ? 0 : 1;
+                m_groomCover = true;
+                m_coverTimer = uniform(10.0f, 18.0f);
+            } else {
+                m_coverTimer = 1.0f;
+            }
+        }
+    } else {
+        m_coverTimer = std::min(std::max(m_coverTimer, 2.0f), 4.0f);   // Soon after it gets loud
+    }
     float groomLick = 0.0f, groomWipe = 0.0f, groomTongue = 0.0f, chew = 0.0f;
     if (m_groomTime >= 0.0f) {
         if ((in.purring || m_petTimer > 0.0f || m_hunt > 0.05f || m_batSide >= 0 || m_rollTime >= 0.0f || m_puffTime >= 0.0f) && m_groomTime < GROOM_DOWN)
@@ -935,7 +953,11 @@ void CatRig::update(float dt, const Inputs& in) {
         const float up = smoothstep(g / 0.4f) * (1.0f - smoothstep((g - GROOM_DOWN) / 0.4f));
         groomLick = up * (1.0f - smoothstep((g - GROOM_WIPE) / 0.25f));
         groomWipe = up * smoothstep((g - GROOM_WIPE) / 0.25f);
-        if (m_groomEat) {
+        if (m_groomCover) {   // Paw held over the ear, eyes squeezed shut
+            groomLick = up;
+            groomWipe = 0.0f;
+            if (g >= 3.0f && g < GROOM_DOWN) m_groomTime = GROOM_DOWN;
+        } else         if (m_groomEat) {
             // Eating a treat off its paw: it's gone as the paw reaches the mouth,
             // then a few chews (the mouth working, the head bobbing), then a lick of the lips
             if (m_hasTreat && g > 0.45f) { m_hasTreat = false; m_justAte = true; }
@@ -948,7 +970,7 @@ void CatRig::update(float dt, const Inputs& in) {
             groomWipe = 0.0f;
         } else if (g > GROOM_LICK && g < GROOM_WIPE)       // Three licks
             groomTongue = std::max(0.0f, std::sin(2.0f * PI * (g - GROOM_LICK) / 0.45f));
-        if (g >= GROOM_SECONDS) { m_groomTime = -1.0f; m_groomEat = false; m_hasTreat = false; }
+        if (g >= GROOM_SECONDS) { m_groomTime = -1.0f; m_groomEat = false; m_groomCover = false; m_hasTreat = false; }
         m_kneadTime = std::min(m_kneadTime, 0.0f);
     }
     // Reaching up toward something (the clock, when time's up): up, a few taps, back down
@@ -1258,7 +1280,8 @@ void CatRig::update(float dt, const Inputs& in) {
                 const float s = groomSide;
                 const sf::Vector2f lickSpot = head.transformPoint({145.0f + s * 18.0f, 208.0f});
                 sf::Vector2f spot = lickSpot;
-                if (m_groomTime >= GROOM_WIPE) {
+                if (m_groomCover) spot = head.transformPoint({145.0f + s * 92.0f, 104.0f});   // Over the ear's base
+                if (m_groomTime >= GROOM_WIPE && !m_groomCover) {
                     const float w = std::fmod((m_groomTime - GROOM_WIPE) / ((GROOM_DOWN - GROOM_WIPE) / 2.0f), 1.0f);
                     const sf::Vector2f ear{145.0f + s * 98.0f, 82.0f}, cheek{145.0f + s * 48.0f, 172.0f};
                     sf::Vector2f p;
@@ -1389,7 +1412,7 @@ void CatRig::update(float dt, const Inputs& in) {
         }
     }
 
-    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention - 4.0f * m_hunt) + 6.0f * yawn + 16.0f * grumpy + 9.0f * m_windSquint + 15.0f * dripFlat
+    const float earBase = 12.0f * sleep + awake * ((in.raining ? 7.0f : 0.0f) - 4.0f * energy - 3.0f * m_attention - 4.0f * m_hunt) + 6.0f * yawn + 16.0f * grumpy + 9.0f * m_windSquint + 15.0f * dripFlat + 22.0f * m_loud
                         + 5.0f * m_content    // Relaxed, a little out to the sides
                         + 24.0f * m_puff;     // Puffed up: flat back
     const float headDrag = -0.05f * m_headTilt.velocity;   // Ears trail quick head turns

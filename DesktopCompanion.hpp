@@ -231,6 +231,7 @@ private:
 
     // System Audio (any app) & Music Source Routing
     SystemAudioMonitor         m_systemAudio;
+    float                      m_loudEnergy = 0.0f;   // Music loudness over the last couple of seconds
     bool                       m_systemAudioActive = false; // Sustained sound from any app
     float                      m_systemSoundTime   = 0.0f;
     float                      m_systemSilenceTime = 0.0f;

@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
+#include <endpointvolume.h>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -103,6 +104,12 @@ bool SystemAudioMonitor::captureSession() {
     if (FAILED(client->GetService(__uuidof(IAudioCaptureClient), capture.out()))) return false;
     if (FAILED(client->Start())) return false;
 
+    // The output's master volume (loopback hears the mix before it), so loudness can be
+    // judged as heard
+    ComPtr<IAudioEndpointVolume> endpointVolume;
+    if (FAILED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, endpointVolume.out()))) endpointVolume.ptr = nullptr;
+    auto lastVolumeCheck = std::chrono::steady_clock::now() - 1s;
+
     m_capturing = true;
     bool healthy = true;
 
@@ -155,6 +162,14 @@ bool SystemAudioMonitor::captureSession() {
         } else if (now - lastPacketTime > 100ms) {
             // Loopback delivers no packets at all while nothing is playing
             m_rms.store(0.0f, std::memory_order_relaxed);
+        }
+
+        if (endpointVolume.ptr && now - lastVolumeCheck > 500ms) {
+            lastVolumeCheck = now;
+            float level = 1.0f;
+            BOOL muted = FALSE;
+            if (SUCCEEDED(endpointVolume->GetMasterVolumeLevelScalar(&level)) && SUCCEEDED(endpointVolume->GetMute(&muted)))
+                m_volume.store(muted ? 0.0f : level, std::memory_order_relaxed);
         }
 
         // Follow the user to a new default output device (headphones, HDMI...)

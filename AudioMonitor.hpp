@@ -23,6 +23,9 @@ public:
     // Loudness (RMS, 0..1) of the most recent ~15 ms of system output
     float rms() const { return m_rms.load(std::memory_order_relaxed); }
 
+    // The output device's master volume, 0..1 (0 when muted; 1 if unknown)
+    float volume() const { return m_volume.load(std::memory_order_relaxed); }
+
     // True while a loopback capture session is running
     bool isCapturing() const { return m_capturing.load(std::memory_order_relaxed); }
 
@@ -34,4 +37,5 @@ private:
     std::atomic<bool>   m_stop{false};
     std::atomic<bool>   m_capturing{false};
     std::atomic<float>  m_rms{0.0f};
+    std::atomic<float>  m_volume{1.0f};
 };
