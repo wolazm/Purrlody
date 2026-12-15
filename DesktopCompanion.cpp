@@ -2896,26 +2896,6 @@ namespace {
     const sf::Color YARN_WRAP{62, 114, 182};
     const sf::Color YARN_SHINE{170, 210, 245};
 
-    // A line of round-jointed bars through the points (solid colour: no soft edges for the colour key)
-    void drawPolyline(sf::RenderTarget& target, const std::vector<sf::Vector2f>& pts, float width, sf::Color color) {
-        for (size_t i = 0; i < pts.size(); ++i) {
-            sf::CircleShape joint(width / 2.0f, 10);
-            joint.setOrigin({width / 2.0f, width / 2.0f});
-            joint.setPosition(pts[i]);
-            joint.setFillColor(color);
-            target.draw(joint);
-            if (i + 1 == pts.size()) break;
-            const sf::Vector2f d = pts[i + 1] - pts[i];
-            const float len = std::hypot(d.x, d.y);
-            if (len < 0.01f) continue;
-            sf::RectangleShape bar({len, width});
-            bar.setOrigin({0.0f, width / 2.0f});
-            bar.setPosition(pts[i]);
-            bar.setRotation(sf::radians(std::atan2(d.y, d.x)));
-            bar.setFillColor(color);
-            target.draw(bar);
-        }
-    }
 }
 
 /**
@@ -3134,40 +3114,30 @@ void DesktopCompanion::yarnStrike() {
  */
 void DesktopCompanion::drawYarn() {
     if (!yarnShown() || !m_yarnPlaced) return;
-    drawPolyline(*m_target, m_strand, 3.4f, ShapeArt::OUTLINE);
-    drawPolyline(*m_target, m_strand, 1.6f, YARN_FILL);
-
-    sf::CircleShape edge(YARN_RADIUS + 1.6f, 32);
-    edge.setOrigin({YARN_RADIUS + 1.6f, YARN_RADIUS + 1.6f});
-    edge.setPosition(m_yarnPos);
-    edge.setFillColor(ShapeArt::OUTLINE);
-    m_target->draw(edge);
-    sf::CircleShape ball(YARN_RADIUS, 32);
-    ball.setOrigin({YARN_RADIUS, YARN_RADIUS});
-    ball.setPosition(m_yarnPos);
-    ball.setFillColor(YARN_FILL);
-    m_target->draw(ball);
+    Mesh& mesh = m_mesh;
+    mesh.clear();
+    mesh.polyline(m_strand, 3.4f, ShapeArt::OUTLINE);
+    mesh.polyline(m_strand, 1.6f, YARN_FILL);
+    mesh.circle(m_yarnPos, YARN_RADIUS + 1.6f, ShapeArt::OUTLINE, 32);
+    mesh.circle(m_yarnPos, YARN_RADIUS, YARN_FILL, 32);
 
     // Wound strands: half-ellipses at different slants, all turning with the ball
     static const float SLANT[] = {0.0f, 0.75f, 1.6f, 2.45f};
     static const float FLAT[]  = {0.35f, 0.6f, 0.25f, 0.5f};
+    std::vector<sf::Vector2f> arc(11);
     for (int k = 0; k < 4; ++k) {
         const float rot = m_yarnAngle + SLANT[k];
         const float c = std::cos(rot), s = std::sin(rot);
         const float a = YARN_RADIUS * 0.82f, b = a * FLAT[k];
-        std::vector<sf::Vector2f> arc;
         for (int i = 0; i <= 10; ++i) {
             const float t = PI * i / 10.0f;
             const sf::Vector2f p{a * std::cos(t), b * std::sin(t)};
-            arc.push_back(m_yarnPos + sf::Vector2f{p.x * c - p.y * s, p.x * s + p.y * c});
+            arc[i] = m_yarnPos + sf::Vector2f{p.x * c - p.y * s, p.x * s + p.y * c};
         }
-        drawPolyline(*m_target, arc, 1.3f, YARN_WRAP);
+        mesh.polyline(arc, 1.3f, YARN_WRAP);
     }
-    sf::CircleShape shine(2.0f, 12);
-    shine.setOrigin({2.0f, 2.0f});
-    shine.setPosition(m_yarnPos + sf::Vector2f{-4.5f, -4.5f});
-    shine.setFillColor(YARN_SHINE);
-    m_target->draw(shine);
+    mesh.circle(m_yarnPos + sf::Vector2f{-4.5f, -4.5f}, 2.0f, YARN_SHINE, 12);
+    mesh.draw(*m_target);
 }
 
 // =============================================================================
@@ -3197,17 +3167,6 @@ namespace {
             pts.push_back(c + sf::Vector2f{r.x * std::cos(a), r.y * std::sin(a)});
         }
         return pts;
-    }
-    void fillPolygon(sf::RenderTarget& target, const std::vector<sf::Vector2f>& pts, sf::Color color, float outline = 0.0f,
-                     const sf::RenderStates& states = sf::RenderStates::Default) {
-        sf::ConvexShape shape(pts.size());
-        for (size_t i = 0; i < pts.size(); ++i) shape.setPoint(i, pts[i]);
-        shape.setFillColor(color);
-        if (outline > 0.0f) {
-            shape.setOutlineThickness(outline);
-            shape.setOutlineColor(ShapeArt::OUTLINE);
-        }
-        target.draw(shape, states);
     }
 }
 
@@ -3307,31 +3266,17 @@ void DesktopCompanion::bowlStrike() {
 /**
  *  A little fish-shaped biscuit.
  */
-void DesktopCompanion::drawTreat(sf::Vector2f pos, float angle, float scale) {
-    sf::Transform tf;
-    tf.translate(pos).rotate(sf::radians(angle)).scale({scale, scale});
-    sf::RenderStates states(tf);
-    sf::ConvexShape tail(3);
-    tail.setPoint(0, {2.0f, 0.0f});
-    tail.setPoint(1, {6.5f, -3.0f});
-    tail.setPoint(2, {6.5f, 3.0f});
-    tail.setFillColor(TREAT_DARK);
-    tail.setOutlineThickness(0.9f);
-    tail.setOutlineColor(ShapeArt::OUTLINE);
-    m_target->draw(tail, states);
-    sf::CircleShape body(3.0f, 20);
-    body.setOrigin({3.0f, 3.0f});
-    body.setScale({1.45f, 0.95f});
-    body.setPosition({-1.0f, 0.0f});
-    body.setFillColor(TREAT_FILL);
-    body.setOutlineThickness(0.7f);
-    body.setOutlineColor(ShapeArt::OUTLINE);
-    m_target->draw(body, states);
-    sf::CircleShape eye(0.6f, 8);
-    eye.setOrigin({0.6f, 0.6f});
-    eye.setPosition({-3.0f, -0.4f});
-    eye.setFillColor(ShapeArt::OUTLINE);
-    m_target->draw(eye, states);
+void DesktopCompanion::drawTreat(Mesh& mesh, sf::Vector2f pos, float angle, float scale) {
+    const sf::Transform base = mesh.tf;
+    mesh.tf.translate(pos).rotate(sf::radians(angle)).scale({scale, scale});
+    static const std::vector<sf::Vector2f> TAIL{{2.0f, 0.0f}, {6.5f, -3.0f}, {6.5f, 3.0f}};
+    static const std::vector<sf::Vector2f> TAIL_EDGE = Mesh::grown(TAIL, 0.9f);
+    mesh.convex(TAIL_EDGE, ShapeArt::OUTLINE);
+    mesh.convex(TAIL, TREAT_DARK);
+    mesh.ellipse({-1.0f, 0.0f}, {5.35f, 3.5f}, ShapeArt::OUTLINE, 20);
+    mesh.ellipse({-1.0f, 0.0f}, {4.35f, 2.85f}, TREAT_FILL, 20);
+    mesh.circle({-3.0f, -0.4f}, 0.6f, ShapeArt::OUTLINE, 8);
+    mesh.tf = base;
 }
 
 /**
@@ -3340,8 +3285,11 @@ void DesktopCompanion::drawTreat(sf::Vector2f pos, float angle, float scale) {
  * jiggles it.
  */
 void DesktopCompanion::drawBowl() {
+    Mesh& mesh = m_mesh;
+    mesh.clear();
     if (!bowlShown()) {   // Off: just any treats lying on the ground
-        for (const Treat& t : m_treats) drawTreat(t.pos, t.angle, std::min(1.0f, t.age / 0.12f));
+        for (const Treat& t : m_treats) drawTreat(mesh, t.pos, t.angle, std::min(1.0f, t.age / 0.12f));
+        mesh.draw(*m_target);
         return;
     }
     const sf::FloatRect r = bowlRect();
@@ -3355,67 +3303,47 @@ void DesktopCompanion::drawBowl() {
     const float squash = 0.08f * m_bowlBump * std::sin(m_bowlBump * 22.0f);
     sf::Transform tf;
     tf.translate({cx, bottom}).scale({1.0f + squash, 1.0f - squash}).translate({-cx, -bottom});
-    const sf::RenderStates states(tf);
-    sf::RenderTarget& target = *m_target;
+    mesh.tf = tf;
 
     // Body: a bowl shape from the rim down, round at the foot
     std::vector<sf::Vector2f> body{{cx - BOWL_HALF_TOP, rimY}, {cx + BOWL_HALF_TOP, rimY}};
     for (const sf::Vector2f& p : ellipsePoints({cx, bottom - 3.0f}, {BOWL_HALF_BOT, 3.0f}, 0.0f, PI, 10)) body.push_back(p);
-    sf::ConvexShape bodyShape(body.size());
-    for (size_t i = 0; i < body.size(); ++i) bodyShape.setPoint(i, body[i]);
-    bodyShape.setFillColor(base);
-    bodyShape.setOutlineThickness(1.6f);
-    bodyShape.setOutlineColor(ShapeArt::OUTLINE);
-    target.draw(bodyShape, states);
+    mesh.convex(Mesh::grown(body, 1.6f), ShapeArt::OUTLINE);
+    mesh.convex(body, base);
 
     // Rim and the hollow inside, then the treats, then the rim's front lip over them
     std::vector<sf::Vector2f> rim = ellipsePoints({cx, rimY}, {BOWL_HALF_TOP, BOWL_RIM}, 0.0f, 2.0f * PI, 40);
     rim.pop_back();
-    fillPolygon(target, rim, light, 1.6f, states);
+    mesh.convex(Mesh::grown(rim, 1.6f), ShapeArt::OUTLINE);
+    mesh.convex(rim, light);
     const sf::Vector2f hollow{BOWL_HALF_TOP - 3.5f, BOWL_RIM - 1.6f};
-    std::vector<sf::Vector2f> in = ellipsePoints({cx, rimY}, hollow, 0.0f, 2.0f * PI, 32);
-    in.pop_back();
-    fillPolygon(target, in, inside, 0.0f, states);
-    for (const Treat& t : m_treats) {
-        sf::Vector2f p = t.pos;
-        p = tf.transformPoint(p);
-        drawTreat(p, t.angle, std::min(1.0f, t.age / 0.12f));
-    }
-    sf::VertexArray lip(sf::PrimitiveType::TriangleStrip);
-    const auto outer = ellipsePoints({cx, rimY}, {BOWL_HALF_TOP, BOWL_RIM}, 0.0f, PI, 24);
-    const auto inner = ellipsePoints({cx, rimY}, hollow, 0.0f, PI, 24);
-    for (size_t i = 0; i < outer.size(); ++i) {
-        lip.append(sf::Vertex{outer[i], light});
-        lip.append(sf::Vertex{inner[i], light});
-    }
-    target.draw(lip, states);
+    mesh.ellipse({cx, rimY}, hollow, inside, 32);
+    for (const Treat& t : m_treats) drawTreat(mesh, t.pos, t.angle, std::min(1.0f, t.age / 0.12f));
+    mesh.band(ellipsePoints({cx, rimY}, {BOWL_HALF_TOP, BOWL_RIM}, 0.0f, PI, 24),
+              ellipsePoints({cx, rimY}, hollow, 0.0f, PI, 24), light);
 
-    // The name on the front, written large and scaled down so it stays crisp
+    // The name on the front, written large and scaled down so it stays crisp (or a paw print)
     const sf::Vector2f label{cx, rimY + BOWL_RIM + (bottom - rimY - BOWL_RIM) * 0.5f - 1.0f};
-    if (m_hasFont && !m_settings.name.empty()) {
-        sf::Text text(m_font, sf::String::fromUtf8(m_settings.name.begin(), m_settings.name.end()), 64);
-        text.setStyle(sf::Text::Bold);
-        text.setFillColor(BOWL_LETTERS);
-        const sf::FloatRect b = text.getLocalBounds();
-        const float fit = std::min(2.0f * BOWL_HALF_BOT * 0.8f / b.size.x, 9.0f / b.size.y);
-        text.setOrigin(b.position + b.size * 0.5f);
-        text.setScale({fit, fit});
-        text.setPosition(label);
-        target.draw(text, states);
-    } else {   // A paw print
-        auto dot = [&](sf::Vector2f c, sf::Vector2f radii) {
-            sf::CircleShape s(1.0f, 16);
-            s.setOrigin({1.0f, 1.0f});
-            s.setScale(radii);
-            s.setPosition(c);
-            s.setFillColor(BOWL_LETTERS);
-            target.draw(s, states);
-        };
-        dot(label + sf::Vector2f{0.0f, 1.6f}, {2.6f, 2.1f});
-        dot(label + sf::Vector2f{-3.1f, -1.2f}, {1.0f, 1.2f});
-        dot(label + sf::Vector2f{-1.1f, -2.9f}, {1.0f, 1.2f});
-        dot(label + sf::Vector2f{1.1f, -2.9f}, {1.0f, 1.2f});
-        dot(label + sf::Vector2f{3.1f, -1.2f}, {1.0f, 1.2f});
+    const bool named = m_hasFont && !m_settings.name.empty();
+    if (!named) {
+        mesh.ellipse(label + sf::Vector2f{0.0f, 1.6f}, {2.6f, 2.1f}, BOWL_LETTERS, 16);
+        for (const sf::Vector2f toe : {sf::Vector2f{-3.1f, -1.2f}, sf::Vector2f{-1.1f, -2.9f}, sf::Vector2f{1.1f, -2.9f}, sf::Vector2f{3.1f, -1.2f}})
+            mesh.ellipse(label + toe, {1.0f, 1.2f}, BOWL_LETTERS, 12);
+    }
+    mesh.draw(*m_target);
+    if (named) {
+        if (!m_bowlText || m_bowlTextName != m_settings.name) {   // Built once per name
+            m_bowlTextName = m_settings.name;
+            m_bowlText.emplace(m_font, sf::String::fromUtf8(m_settings.name.begin(), m_settings.name.end()), 64);
+            m_bowlText->setStyle(sf::Text::Bold);
+            m_bowlText->setFillColor(BOWL_LETTERS);
+            const sf::FloatRect b = m_bowlText->getLocalBounds();
+            const float fit = std::min(2.0f * BOWL_HALF_BOT * 0.8f / b.size.x, 9.0f / b.size.y);
+            m_bowlText->setOrigin(b.position + b.size * 0.5f);
+            m_bowlText->setScale({fit, fit});
+        }
+        m_bowlText->setPosition(label);
+        m_target->draw(*m_bowlText, sf::RenderStates(tf));
     }
 }
 
@@ -3426,7 +3354,9 @@ void DesktopCompanion::drawHeldTreat() {
     if (!catShown()) return;
     const auto p = m_cat.treatPoint();
     if (!p) return;
-    drawTreat(sf::Vector2f(Config::SIDE_PADDING, Config::TOP_PADDING) + *p * Config::SCALE_FACTOR, 0.0f, 1.0f);
+    m_mesh.clear();
+    drawTreat(m_mesh, sf::Vector2f(Config::SIDE_PADDING, Config::TOP_PADDING) + *p * Config::SCALE_FACTOR, 0.0f, 1.0f);
+    m_mesh.draw(*m_target);
 }
 
 // =============================================================================

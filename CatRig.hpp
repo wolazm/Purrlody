@@ -5,6 +5,7 @@
 #include <random>
 #include <string>
 #include <vector>
+#include "Mesh.hpp"
 
 // ============================================================================
 // CatRig: the cat as separate parts (body, head, ears, eyes, tail...) moved by
@@ -228,7 +229,8 @@ private:
     Coat         m_coat    = coatNamed("tabby");
     std::optional<sf::Color> m_collar;
     const sf::Font*          m_tagFont = nullptr;
-    sf::String               m_tagInitial;      // Engraved on the tag (empty: a paw print)
+    std::optional<sf::Text>  m_tagText;         // Its initial, engraved on the tag (none: a paw print)
+    mutable Mesh             m_tagMesh;         // Reused to draw the tag
 
     // A damped spring: chases its target with a little overshoot and settle,
     // which is what makes the motion feel soft and alive. kick() adds a push.

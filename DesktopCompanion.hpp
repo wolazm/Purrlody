@@ -18,6 +18,7 @@
 #include "Settings.hpp"
 #include "Tray.hpp"
 #include "CatRig.hpp"
+#include "Mesh.hpp"
 
 // Weather snapshot produced by the background worker and consumed on the main thread
 struct WeatherReport {
@@ -86,7 +87,7 @@ private:
     void bowlCatInputs(float dt, CatRig::Inputs& in);  // The cat looks over and fishes one out with a paw
     void bowlStrike();                                 // ...the paw reaching in takes the treat
     void drawBowl();
-    void drawTreat(sf::Vector2f pos, float angle, float scale);
+    void drawTreat(Mesh& mesh, sf::Vector2f pos, float angle, float scale);   // Added to the mesh
     void drawHeldTreat();                              // On the cat's paw, on the way to its mouth
     bool bowlShown() const { return m_settings.foodBowl && m_settings.showCat; }
     // Full screen: hides the cat and clock while a game, video or presentation fills their monitor
@@ -315,6 +316,9 @@ private:
         bool  settled = false;
     };
     std::vector<Treat>          m_treats;
+    Mesh                        m_mesh;                   // Reused each frame for the yarn, bowl and treats (one draw call each)
+    std::optional<sf::Text>     m_bowlText;               // The name on the bowl, built once per name
+    std::string                 m_bowlTextName;
     float                       m_bowlBump   = 0.0f;      // 1 on a click, fading: the bowl jiggles
     float                       m_eatTry     = 0.0f;      // Until the cat next goes for a treat
 

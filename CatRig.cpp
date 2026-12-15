@@ -2293,12 +2293,22 @@ void CatRig::updateTag(float dt) {
 
 void CatRig::setName(const sf::Font* font, const std::string& name) {
     m_tagFont = font;
-    m_tagInitial.clear();
+    m_tagText.reset();
     const sf::String text = sf::String::fromUtf8(name.begin(), name.end());
     for (char32_t ch : text) {                       // Its first letter, as a capital
         if (ch == U' ' || ch == U'\t') continue;
+        if (!font) break;
         if (ch < 0x10000) ch = static_cast<char32_t>(std::towupper(static_cast<wint_t>(ch)));
-        m_tagInitial = sf::String(ch);
+        // Drawn large and scaled down, so the letter stays crisp; built once, here
+        constexpr unsigned SIZE = 64;
+        m_tagText.emplace(*font, sf::String(ch), SIZE);
+        m_tagText->setStyle(sf::Text::Bold);
+        m_tagText->setFillColor({150, 98, 34});
+        const sf::FloatRect box = m_tagText->getLocalBounds();
+        const float fit = (TAG_RADIUS * 1.15f) / std::max(box.size.x, box.size.y);
+        m_tagText->setOrigin(box.position + box.size / 2.0f);
+        m_tagText->setScale({fit, fit});
+        m_tagText->setPosition({0.0f, TAG_RADIUS + 4.0f});
         break;
     }
 }
@@ -2314,39 +2324,25 @@ void CatRig::drawTag(sf::RenderTarget& target, const sf::Transform& base) const 
     sf::Transform t = base * worldTransform(Body);
     t.translate({115.0f, COLLAR_Y + 4.0f});
     t.rotate(sf::degrees(m_tagSwing.value - bodyTurn));
-    const sf::RenderStates states(t);
     const sf::Color line = m_coat.line, gold{246, 198, 72}, rim{226, 168, 54}, engraving{150, 98, 34}, shine{255, 240, 190};
-    auto circle = [&](sf::Vector2f c, float r, sf::Color color) {
-        sf::CircleShape s(r, 40);
-        s.setOrigin({r, r});
-        s.setPosition(c);
-        s.setFillColor(color);
-        target.draw(s, states);
-    };
+    Mesh& mesh = m_tagMesh;
+    mesh.clear();
     const sf::Vector2f centre{0.0f, TAG_RADIUS + 4.0f};
-    circle({0.0f, 1.0f}, 5.5f, line);                       // The ring it hangs from
-    circle({0.0f, 1.0f}, 2.5f, *m_collar);
-    circle(centre, TAG_RADIUS + 3.5f, line);
-    circle(centre, TAG_RADIUS, rim);
-    circle(centre, TAG_RADIUS - 2.5f, gold);
-    if (m_tagFont && !m_tagInitial.isEmpty()) {
-        // Drawn large and scaled down, so the letter stays crisp
-        constexpr unsigned SIZE = 64;
-        sf::Text letter(*m_tagFont, m_tagInitial, SIZE);
-        letter.setStyle(sf::Text::Bold);
-        letter.setFillColor(engraving);
-        const sf::FloatRect box = letter.getLocalBounds();
-        const float fit = (TAG_RADIUS * 1.15f) / std::max(box.size.x, box.size.y);
-        letter.setOrigin(box.position + box.size / 2.0f);
-        letter.setScale({fit, fit});
-        letter.setPosition(centre);
-        target.draw(letter, states);
-    } else {                                                 // No name: a paw print
-        circle(centre + sf::Vector2f{0.0f, 2.5f}, 4.6f, engraving);
+    mesh.circle({0.0f, 1.0f}, 5.5f, line, 40);                       // The ring it hangs from
+    mesh.circle({0.0f, 1.0f}, 2.5f, *m_collar, 40);
+    mesh.circle(centre, TAG_RADIUS + 3.5f, line, 40);
+    mesh.circle(centre, TAG_RADIUS, rim, 40);
+    mesh.circle(centre, TAG_RADIUS - 2.5f, gold, 40);
+    if (!m_tagText) {                                                 // No name: a paw print
+        mesh.circle(centre + sf::Vector2f{0.0f, 2.5f}, 4.6f, engraving, 40);
         for (sf::Vector2f toe : {sf::Vector2f{-5.2f, -3.0f}, sf::Vector2f{-1.8f, -6.0f}, sf::Vector2f{1.8f, -6.0f}, sf::Vector2f{5.2f, -3.0f}})
-            circle(centre + toe, 1.9f, engraving);
+            mesh.circle(centre + toe, 1.9f, engraving, 40);
     }
-    circle(centre + sf::Vector2f{-TAG_RADIUS * 0.55f, -TAG_RADIUS * 0.5f}, 2.2f, shine);
+    mesh.draw(target, sf::RenderStates(t));
+    mesh.clear();
+    if (m_tagText) target.draw(*m_tagText, sf::RenderStates(t));
+    mesh.circle(centre + sf::Vector2f{-TAG_RADIUS * 0.55f, -TAG_RADIUS * 0.5f}, 2.2f, shine, 40);
+    mesh.draw(target, sf::RenderStates(t));
 }
 
 bool CatRig::eat(sf::Vector2f target) {
