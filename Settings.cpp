@@ -165,6 +165,7 @@ Settings Settings::load(const fs::path& path) {
             else warn(key, value);
         }
         else if (key == "sleep_after_minutes")    parseInt(key, value, 0, 240, s.sleepAfterMinutes);
+        else if (key == "typing_break_minutes")   parseInt(key, value, 0, 600, s.typingBreakMinutes);
         else if (key == "meow_volume")            parseInt(key, value, 0, 100, s.meowVolume);
         else if (key == "play_pause")             parseHotkey(key, value, s.hotkeyPlayPause);
         else if (key == "next")                   parseHotkey(key, value, s.hotkeyNext);
@@ -236,6 +237,8 @@ bool Settings::save(const fs::path& path) const {
            "name = " << name << "\n"
            "# Minutes with no keyboard or mouse input before it curls up for a nap (0 = never)\n"
            "sleep_after_minutes = " << sleepAfterMinutes << "\n"
+           "# After this many minutes of typing with no 5-minute break, the cat asks you to take one (0 = never)\n"
+           "typing_break_minutes = " << typingBreakMinutes << "\n"
            "\n"
            "[hotkeys]\n"
            "# Ctrl+Alt+<key>, works from any app. A letter or digit, or none to disable.\n"

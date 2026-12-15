@@ -7,6 +7,7 @@
 #include <future>
 #include <mutex>
 #include <thread>
+#include <string>
 
 // ============================================================================
 // System Tray Icon & Global Hotkeys
@@ -64,6 +65,10 @@ public:
     void setHotkeys(const Hotkeys& hotkeys);
     void setMenuState(bool localSource, bool catVisible, bool clockVisible, bool onTop, bool purrOn, bool meowOn, bool notesOn, bool yarnOn, int size);
     unsigned int takeCommands() { return m_commands.exchange(0); }
+    // Key presses since the last call (a count only, from a keyboard hook: never which keys)
+    static unsigned int takeKeyPresses();
+    // A notification from the tray icon
+    void notify(const std::wstring& title, const std::wstring& text);
 
     // "Start with Windows" (HKCU Run key)
     static bool isStartWithWindowsEnabled();

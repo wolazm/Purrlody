@@ -9,6 +9,24 @@
 #include <vector>
 
 namespace {
+    // Key presses counted by the keyboard hook (just how many: never which keys)
+    std::atomic<unsigned int> g_keyPresses{0};
+    bool g_keyDown[256] = {};   // Held keys, so auto-repeat isn't counted (hook thread only)
+
+    LRESULT CALLBACK keyboardHook(int code, WPARAM wParam, LPARAM lParam) {
+        if (code == HC_ACTION) {
+            const auto* key = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
+            const unsigned vk = key->vkCode & 0xFF;
+            if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
+                if (!g_keyDown[vk] && !(key->flags & LLKHF_INJECTED)) g_keyPresses.fetch_add(1, std::memory_order_relaxed);
+                g_keyDown[vk] = true;
+            } else {
+                g_keyDown[vk] = false;
+            }
+        }
+        return CallNextHookEx(nullptr, code, wParam, lParam);
+    }
+
     constexpr UINT WM_TRAY_ICON      = WM_APP + 1; // Tray icon mouse events
     constexpr UINT WM_TRAY_HOTKEYS   = WM_APP + 2; // Re-register hotkeys after a settings change
     constexpr UINT WM_TRAY_SETTINGS  = WM_APP + 3; // Open the settings window (sent by a second launch)
@@ -221,12 +239,16 @@ void TrayController::run(std::promise<bool> ready) {
     addIcon();
     ready.set_value(true);
 
+    // Counts key presses (to notice typing); runs on this thread's message loop
+    HHOOK keyHook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardHook, instance, 0);
+
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (SettingsWindow::preTranslateMessage(&msg)) continue; // Tab/Enter/Esc in the form
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    if (keyHook) UnhookWindowsHookEx(keyHook);
 
     if (comReady) CoUninitialize();
 }
@@ -483,4 +505,24 @@ void TrayController::refreshStartWithWindowsPath() {
     if (exeCommandLine() != current.data()) {
         setStartWithWindows(true);
     }
+}
+
+unsigned int TrayController::takeKeyPresses() {
+    return g_keyPresses.exchange(0, std::memory_order_relaxed);
+}
+
+void TrayController::notify(const std::wstring& title, const std::wstring& text) {
+    HWND hwnd = static_cast<HWND>(m_hwnd.load());
+    if (!hwnd) return;
+    NOTIFYICONDATAW data{};
+    data.cbSize      = sizeof(data);
+    data.hWnd        = hwnd;
+    data.uID         = TRAY_ICON_ID;
+    data.uFlags      = NIF_INFO;
+    data.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
+    data.hBalloonIcon = m_icon ? static_cast<HICON>(m_icon) : nullptr;
+    if (!data.hBalloonIcon) data.dwInfoFlags = NIIF_INFO;
+    wcsncpy_s(data.szInfoTitle, title.c_str(), _TRUNCATE);
+    wcsncpy_s(data.szInfo, text.c_str(), _TRUNCATE);
+    Shell_NotifyIconW(NIM_MODIFY, &data);
 }

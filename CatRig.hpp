@@ -152,6 +152,8 @@ public:
     // Evening zoomies: a crouch, then a mad dash left and right across its window
     // and back, puffed up with its ears back; false if it's busy or sleepy
     bool zoomies();
+    // Hears you typing fast: an ear flicks and it glances down toward the keyboard
+    void hearTyping();
     // A big stretch, up tall and back down, with a yawn
     void stretch() { m_stretchTime = 0.0f; m_yawnTime = 0.0f; }
     // A new song came on: ears flick, a curious glance and head tilt, and for a

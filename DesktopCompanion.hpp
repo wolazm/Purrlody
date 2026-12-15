@@ -54,6 +54,7 @@ private:
     void drawCat();
     bool isUserIdle() const;
     void updateRoutine(CatRig::Inputs& in);   // Morning stretch, evening zoomies, sleepier late at night
+    void updateTyping(float dt);              // Ears flick at fast typing; after a long stretch of it, asks you to take a break
     void updateMarqueeText();
     void updatePomodoro(float dt);
     void updateClockSignText();
@@ -236,6 +237,10 @@ private:
     int                        m_stretchDay = 0, m_zoomDay = 0;   // Days (yyyymmdd) of the last morning stretch and zoomies plan
     int                        m_zoomAt     = 0;                  // Minute of the day the evening zoomies come
     bool                       m_zoomDone   = false;
+    float                      m_typeRate   = 0.0f;    // Key presses a second, smoothed
+    float                      m_typeFlick  = 0.0f;    // Until its ear may flick at the typing again
+    float                      m_typingFor  = 0.0f;    // Seconds of typing since the last real break
+    float                      m_sinceKey   = 1e6f;    // Seconds since the last key press
     bool                       m_systemAudioActive = false; // Sustained sound from any app
     float                      m_systemSoundTime   = 0.0f;
     float                      m_systemSilenceTime = 0.0f;

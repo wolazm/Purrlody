@@ -1942,6 +1942,7 @@ void DesktopCompanion::updateAnimation(float dt) {
         in.sleepy      = !m_musicActive && isUserIdle() && m_pomodoroAlert <= 0.0f;   // (Time's up: it stays awake to tell you)
         in.loaf        = m_pomodoroMode == PomodoroMode::Focus && m_pomodoroRunning;   // Keeps you company while you focus
         updateRoutine(in);
+        updateTyping(dt);
         in.basking     = m_weatherKnown && m_weatherCondition == "Sunny" && m_isDaytime && !m_isRaining && !m_musicActive;   // Sunbathing
         in.held          = m_carrying;            // Picked up: dangles and swings
         in.carryVelocity = m_carryVel;
@@ -3514,5 +3515,44 @@ void DesktopCompanion::updateRoutine(CatRig::Inputs& in) {
     if (!m_zoomDone && minutes >= m_zoomAt && minutes < 22 * 60 + 30 && free && m_cat.zoomies()) {
         m_zoomDone = true;
         std::cout << "[Info] Evening zoomies!" << std::endl;
+    }
+}
+
+// =============================================================================
+// Typing
+// =============================================================================
+
+/**
+ *  Typing, from a count of key presses (never which keys): fast typing makes
+ * an ear flick toward the keyboard now and then, with a glance down at it.
+ * Typing on and off with no 5-minute break adds up; after typing_break_minutes
+ * of it the cat asks for a break: it stretches, meows, and a notification
+ * says so. It asks again if you carry on for half as long again.
+ */
+void DesktopCompanion::updateTyping(float dt) {
+    if (dt <= 0.0f) return;
+    const unsigned int keys = TrayController::takeKeyPresses();
+    m_typeRate += (static_cast<float>(keys) / dt - m_typeRate) * std::min(1.0f, dt / 1.5f);
+    m_sinceKey = keys > 0 ? 0.0f : m_sinceKey + dt;
+
+    m_typeFlick -= dt;
+    if (m_typeRate > 4.0f && m_typeFlick <= 0.0f) {
+        m_typeFlick = std::uniform_real_distribution<float>(2.5f, 6.0f)(m_rng);
+        m_cat.hearTyping();
+    }
+
+    if (m_sinceKey >= 5.0f * 60.0f) m_typingFor = 0.0f;   // Took a break
+    else if (m_sinceKey < 60.0f) m_typingFor += dt;        // (Short pauses still count)
+    const float limit = static_cast<float>(m_settings.typingBreakMinutes) * 60.0f;
+    if (limit > 0.0f && m_typingFor >= limit && m_cat.sleepAmount() < 0.5f && !m_cat.busy()) {
+        m_typingFor = limit * 0.5f;                        // Asks again after half as long
+        m_cat.stretch();
+        meow(0.8f);
+        const std::string& name = m_settings.name;
+        const std::wstring who = name.empty() ? L"Your cat" : sf::String::fromUtf8(name.begin(), name.end()).toWideString();
+        m_tray.notify(who + L" thinks it's time for a break",
+                      L"You've been typing for " + std::to_wstring(m_settings.typingBreakMinutes) +
+                      L" minutes. Stand up and have a stretch too!");
+        std::cout << "[Info] Typing break reminder" << std::endl;
     }
 }

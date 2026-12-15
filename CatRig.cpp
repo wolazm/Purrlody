@@ -2377,3 +2377,14 @@ bool CatRig::zoomies() {
     m_kneadTime = std::min(m_kneadTime, 0.0f);
     return true;
 }
+
+void CatRig::hearTyping() {
+    if (m_sleepAmount > 0.3f || m_held > 0.05f) return;
+    auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+    if (uniform(0.0f, 1.0f) < 0.5f) m_earLeft.kick(uniform(260.0f, 360.0f));    // (Inward: pricked toward the sound)
+    else                            m_earRight.kick(-uniform(260.0f, 360.0f));
+    if (m_attention < 0.3f && uniform(0.0f, 1.0f) < 0.6f) {                     // A glance down at the keys
+        m_glance      = {uniform(-0.25f, 0.25f), uniform(0.6f, 0.9f)};
+        m_glanceTimer = uniform(0.8f, 1.6f);
+    }
+}

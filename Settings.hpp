@@ -37,6 +37,7 @@ struct Settings {
     std::string name;                                // The cat's name (its initial goes on the collar tag; empty = a paw print)
     float sizeScale() const { return size == 0 ? 0.75f : size == 2 ? 1.5f : 1.0f; }
     int         sleepAfterMinutes = 5;               // Naps after this long with no keyboard or mouse input; 0 = never
+    int         typingBreakMinutes = 50;             // After this long typing with no real break, it asks you to take one; 0 = never
 
     // Global hotkeys: Ctrl+Alt+<key>, uppercase letter or digit; 0 = disabled
     unsigned int hotkeyPlayPause    = 'P';
