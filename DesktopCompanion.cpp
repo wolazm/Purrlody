@@ -3,7 +3,7 @@
  *  Implementation of the DesktopCompanion main application controller.
  *
  * Manages the dual-window lifecycle (Cat Main Window & Standalone Clock Window),
- * Win32 borderless transparent window integration, OpenWeatherMap background worker,
+ * Win32 borderless transparent window integration, Open-Meteo weather worker,
  * SFML 3 event processing, dynamic audio-reactive visuals, and particle systems.
  */
 
@@ -395,7 +395,7 @@ void DesktopCompanion::checkSettingsFile(float dt) {
 void DesktopCompanion::applySettings(const Settings& previous) {
     const Settings& s = m_settings;
 
-    if (s.city != previous.city || s.weatherApiKey != previous.weatherApiKey ||
+    if (s.city != previous.city ||
         s.metric != previous.metric || s.weatherUpdateMinutes != previous.weatherUpdateMinutes) {
         if (s.metric != previous.metric) {
             // Convert the shown reading until the next fetch arrives in the new units
@@ -1252,38 +1252,41 @@ void DesktopCompanion::spawnRainSplash(sf::Vector2f hitPos, float bounceDirX, bo
 // =============================================================================
 
 /**
- *  Launches dedicated background thread for OpenWeatherMap HTTP API updates via WinINet.
+ *  Launches the background thread that fetches the weather from Open-Meteo
+ * (free, no API key): the city's location once, then the current weather.
  * The worker never touches UI state; it posts a WeatherReport that the main
  * thread picks up in applyPendingWeather().
  */
 void DesktopCompanion::startWeatherWorker() {
-    std::string apiKey = m_settings.weatherApiKey;
-    if (apiKey.empty()) apiKey = loadWeatherApiKey(Config::WEATHER_API_KEY_FILE);
-    if (apiKey.empty() || m_settings.city.empty()) {
-        std::cout << "[Info] No OpenWeatherMap API key or city set (settings.ini, " << Config::WEATHER_API_KEY_FILE
-                  << ", or OPENWEATHER_API_KEY); live weather disabled." << std::endl;
+    if (m_settings.city.empty()) {
+        std::cout << "[Info] No city set; live weather disabled." << std::endl;
         return;
     }
 
-    const std::string path = "/data/2.5/weather?q=" + urlEncode(m_settings.city) + "&appid=" + urlEncode(apiKey) +
-                             "&units=" + (m_settings.metric ? "metric" : "imperial");
+    const std::string city = m_settings.city;
+    const bool metric = m_settings.metric;
     const auto interval = std::chrono::minutes(m_settings.weatherUpdateMinutes);
 
-    m_weatherThread = std::thread([this, path, interval]() {
+    m_weatherThread = std::thread([this, city, metric, interval]() {
         std::unique_lock<std::mutex> lock(m_weatherMutex);
         auto retry = std::chrono::minutes(1);   // After a failed fetch: 1, 2, 4... minutes, up to the interval
+        std::optional<GeoPoint> where;
         while (!m_stopWeatherThread) {
             lock.unlock();
-            std::string json = fetchURL("api.openweathermap.org", path);
+            std::optional<WeatherReading> reading;
+            if (!where) {
+                bool notFound = false;
+                where = geocodeCity(city, &notFound);
+                if (notFound) std::cerr << "[Warning] Weather: no place called \"" << city << "\" found" << std::endl;
+            }
+            if (where) reading = fetchWeather(*where, metric);
             lock.lock();
 
             // Only publish real readings; keep previous values on network/API errors
             auto wait = interval;
-            if (json.find("\"temp\":") != std::string::npos) {
-                m_pendingWeather = WeatherReport{ parseIsRaining(json),
-                                                  parseTemperature(json),
-                                                  parseWeatherCondition(json),
-                                                  parseIsDaytime(json) };
+            if (reading) {
+                m_pendingWeather = WeatherReport{ reading->isRaining, reading->temp,
+                                                  std::move(reading->condition), reading->isDay };
                 retry = std::chrono::minutes(1);
             } else {
                 // e.g. no network yet just after Windows starts: try again soon

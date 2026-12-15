@@ -8,3 +8,7 @@
 
 # Third-party libraries live outside the repo (see README)
 SFML-*/
+
+# Release builds (packaging/build_release.sh)
+build/
+dist/

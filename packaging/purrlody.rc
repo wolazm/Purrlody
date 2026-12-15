@@ -1,0 +1,40 @@
+// Windows resources for the release exe: its icon and version details
+// (compiled by windres in build_release.sh; VERSION_* come from there)
+#include <winver.h>
+
+#ifndef VERSION_MAJOR
+#define VERSION_MAJOR 1
+#define VERSION_MINOR 0
+#define VERSION_PATCH 0
+#endif
+#define STR2(x) #x
+#define STR(x) STR2(x)
+#define VERSION_STRING STR(VERSION_MAJOR) "." STR(VERSION_MINOR) "." STR(VERSION_PATCH)
+
+1 ICON "purrlody.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH, 0
+PRODUCTVERSION  VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH, 0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "Sang Pham"
+            VALUE "FileDescription",  "Purrlody - a desktop cat that grooves to your music"
+            VALUE "FileVersion",      VERSION_STRING
+            VALUE "InternalName",     "Purrlody"
+            VALUE "LegalCopyright",   "Copyright (c) 2026 Sang Pham. MIT License."
+            VALUE "OriginalFilename", "Purrlody.exe"
+            VALUE "ProductName",      "Purrlody"
+            VALUE "ProductVersion",   VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

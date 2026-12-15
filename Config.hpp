@@ -15,10 +15,6 @@ namespace Config {
     const std::string SOUNDS_FOLDER           = "assets/sounds";            // meow*.mp3/.wav/.ogg/.flac: one at random per pet
     const sf::Color CHROMA_KEY                = sf::Color(255, 0, 255); // Magenta transparency key
 
-    // Fallback OpenWeatherMap key sources when settings.ini has no api_key:
-    // this file (gitignored, next to the exe) or the OPENWEATHER_API_KEY env var
-    const std::string WEATHER_API_KEY_FILE    = "weather_api_key.txt";
-
     constexpr float SCALE_FACTOR              = 0.5f; // Cat art is drawn at 2x and shown at half size
     constexpr float TOP_PADDING               = 91.0f;
     constexpr float SIDE_PADDING              = 50.0f; // Room each side of the cat for music notes and rain

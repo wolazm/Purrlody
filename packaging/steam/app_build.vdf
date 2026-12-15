@@ -1,0 +1,24 @@
+// SteamPipe build script for Purrlody. Replace 1000000 (App ID) and 1000001 (depot ID)
+// with the IDs Steamworks gives you, then upload with steamcmd (see PUBLISHING.md):
+//   steamcmd +login <your Steam build account> +run_app_build "D:\Purrlody\packaging\steam\app_build.vdf" +quit
+// Paths are relative to this file. Run packaging/build_release.sh first.
+"AppBuild"
+{
+	"AppID"        "1000000"
+	"Desc"         "Purrlody 1.0.0"
+	"ContentRoot"  "..\..\dist\Purrlody\"
+	"BuildOutput"  "..\..\build\steam\"
+	"SetLive"      ""          // Empty: set the build live by hand in Steamworks (e.g. "beta" to push to a beta branch)
+	"Depots"
+	{
+		"1000001"
+		{
+			"FileMapping"
+			{
+				"LocalPath"  "*"
+				"DepotPath"  "."
+				"recursive"  "1"
+			}
+		}
+	}
+}

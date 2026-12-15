@@ -176,7 +176,7 @@ namespace {
         std::vector<std::pair<int, UINT>>         checks;
     };
 
-    constexpr int TEXT_FIELDS[] = {IDC_CITY, IDC_DISPLAY_CITY, IDC_API_KEY, IDC_UPDATE_MINUTES, IDC_FOLDER,
+    constexpr int TEXT_FIELDS[] = {IDC_CITY, IDC_DISPLAY_CITY, IDC_UPDATE_MINUTES, IDC_FOLDER,
                                    IDC_THRESHOLD, IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS,
                                    IDC_HOTKEY_SOURCE, IDC_HOTKEY_NAP, IDC_FOCUS, IDC_BREAK, IDC_TYPING_BREAK, IDC_SLEEP_AFTER, IDC_CAT_NAME};
     constexpr int COMBO_FIELDS[] = {IDC_UNITS, IDC_SOURCE, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR};
@@ -268,18 +268,15 @@ namespace {
         int y = 8;
 
         // Weather ----------------------------------------------------------
-        addGroup(L"Weather", y, GROUP_TOP + 5 * ROW_STEP + 6);
+        addGroup(L"Weather", y, GROUP_TOP + 4 * ROW_STEP + 6);
         int row = y + GROUP_TOP;
         addLabel(L"City:", LABEL_X, row);
         addEdit(IDC_CITY, FIELD_X, row, 200);
-        addHint(L"e.g. London,GB", FIELD_X + 208, row, 110);
+        addHint(L"e.g. London,GB", FIELD_X + 208, row, 110);   // (Weather: Open-Meteo, no key needed)
         row += ROW_STEP;
         addLabel(L"Name on marquee:", LABEL_X, row);
         addEdit(IDC_DISPLAY_CITY, FIELD_X, row, 200);
         addHint(L"empty = city", FIELD_X + 208, row, 110);
-        row += ROW_STEP;
-        addLabel(L"API key:", LABEL_X, row);
-        addEdit(IDC_API_KEY, FIELD_X, row, 310);
         row += ROW_STEP;
         addLabel(L"Units:", LABEL_X, row);
         addCombo(IDC_UNITS, FIELD_X, row, 150, {L"Fahrenheit (°F)", L"Celsius (°C)"});
@@ -287,7 +284,7 @@ namespace {
         addLabel(L"Update every:", LABEL_X, row);
         addEdit(IDC_UPDATE_MINUTES, FIELD_X, row, 50, ES_NUMBER);
         addHint(L"minutes", FIELD_X + 58, row, 80);
-        y += GROUP_TOP + 5 * ROW_STEP + 6 + 8;
+        y += GROUP_TOP + 4 * ROW_STEP + 6 + 8;
 
         // Music ------------------------------------------------------------
         addGroup(L"Music", y, GROUP_TOP + 3 * ROW_STEP + 6);
@@ -384,7 +381,6 @@ namespace {
         setText(IDC_CITY, widen(s.city));
         setText(IDC_CAT_NAME, widen(s.name));
         setText(IDC_DISPLAY_CITY, widen(s.displayCity));
-        setText(IDC_API_KEY, widen(s.weatherApiKey));
         SendMessageW(item(IDC_UNITS), CB_SETCURSEL, s.metric ? 1 : 0, 0);
         setText(IDC_UPDATE_MINUTES, std::to_wstring(s.weatherUpdateMinutes));
 
@@ -510,7 +506,6 @@ namespace {
         s.city                 = narrow(getText(IDC_CITY));
         s.name                 = narrow(getText(IDC_CAT_NAME));
         s.displayCity          = narrow(getText(IDC_DISPLAY_CITY));
-        s.weatherApiKey        = narrow(getText(IDC_API_KEY));
         s.metric               = SendMessageW(item(IDC_UNITS), CB_GETCURSEL, 0, 0) == 1;
         s.weatherUpdateMinutes = updateMinutes;
         s.musicSource          = SendMessageW(item(IDC_SOURCE), CB_GETCURSEL, 0, 0) == 1 ? MusicSource::Local

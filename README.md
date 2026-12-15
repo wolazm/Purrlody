@@ -1,6 +1,6 @@
 # Purrlody
 
-A cozy desktop cat for Windows that lives on your screen and grooves to your music. It comes with a Pomodoro clock, live weather, and media controls for whatever you're listening to. Built in C++17 with **SFML 3**, **Win32 Layered Windows**, **WinINet HTTPS networking**, and the **OpenWeatherMap API**.
+A cozy desktop cat for Windows that lives on your screen and grooves to your music. It comes with a Pomodoro clock, live weather, and media controls for whatever you're listening to. Built in C++17 with **SFML 3**, **Win32 Layered Windows**, **WinINet HTTPS networking**, and weather from **[Open-Meteo](https://open-meteo.com/)** (no API key needed).
 
 All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkly eyes, and its cat-face clock sign), so the app needs no image files.
 
@@ -11,7 +11,7 @@ All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkl
 * **Dual-Window Architecture**:
   * **Main Companion Window**: Displays the cat with smooth, code-driven animation, audio visualizer beat effects, weather interactions, and media player controls.
   * **Pomodoro Clock Window**: A cat-face chalkboard sign that shows the time, or works as a Pomodoro focus/break timer. It rides along when you drag the cat, and can also be dragged on its own.
-* **Live Weather Integration**: Connects asynchronously to the **OpenWeatherMap API** via native WinINet HTTPS requests to fetch local temperatures and weather conditions. When it rains, a plant sprouts from the ground beside the cat and grows a big leaf over its head: it sways in the wind, dips as drops land on it, and folds up and sinks back into the ground when the rain stops. The cat minds the weather: when a strong gust picks up it flinches, then squints into the wind with its head turned away and ears pressed back; and when a heavy drip from the leaf plops down beside it, its ears go flat (once in a while: it gets used to it).
+* **Live Weather Integration**: Fetches local temperatures and weather conditions from **Open-Meteo** (free, no API key) in the background via native WinINet HTTPS requests. When it rains, a plant sprouts from the ground beside the cat and grows a big leaf over its head: it sways in the wind, dips as drops land on it, and folds up and sinks back into the ground when the rain stops. The cat minds the weather: when a strong gust picks up it flinches, then squints into the wind with its head turned away and ears pressed back; and when a heavy drip from the leaf plops down beside it, its ears go flat (once in a while: it gets used to it).
 * **A Living Cat**: The cat is built from separate parts (body, head, ears, eyes, tail) that code animates at up to 60 fps. Its motion runs on springs, so everything eases, bounces and settles softly. It breathes (with the odd deep sigh), shifts its weight now and then, sways its tail, blinks (and now and then gives a slow, contented cat blink), swivels each ear on its own to listen, sniffs and twitches its whiskers, kneads with its front paws when petted, taps them to music and now and then lifts one to set it down again, now and then sticks out the tip of its tongue (a "blep") or licks its lips, now and then grooms (licks a paw a few times, then wipes it over its cheek and behind its ear, eyes shut), meows when petted, mouths along to the beat, yawns when drowsy, and twitches them (sometimes a quick double flick, even in its sleep), and looks around on its own: its eyes dart to a new spot (often with a blink) and hold it with tiny flicks, the head follows, and now and then tilts its head curiously. Move the mouse and it turns to watch your cursor, eyes first, then the head; when you stop, it loses interest after a few seconds. While the mouse is idle and music plays, it watches the floating music notes instead, following one for a second or two, then another, and now and then bats at one that floats within reach of a front paw, popping it into a burst of twinkling sparkles in its colour (it misses sometimes). Wiggle the mouse fast near it, like a toy, and it gets playful: its pupils go big, it crouches low with its haunches wiggling and its tail tip twitching, then pounces with a little hop, paws up. It keeps time with the music: it picks up the tempo and bobs its head on the beat (every other beat in fast songs) while swaying side to side, and nods off before dozing when you've been away from the PC for 5 minutes, then wakes with a big stretch.
 * **Reacts to Any Music on Your PC**:
   * Listens to your PC's audio output (WASAPI loopback), so the cat bobs its head, flicks its ears and swishes its tail while music notes burst on the beat, whether the music comes from Spotify, YouTube, or anything else.
@@ -59,7 +59,6 @@ Purrlody/
 ├── DesktopCompanion.hpp  # Main application class declaration and state management
 ├── DesktopCompanion.cpp  # Core loop, rendering, audio visualizer, and particle physics
 ├── main.cpp              # Entry point (single-instance guard, working directory)
-├── weather_api_key.txt   # Your OpenWeatherMap key (gitignored, create locally)
 ├── assets/
 │   ├── cat/
 │   │   └── rig.example.ini # Template for optional custom art (see The Cat)
@@ -112,7 +111,6 @@ Any part except the body can be left out. Its motion is simply skipped.
 1. **Operating System**: Windows 10 or Windows 11
 2. **Compiler**: MinGW-w64 (`g++` C++17 compliant)
 3. **Libraries**: [SFML 3.x](https://www.sfml-dev.org/download.php) (Tested on SFML 3.1.0, MinGW 64-bit build)
-4. **API Key**: Free [OpenWeatherMap API Key](https://openweathermap.org/) (for live weather updates)
 
 ---
 
@@ -180,9 +178,20 @@ Two tasks are provided (run via **Terminal → Run Task**):
 
 ## Running
 
-`main.exe` is fully self-contained: no PATH setup or DLL copying is needed. Keep it **next to the `assets/` folder** (and `weather_api_key.txt`, if you use one). It always loads them from its own folder, so shortcuts and "Start with Windows" work from anywhere.
+`main.exe` is fully self-contained: no PATH setup or DLL copying is needed. Keep it **next to the `assets/` folder**. It always loads them from its own folder, so shortcuts and "Start with Windows" work from anywhere.
 
 Only one copy runs at a time; launching it again while it's running opens its **Settings** window.
+
+---
+
+## Release Builds
+
+`packaging/build_release.sh 1.0.0` (from Git Bash) builds a release ready to upload:
+
+* `dist/Purrlody/`: `Purrlody.exe` (with its icon and version info), `assets/`, a player's `README.txt`, `LICENSE.txt`, `CREDITS.txt` and `THIRD_PARTY_NOTICES.txt`. This folder is what goes on Steam.
+* `dist/Purrlody-1.0.0-win64.zip`: the same folder zipped (itch.io, GitHub Releases).
+
+The icon (`packaging/purrlody.ico`) is rendered from the built-in cat by `tools/make_icon.cpp`. See `PUBLISHING.md` for the store checklist.
 
 ---
 
@@ -259,9 +268,8 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 
 | Section | Key | Default | Meaning |
 |---|---|---|---|
-| `[weather]` | `city` | `Austin,US` | OpenWeatherMap query: `City,CountryCode` (spaces are fine) |
+| `[weather]` | `city` | `Austin,US` | Where the weather is from: `London`, `London,GB` (country code), `London, Canada` or `Portland, Oregon` (country or state/region name) |
 | | `display_city` | `Austin, TX` | Label in the marquee; empty = same as `city` |
-| | `api_key` | *(empty)* | OpenWeatherMap key; empty = use `weather_api_key.txt` / `OPENWEATHER_API_KEY` |
 | | `units` | `imperial` | `imperial` (°F) or `metric` (°C) |
 | | `update_minutes` | `15` | How often to fetch weather (minimum 5) |
 | `[music]` | `source` | `system` | `system` or `local` |
@@ -287,15 +295,11 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 | `[windows]` | `always_on_top` | `true` | Keep the cat and clock above other windows (also set from the tray and the settings window) |
 | | `cat_position` | *(empty)* | `x, y`; saved automatically when you drag the cat. Empty = the bottom-right corner. A position on a disconnected monitor falls back to the default. The clock's position isn't saved: it starts centred above the cat at each launch. |
 
-### Weather API Key
+### Weather Data
 
-The key is **not** stored in source. Provide it in any of these ways (first match wins):
+Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0): free, with no API key or sign-up. The city is looked up once, then the current weather every `update_minutes`. If a request fails (no network yet just after Windows starts, say), it tries again after 1, 2, 4... minutes. Until the first reading arrives, the marquee shows no weather.
 
-1. `api_key` in `settings.ini`,
-2. the `OPENWEATHER_API_KEY` environment variable, or
-3. a `weather_api_key.txt` file next to `main.exe` containing just the key (gitignored).
-
-If none is present, live weather is disabled and the debug hotkeys still work.
+> Open-Meteo's free API is for **non-commercial** use. If Purrlody is ever sold, it needs an [Open-Meteo API subscription](https://open-meteo.com/en/pricing) (see `PUBLISHING.md`).
 
 ### Build-time Constants (`Config.hpp`)
 
@@ -308,7 +312,13 @@ Things that only change with the artwork stay in `Config.hpp`: asset paths, `SCA
 1. **Undefined Reference Linker Errors**: Ensure `*.cpp` is specified in your build command so every source file is compiled alongside `main.cpp`.
 2. **"sfml-*.dll was not found" (`0xC0000135`)**: `main.exe` was built the old dynamic way. Rebuild with the VS Code task (or the command above); the static build has no SFML DLL dependency. Check with `objdump -p main.exe | grep "DLL Name"`: no `sfml-` entries should appear.
 3. **`SFML/Graphics.hpp: No such file or directory`**: SFML isn't at `D:\Libraries\SFML-3.1.0`, or `.vscode/tasks.json` points somewhere else. See [SFML Setup](#sfml-setup-kept-outside-the-repo).
-4. **Weather Temperature Stuck at 82°F**: Check that an API key is available (see [Weather API Key](#weather-api-key)); the console prints `[Info] No OpenWeatherMap API key or city set` otherwise. Newly generated OpenWeatherMap API keys take up to 30–60 minutes to activate on their servers. Check `city` in `settings.ini` (e.g. `London,GB`).
+4. **No weather in the marquee**: It appears once the first reading arrives. Check `city` in the Settings window (e.g. `London,GB`); the debug build prints `[Warning] Weather: no place called ...` if the city isn't found. Weather needs an internet connection.
 5. **Launching opens Settings instead of a new cat**: Another copy is already running. Look for its tray icon (check the **^** overflow area).
 6. **The app closes right away**: `assets/cat/rig.ini` exists but has no usable `[body]` image. Run the debug build to see the `[Error]` and `[Warning] rig.ini` messages, or delete `rig.ini` to go back to the built-in cat.
 7. **The cat is off-screen or lost**: Use **Reset window positions** in the tray menu, or clear `cat_position` in `settings.ini`. (Saved positions are pulled back on-screen automatically if your resolution or display scale changed.)
+
+---
+
+## License
+
+Purrlody is released under the [MIT License](LICENSE). The font, sounds, weather data and libraries have their own licenses: see [CREDITS.md](CREDITS.md) and [packaging/THIRD_PARTY_NOTICES.txt](packaging/THIRD_PARTY_NOTICES.txt).

@@ -1,12 +1,10 @@
 #pragma once
 #include <SFML/Graphics.hpp>
+#include <optional>
 #include <string>
 
 // Formats the current local system time into "hh:mm AM/PM"
 std::string getCurrentTimeString();
-
-// Reads the OpenWeatherMap API key from the OPENWEATHER_API_KEY env var or a key file
-std::string loadWeatherApiKey(const std::string& keyFilePath);
 
 // Percent-encodes a query-string value ("New York,US" -> "New%20York%2CUS")
 std::string urlEncode(const std::string& value);
@@ -14,11 +12,23 @@ std::string urlEncode(const std::string& value);
 // WinINet HTTPS network query helper
 std::string fetchURL(const std::string& host, const std::string& path);
 
-// OpenWeatherMap JSON response parsing helpers
-bool parseIsRaining(const std::string& json);
-bool parseIsDaytime(const std::string& json);   // From the icon code; true if it can't tell
-float parseTemperature(const std::string& json);
-std::string parseWeatherCondition(const std::string& json);
+// ---------------------------------------------------------------------------
+// Weather from Open-Meteo (open-meteo.com): free, no API key
+// ---------------------------------------------------------------------------
+struct GeoPoint { double latitude = 0.0, longitude = 0.0; };
+
+// "London", "London,GB" or "Portland, Oregon": the best match's location.
+// nullopt if offline or there's no such place (notFound tells which)
+std::optional<GeoPoint> geocodeCity(const std::string& city, bool* notFound = nullptr);
+
+struct WeatherReading {
+    bool        isRaining = false;   // Rain, drizzle or a thunderstorm (snow falls as snow)
+    float       temp      = 0.0f;    // In the units asked for
+    std::string condition;           // Sunny (Clear at night), Clouds, Fog, Drizzle, Rain, Snow, Thunderstorm
+    bool        isDay     = true;
+};
+// The current weather there; nullopt if the request failed
+std::optional<WeatherReading> fetchWeather(GeoPoint where, bool metric);
 
 // Media playback in other apps (Spotify, browsers...)
 enum class MediaKey { PlayPause, Next, Previous };

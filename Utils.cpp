@@ -1,6 +1,7 @@
 #include "Utils.hpp"
 #include <windows.h>
 #include <wininet.h>
+#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cstdlib>
@@ -22,17 +23,6 @@ std::string getCurrentTimeString() {
     return ss.str();
 }
 
-std::string loadWeatherApiKey(const std::string& keyFilePath) {
-    if (const char* envKey = std::getenv("OPENWEATHER_API_KEY"); envKey && *envKey) {
-        return envKey;
-    }
-
-    std::ifstream file(keyFilePath);
-    std::string key;
-    file >> key; // First whitespace-delimited token; tolerates trailing newlines
-    return key;
-}
-
 std::string urlEncode(const std::string& value) {
     static const char HEX[] = "0123456789ABCDEF";
     std::string encoded;
@@ -49,7 +39,7 @@ std::string urlEncode(const std::string& value) {
 }
 
 std::string fetchURL(const std::string& host, const std::string& path) {
-    HINTERNET hInternet = ::InternetOpenA("CatCompanion/1.0", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+    HINTERNET hInternet = ::InternetOpenA("Purrlody/1.0", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
     if (!hInternet) return "";
 
     HINTERNET hConnect = ::InternetConnectA(hInternet, host.c_str(), INTERNET_DEFAULT_HTTPS_PORT, NULL, NULL, INTERNET_SERVICE_HTTP, 0, 0);
@@ -73,46 +63,105 @@ std::string fetchURL(const std::string& host, const std::string& path) {
     return response;
 }
 
-bool parseIsRaining(const std::string& json) {
-    if (json.empty()) return false;
-    return (json.find("\"main\":\"Rain\"") != std::string::npos ||
-            json.find("\"main\":\"Drizzle\"") != std::string::npos ||
-            json.find("\"main\":\"Thunderstorm\"") != std::string::npos);   // (Snow falls as snow, not rain)
-}
-
-bool parseIsDaytime(const std::string& json) {
-    // The icon code ends in 'd' by day and 'n' by night ("01d", "10n")
-    const size_t pos = json.find("\"icon\":\"");
-    if (pos == std::string::npos || pos + 10 >= json.size()) return true;
-    return json[pos + 10] != 'n';
-}
-
-float parseTemperature(const std::string& json) {
-    if (json.empty()) return 82.0f;
-    size_t pos = json.find("\"temp\":");
-    if (pos != std::string::npos) {
-        try {
-            size_t start = pos + 7;
-            size_t end = json.find_first_of(",}", start);
-            return std::stof(json.substr(start, end - start));
-        } catch (...) {}
+namespace {
+    std::string trimmed(const std::string& s) {
+        const auto first = s.find_first_not_of(" \t");
+        if (first == std::string::npos) return "";
+        return s.substr(first, s.find_last_not_of(" \t") - first + 1);
     }
-    return 82.0f;
-}
 
-std::string parseWeatherCondition(const std::string& json) {
-    if (json.empty()) return "Sunny";
-    size_t pos = json.find("\"main\":\"");
-    if (pos != std::string::npos) {
-        size_t start = pos + 8;
-        size_t end = json.find("\"", start);
-        if (end != std::string::npos) {
-            std::string mainCond = json.substr(start, end - start);
-            if (mainCond == "Clear") return "Sunny";
-            return mainCond;
+    bool sameText(const std::string& a, const std::string& b) {
+        return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](unsigned char x, unsigned char y) {
+                   return std::tolower(x) == std::tolower(y); });
+    }
+
+    // The raw value of "key": in a flat JSON object (quotes stripped from strings); empty if absent
+    std::string jsonField(const std::string& object, const std::string& key) {
+        const std::string tag = "\"" + key + "\":";
+        const size_t pos = object.find(tag);
+        if (pos == std::string::npos) return "";
+        size_t start = pos + tag.size();
+        while (start < object.size() && object[start] == ' ') ++start;
+        if (start < object.size() && object[start] == '"') {
+            const size_t end = object.find('"', start + 1);
+            return end == std::string::npos ? "" : object.substr(start + 1, end - start - 1);
         }
+        const size_t end = object.find_first_of(",}]", start);
+        return trimmed(object.substr(start, end == std::string::npos ? std::string::npos : end - start));
     }
-    return "Sunny";
+
+    std::optional<double> jsonNumber(const std::string& object, const std::string& key) {
+        try {
+            const std::string text = jsonField(object, key);
+            if (!text.empty()) return std::stod(text);
+        } catch (...) {}
+        return std::nullopt;
+    }
+
+    std::string coordinate(double value) {
+        std::ostringstream out;
+        out << std::fixed << std::setprecision(4) << value;
+        return out.str();
+    }
+}
+
+std::optional<GeoPoint> geocodeCity(const std::string& city, bool* notFound) {
+    if (notFound) *notFound = false;
+    // "Name, Country code or region": the name is searched, the rest picks among the matches
+    const size_t comma = city.find(',');
+    const std::string name   = trimmed(city.substr(0, comma));
+    const std::string region = comma == std::string::npos ? "" : trimmed(city.substr(comma + 1));
+    if (name.empty()) { if (notFound) *notFound = true; return std::nullopt; }
+
+    const std::string json = fetchURL("geocoding-api.open-meteo.com",
+                                      "/v1/search?name=" + urlEncode(name) + "&count=10&language=en&format=json");
+    if (json.find("\"generationtime_ms\"") == std::string::npos) return std::nullopt;   // No answer (offline...)
+
+    std::optional<GeoPoint> first, matched;
+    for (size_t pos = json.find("{\"id\":"); pos != std::string::npos;) {
+        const size_t next = json.find("{\"id\":", pos + 1);
+        const std::string place = json.substr(pos, next == std::string::npos ? std::string::npos : next - pos);
+        pos = next;
+        const auto lat = jsonNumber(place, "latitude"), lon = jsonNumber(place, "longitude");
+        if (!lat || !lon) continue;
+        const GeoPoint point{*lat, *lon};
+        if (!first) first = point;
+        if (!region.empty() && !matched &&
+            (sameText(region, jsonField(place, "country_code")) || sameText(region, jsonField(place, "country")) ||
+             sameText(region, jsonField(place, "admin1"))))
+            matched = point;
+    }
+    if (!first && notFound) *notFound = true;
+    return matched ? matched : first;   // (A region that matches none: the best match for the name)
+}
+
+std::optional<WeatherReading> fetchWeather(GeoPoint where, bool metric) {
+    const std::string json = fetchURL("api.open-meteo.com",
+        "/v1/forecast?latitude=" + coordinate(where.latitude) + "&longitude=" + coordinate(where.longitude) +
+        "&current=temperature_2m,weather_code,is_day&temperature_unit=" + (metric ? "celsius" : "fahrenheit"));
+    const size_t pos = json.find("\"current\":{");
+    if (pos == std::string::npos) return std::nullopt;
+    const std::string current = json.substr(pos + 10, json.find('}', pos) - pos - 9);
+
+    const auto temp = jsonNumber(current, "temperature_2m");
+    const auto code = jsonNumber(current, "weather_code");
+    if (!temp || !code) return std::nullopt;
+
+    WeatherReading w;
+    w.temp  = static_cast<float>(*temp);
+    w.isDay = jsonNumber(current, "is_day").value_or(1.0) != 0.0;
+    // WMO weather codes
+    const int c = static_cast<int>(*code);
+    if      (c <= 1)                                       w.condition = w.isDay ? "Sunny" : "Clear";
+    else if (c <= 3)                                       w.condition = "Clouds";
+    else if (c == 45 || c == 48)                           w.condition = "Fog";
+    else if (c >= 51 && c <= 57)                           w.condition = "Drizzle";
+    else if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) w.condition = "Rain";
+    else if ((c >= 71 && c <= 77) || c == 85 || c == 86)   w.condition = "Snow";
+    else if (c >= 95)                                      w.condition = "Thunderstorm";
+    else                                                   w.condition = "Clouds";
+    w.isRaining = w.condition == "Drizzle" || w.condition == "Rain" || w.condition == "Thunderstorm";
+    return w;
 }
 
 void sendMediaKey(MediaKey key) {

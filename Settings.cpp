@@ -131,7 +131,7 @@ Settings Settings::parse(std::istream& file) {
 
         if      (key == "city")                   s.city = value;
         else if (key == "display_city")           s.displayCity = value;
-        else if (key == "api_key")                s.weatherApiKey = value;
+        else if (key == "api_key")                {}   // (Older files: weather no longer needs a key)
         else if (key == "units") {
             const std::string v = toLower(value);
             if (v == "metric" || v == "imperial") s.metric = (v == "metric");
@@ -195,12 +195,10 @@ std::string Settings::toText() const {
            "# Saved changes are picked up automatically while the app is running.\n"
            "\n"
            "[weather]\n"
-           "# OpenWeatherMap city query, e.g. \"London,GB\" or \"New York,US\"\n"
+           "# City for the weather, e.g. \"London\", \"London,GB\" or \"New York,US\" (from Open-Meteo, no key needed)\n"
            "city = " << city << "\n"
            "# Label shown in the marquee (empty = same as city)\n"
            "display_city = " << displayCity << "\n"
-           "# OpenWeatherMap API key (empty = use weather_api_key.txt or OPENWEATHER_API_KEY)\n"
-           "api_key = " << weatherApiKey << "\n"
            "# imperial (F) or metric (C)\n"
            "units = " << (metric ? "metric" : "imperial") << "\n"
            "update_minutes = " << weatherUpdateMinutes << "\n"

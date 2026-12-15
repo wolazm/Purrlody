@@ -12,9 +12,8 @@
 // ============================================================================
 struct Settings {
     // Weather
-    std::string city                 = "Austin,US";  // OpenWeatherMap "City,CountryCode"
+    std::string city                 = "Austin,US";  // "City" or "City,CountryCode" (looked up with Open-Meteo)
     std::string displayCity          = "Austin, TX"; // Marquee label; empty = use city
-    std::string weatherApiKey;                       // Empty = weather_api_key.txt / OPENWEATHER_API_KEY
     bool        metric               = false;        // Celsius instead of Fahrenheit
     int         weatherUpdateMinutes = 15;
 
