@@ -3435,6 +3435,17 @@ void DesktopCompanion::updateRoutine(CatRig::Inputs& in) {
     const int minutes = now.wHour * 60 + now.wMinute;
     in.lateNight = now.wHour >= 23 || now.wHour < 5;
 
+    // Dressed for the season
+    CatRig::Accessory hat = CatRig::Accessory::None;
+    bool scarf = false;
+    if (m_settings.seasonalOutfits) {
+        if (now.wMonth == 12)                         hat = CatRig::Accessory::SantaHat;
+        else if (now.wMonth == 10)                    hat = CatRig::Accessory::WitchHat;
+        else if (now.wMonth == 4 || now.wMonth == 5)  hat = CatRig::Accessory::FlowerCrown;
+        scarf = isSnowing() || now.wMonth == 1 || now.wMonth == 2;
+    }
+    m_cat.setAccessories(hat, scarf);
+
     const bool free = m_cat.sleepAmount() < 0.1f && !m_cat.busy() && !in.held && !in.purring && !m_cat.eating();
     if (now.wHour >= 5 && now.wHour < 11 && m_stretchDay != today && free) {
         m_cat.stretch();

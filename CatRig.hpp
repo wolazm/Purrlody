@@ -83,6 +83,9 @@ public:
     // The name on its tag (UTF-8): the tag shows its initial, or a paw print with no
     // name (or no font). The font must outlive the rig
     void setName(const sf::Font* font, const std::string& name);
+    // Seasonal outfits (built-in cat): a hat, and a scarf round its neck
+    enum class Accessory { None, SantaHat, WitchHat, FlowerCrown };
+    void setAccessories(Accessory hat, bool scarf);
 
     void update(float dt, const Inputs& in);
     void draw(sf::RenderTarget& target, sf::RenderStates states) const;
@@ -231,6 +234,9 @@ private:
     const sf::Font*          m_tagFont = nullptr;
     std::optional<sf::Text>  m_tagText;         // Its initial, engraved on the tag (none: a paw print)
     mutable Mesh             m_tagMesh;         // Reused to draw the tag
+    Accessory                m_hat   = Accessory::None;
+    bool                     m_scarf = false;
+    std::optional<sf::Texture> m_hatTexture, m_scarfTexture;   // Drawn once by buildAccessories
 
     // A damped spring: chases its target with a little overshoot and settle,
     // which is what makes the motion feel soft and alive. kick() adds a push.
@@ -379,6 +385,7 @@ private:
     void drawBatLeg(sf::RenderTarget& target, const sf::Transform& base) const;
     // A foreleg from a shoulder inside the body (body coordinates) down to that side's paw, drawn behind the body
     void drawForeleg(sf::RenderTarget& target, const sf::Transform& base, int side, sf::Vector2f shoulderLocal) const;
+    void buildAccessories();
     void updateTag(float dt);
     void drawTag(sf::RenderTarget& target, const sf::Transform& base) const;
     Spring m_earLeft, m_earRight;      // Degrees

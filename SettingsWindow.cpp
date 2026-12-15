@@ -22,7 +22,7 @@ namespace {
         IDC_SOURCE, IDC_FOLDER, IDC_BROWSE, IDC_THRESHOLD,
         IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS, IDC_HOTKEY_SOURCE, IDC_HOTKEY_LASER, IDC_TYPING_BREAK,
         IDC_FOCUS, IDC_BREAK,
-        IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_FOOD_BOWL, IDC_HIDE_FULLSCREEN, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR, IDC_CAT_NAME,
+        IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_FOOD_BOWL, IDC_HIDE_FULLSCREEN, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR, IDC_CAT_NAME, IDC_SEASONAL,
         IDC_SLEEP_AFTER,
         IDC_EDIT_AS_TEXT,
         IDC_HINT = 900 // Gray helper text
@@ -180,7 +180,7 @@ namespace {
                                    IDC_THRESHOLD, IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS,
                                    IDC_HOTKEY_SOURCE, IDC_HOTKEY_LASER, IDC_FOCUS, IDC_BREAK, IDC_TYPING_BREAK, IDC_SLEEP_AFTER, IDC_CAT_NAME};
     constexpr int COMBO_FIELDS[] = {IDC_UNITS, IDC_SOURCE, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR};
-    constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_FOOD_BOWL, IDC_HIDE_FULLSCREEN};
+    constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_FOOD_BOWL, IDC_HIDE_FULLSCREEN, IDC_SEASONAL};
 
     FormSnapshot takeSnapshot() {
         FormSnapshot snapshot;
@@ -341,7 +341,7 @@ namespace {
         y += GROUP_TOP + 2 * ROW_STEP + 6 + 8;
 
         // General ----------------------------------------------------------
-        addGroup(L"General", y, GROUP_TOP + 5 * 28 + 6);
+        addGroup(L"General", y, GROUP_TOP + 6 * 28 + 6);
         row = y + GROUP_TOP;
         addCheckbox(IDC_SHOW_CAT, L"Show cat", LABEL_X, row, 130);
         addCheckbox(IDC_SHOW_CLOCK, L"Show clock", LABEL_X + 140, row, 150);
@@ -368,7 +368,10 @@ namespace {
         addCombo(IDC_COLLAR, LABEL_X + 218, row - 2, 90, {L"None", L"Red", L"Blue", L"Green", L"Pink", L"Purple", L"Yellow"});
         addLabel(L"Name:", LABEL_X + 320, row, 42);
         addEdit(IDC_CAT_NAME, LABEL_X + 364, row, 76);
-        y += GROUP_TOP + 5 * 28 + 6 + 12;
+        row += 28;
+        addCheckbox(IDC_SEASONAL, L"Seasonal outfits", LABEL_X, row, 130);
+        addHint(L"Santa hat, witch hat, flower crown, scarf", LABEL_X + 140, row + 1, 290);
+        y += GROUP_TOP + 6 * 28 + 6 + 12;
 
         // Buttons ----------------------------------------------------------
         add(L"BUTTON", L"Edit as text...", WS_TABSTOP | BS_PUSHBUTTON, MARGIN, y, 110, 28, IDC_EDIT_AS_TEXT);
@@ -409,6 +412,7 @@ namespace {
         CheckDlgButton(g.hwnd, IDC_MUSIC_NOTES, s.musicNotes ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(g.hwnd, IDC_YARN_BALL, s.yarnBall ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(g.hwnd, IDC_FOOD_BOWL, s.foodBowl ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(g.hwnd, IDC_SEASONAL, s.seasonalOutfits ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(g.hwnd, IDC_HIDE_FULLSCREEN, s.hideInFullscreen ? BST_CHECKED : BST_UNCHECKED);
         SendMessageW(item(IDC_CAT_SIZE), CB_SETCURSEL, std::clamp(s.size, 0, 2), 0);
         {
@@ -528,6 +532,7 @@ namespace {
         s.musicNotes           = IsDlgButtonChecked(g.hwnd, IDC_MUSIC_NOTES) == BST_CHECKED;
         s.yarnBall             = IsDlgButtonChecked(g.hwnd, IDC_YARN_BALL) == BST_CHECKED;
         s.foodBowl             = IsDlgButtonChecked(g.hwnd, IDC_FOOD_BOWL) == BST_CHECKED;
+        s.seasonalOutfits      = IsDlgButtonChecked(g.hwnd, IDC_SEASONAL) == BST_CHECKED;
         s.hideInFullscreen     = IsDlgButtonChecked(g.hwnd, IDC_HIDE_FULLSCREEN) == BST_CHECKED;
         s.size                 = std::clamp(static_cast<int>(SendMessageW(item(IDC_CAT_SIZE), CB_GETCURSEL, 0, 0)), 0, 2);
         {

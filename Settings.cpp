@@ -147,6 +147,7 @@ Settings Settings::load(const fs::path& path) {
         else if (key == "music_notes")            parseBool(key, value, s.musicNotes);
         else if (key == "yarn_ball")              parseBool(key, value, s.yarnBall);
         else if (key == "food_bowl")              parseBool(key, value, s.foodBowl);
+        else if (key == "seasonal_outfits")       parseBool(key, value, s.seasonalOutfits);
         else if (key == "hide_in_fullscreen")     parseBool(key, value, s.hideInFullscreen);
         else if (key == "name")                   s.name = value;
         else if (key == "collar") {
@@ -226,6 +227,9 @@ bool Settings::save(const fs::path& path) const {
            "yarn_ball = " << (yarnBall ? "true" : "false") << "\n"
            "# A food bowl with the cat's name on it: click it to drop in a treat\n"
            "food_bowl = " << (foodBowl ? "true" : "false") << "\n"
+           "# Seasonal outfits: a Santa hat in December, a witch hat in October, a flower crown in April and May,\n"
+           "# and a scarf in January, February and whenever it snows\n"
+           "seasonal_outfits = " << (seasonalOutfits ? "true" : "false") << "\n"
            "# Hide the cat and clock while a game, video or presentation is full screen on their monitor\n"
            "hide_in_fullscreen = " << (hideInFullscreen ? "true" : "false") << "\n"
            "# How big the cat and clock are: small, medium or large\n"

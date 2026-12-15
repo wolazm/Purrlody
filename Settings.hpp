@@ -30,6 +30,7 @@ struct Settings {
     bool        musicNotes     = true;               // Notes float up to the beat while music plays
     bool        yarnBall       = true;               // A ball of yarn to play with, beside the cat
     bool        foodBowl       = true;               // A food bowl with its name on it: click it to drop in a treat
+    bool        seasonalOutfits = true;              // Dresses up: a Santa hat in December, a witch hat in October, flowers in spring, a scarf in the cold
     bool        hideInFullscreen = true;             // Steps aside while a game, video or presentation is full screen on its monitor
     int         size           = 1;                  // 0 small, 1 medium, 2 large (cat and clock)
     std::string coat           = "tabby";            // The built-in cat's colours: tabby, black, calico, tuxedo or torbie

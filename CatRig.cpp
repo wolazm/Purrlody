@@ -110,6 +110,8 @@ using namespace ShapeArt;
 // ----------------------------------------------------------------------------
 namespace {
     constexpr float COLLAR_Y     = 58.0f;    // The collar's front, body art px (just under the chin)
+    const sf::Vector2f HAT_OFFSET{-10.0f, -120.0f};   // Where the hat art sits on the head (head art px of its top left)
+    const sf::Vector2u HAT_SIZE{320, 220};
     constexpr float TAG_RADIUS   = 15.0f;
     constexpr float BAT_SECONDS  = 0.62f;
     constexpr float BAT_REACH    = 175.0f;   // Furthest the paw goes from its resting spot, art px
@@ -211,6 +213,7 @@ void CatRig::setCollar(std::optional<sf::Color> color) {
     if (!m_builtIn) return;
     buildBuiltInCat();
     refreshMasks();
+    buildAccessories();   // (The scarf is in the collar's colour)
 }
 
 void CatRig::setCoat(const Coat& coat) {
@@ -218,6 +221,7 @@ void CatRig::setCoat(const Coat& coat) {
     if (!m_builtIn) return;   // (Not loaded yet: the coat is used when it is)
     buildBuiltInCat();
     refreshMasks();
+    buildAccessories();   // (Outlined in the coat's colour)
 }
 
 bool CatRig::load(const std::string& folder) {
@@ -1968,9 +1972,18 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         }
         states.transform = base * worldTransform(part);
         target.draw(sf::Sprite(m_parts[part].texture), states);
+        if (part == Body && m_scarfTexture) {   // A scarf round its neck (the tag hangs over it)
+            states.transform = base * worldTransform(Body);
+            target.draw(sf::Sprite(*m_scarfTexture), states);
+        }
         if (part == Body) drawTag(target, base);   // On its chest, under the chin
     }
     if (outlinesDrawn && !detailsDrawn) drawLayers(&PartDef::detailLayer);
+    if (m_hatTexture && drawable(Head)) {   // A hat (or flower crown) on its head
+        states.transform = base * worldTransform(Head);
+        states.transform.translate(HAT_OFFSET);
+        target.draw(sf::Sprite(*m_hatTexture), states);
+    }
     if (m_builtIn && m_curl > 0.9f) drawBuiltInTail(target, base, TAIL_FRONT_FROM);   // Curled up: wrapped in front of its paws
     if (m_builtIn && std::hypot(m_groomX.value, m_groomY.value) > 1.0f) drawGroomPaw(target, base);   // In front of the face
 }
@@ -2384,4 +2397,148 @@ void CatRig::hearTyping() {
         m_glance      = {uniform(-0.25f, 0.25f), uniform(0.6f, 0.9f)};
         m_glanceTimer = uniform(0.8f, 1.6f);
     }
+}
+
+// =============================================================================
+// Seasonal Accessories
+// =============================================================================
+
+namespace {
+    // A tapering tube along a curve (quadratic Bezier a-ctrl-b), widths from w0 at a
+    // to w1 at b, as convex quads: outlines of all of them first, then all the
+    // fills, so the pieces read as one smooth shape
+    void drawTaper(sf::RenderTarget& rt, sf::Vector2f a, sf::Vector2f ctrl, sf::Vector2f b, float w0, float w1, sf::Color fill) {
+        constexpr int N = 14;
+        std::vector<sf::Vector2f> left, right;
+        for (int i = 0; i <= N; ++i) {
+            const float t = static_cast<float>(i) / N, u = 1.0f - t;
+            const sf::Vector2f p = a * (u * u) + ctrl * (2.0f * u * t) + b * (t * t);
+            sf::Vector2f d = (ctrl - a) * (2.0f * u) + (b - ctrl) * (2.0f * t);
+            const float len = std::max(1e-4f, std::hypot(d.x, d.y));
+            const sf::Vector2f n{-d.y / len, d.x / len};
+            const float w = (w0 + (w1 - w0) * t) / 2.0f;
+            left.push_back(p + n * w);
+            right.push_back(p - n * w);
+        }
+        for (int pass = 0; pass < 2; ++pass)
+            for (int i = 0; i < N; ++i)
+                drawConvex(rt, {left[i], left[i + 1], right[i + 1], right[i]}, fill, pass == 0 ? LINE : 0.0f);
+    }
+
+    // A little five-petal flower
+    void drawFlower(sf::RenderTarget& rt, sf::Vector2f c, float r, sf::Color petals, float turn) {
+        for (int k = 0; k < 5; ++k) {
+            const float a = turn + 2.0f * PI * k / 5.0f;
+            drawEllipse(rt, c + r * sf::Vector2f{std::cos(a), std::sin(a)}, {r * 0.75f, r * 0.75f}, petals, 3.5f);
+        }
+        drawEllipse(rt, c, {r * 0.55f, r * 0.55f}, {255, 210, 90}, 3.0f);
+    }
+
+}
+
+/**
+ *  Draws the chosen hat and scarf once, into textures (in the coat's outline
+ * colour), for draw() to put on the head and round the neck.
+ */
+void CatRig::buildAccessories() {
+    m_hatTexture.reset();
+    m_scarfTexture.reset();
+    if (!m_builtIn) return;
+    const sf::Color savedEdge = edgeColor;
+    edgeColor = m_coat.line;
+    auto at = [](float x, float y) { return sf::Vector2f{x, y} - HAT_OFFSET; };   // Head art px -> texture px
+
+    if (m_hat != Accessory::None) {
+        sf::Texture tex;
+        const bool ok = render(HAT_SIZE, tex, [&](sf::RenderTarget& rt) {
+            switch (m_hat) {
+            case Accessory::SantaHat: {
+                // A red cap flopping over to the right, a fluffy white brim, and a pom-pom
+                const sf::Color red{214, 50, 58}, fur{252, 249, 242};
+                // Two convex pieces (outlines of both, then both fills, so they read as one): the cap, and its floppy end
+                std::vector<sf::Vector2f> cap, flop;
+                for (int i = 0; i <= 32; ++i) {   // A dome leaning to the right
+                    const float a = PI + PI * i / 32.0f;
+                    const float y = 44.0f + 94.0f * std::sin(a);
+                    cap.push_back(at(145.0f + 62.0f * std::cos(a) + 0.3f * (44.0f - y), y));
+                }
+                const float tilt = 33.0f * PI / 180.0f;
+                for (int i = 0; i < 36; ++i) {   // ...and its end flopping over, down to the pom-pom
+                    const float a = 2.0f * PI * i / 36.0f;
+                    const sf::Vector2f e{52.0f * std::cos(a), 18.0f * std::sin(a)};
+                    flop.push_back(at(206.0f + e.x * std::cos(tilt) - e.y * std::sin(tilt), -27.0f + e.x * std::sin(tilt) + e.y * std::cos(tilt)));
+                }
+                for (int pass = 0; pass < 2; ++pass) {
+                    drawConvex(rt, cap, red, pass == 0 ? LINE : 0.0f);
+                    drawConvex(rt, flop, red, pass == 0 ? LINE : 0.0f);
+                }
+                drawEllipse(rt, at(250, 2), {19, 19}, fur);
+                drawRoundedRect(rt, at(80, 22), {130, 36}, 18.0f, fur);
+                break;
+            }
+            case Accessory::WitchHat: {
+                // A wide brim, a tall pointed crown bending back a little, an orange band
+                const sf::Color hat{78, 56, 112}, band{242, 142, 52}, buckle{255, 214, 90};
+                drawEllipse(rt, at(145, 42), {96, 18}, hat);
+                drawTaper(rt, at(145, 40), at(142, -30), at(178, -100), 98.0f, 12.0f, hat);
+                drawConvex(rt, {at(98, 38), at(192, 38), at(189, 18), at(101, 18)}, band, LINE);
+                drawRoundedRect(rt, at(136, 18), {20, 20}, 4.0f, buckle);
+                break;
+            }
+            case Accessory::FlowerCrown: {
+                // Flowers and leaves round the top of its head, from ear to ear
+                const sf::Color leaf{112, 178, 92};
+                const sf::Color colours[] = {{255, 172, 192}, {255, 250, 240}, {204, 176, 244}};
+                for (int i = 0; i < 8; ++i) {   // Leaves first, peeking out between the flowers
+                    const float a = (200.0f + 140.0f * (i + 0.5f) / 7.0f) * PI / 180.0f;
+                    const sf::Vector2f p = at(145 + 118 * std::cos(a), 132 + 94 * std::sin(a));
+                    const sf::Vector2f along{-std::sin(a), std::cos(a)}, out{std::cos(a), std::sin(a)};
+                    drawConvex(rt, {p - along * 13.0f, p + out * 7.0f, p + along * 13.0f, p - out * 7.0f}, leaf, 3.5f);
+                }
+                for (int i = 0; i < 7; ++i) {
+                    const float a = (200.0f + 140.0f * i / 6.0f) * PI / 180.0f;
+                    drawFlower(rt, at(145 + 118 * std::cos(a), 132 + 94 * std::sin(a)), 11.0f, colours[i % 3], 0.4f * i);
+                }
+                break;
+            }
+            case Accessory::None: break;
+            }
+        });
+        if (ok) m_hatTexture = std::move(tex);
+    }
+
+    if (m_scarf) {
+        // A knitted scarf round its neck, over the collar, in the collar's colour (red without
+        // one), striped, one end hanging down its chest with a fringe
+        const sf::Color wool = m_collar.value_or(sf::Color{214, 50, 58});
+        const sf::Color stripe = ShapeArt::luminance(wool) > 0.6f ? sf::Color{120, 90, 80} : sf::Color{252, 249, 242};
+        sf::Texture tex;
+        const bool ok = render(m_parts[Body].texture.getSize(), tex, [&](sf::RenderTarget& rt) {
+            std::vector<sf::Vector2f> band;
+            for (int i = 0; i <= 24; ++i) {
+                const float u = -1.0f + 2.0f * i / 24.0f;
+                band.push_back({115.0f + 56.0f * u, COLLAR_Y + 4.0f - 13.0f * u * u});
+            }
+            // The hanging end, under the wrap
+            drawTaper(rt, {146, 64}, {154, 100}, {150, 132}, 30.0f, 28.0f, wool);
+            for (float y : {84.0f, 104.0f}) drawStroke(rt, {{137, y}, {164, y + 1.0f}}, 5.0f, stripe);
+            for (float x : {139.0f, 146.0f, 153.0f, 160.0f}) drawStroke(rt, {{x, 146}, {x, 156}}, 4.0f, wool);
+            // The wrap round the neck, with a few knit stripes across it
+            drawStroke(rt, band, 34.0f, m_coat.line);
+            drawStroke(rt, band, 27.0f, wool);
+            for (float u : {-0.6f, -0.2f, 0.2f, 0.6f}) {
+                const float x = 115.0f + 56.0f * u, y = COLLAR_Y + 4.0f - 13.0f * u * u;
+                drawStroke(rt, {{x - 2.0f * u, y - 9.0f}, {x + 2.0f * u, y + 9.0f}}, 4.5f, stripe);
+            }
+        });
+        if (ok) m_scarfTexture = std::move(tex);
+    }
+    edgeColor = savedEdge;
+}
+
+void CatRig::setAccessories(Accessory hat, bool scarf) {
+    if (hat == m_hat && scarf == m_scarf) return;
+    m_hat   = hat;
+    m_scarf = scarf;
+    buildAccessories();
 }
