@@ -27,7 +27,8 @@ namespace {
     // arcs down round its hip and lies along the ground across its paws
     constexpr float TAIL_CURL[] = {82.0f, 52.0f, 38.0f, 30.0f, 22.0f, 14.0f, 8.0f, 4.0f, 0.0f, -2.0f, 4.0f, 8.0f};
     constexpr float TAIL_CURL_RAISE = 55.0f;   // Its base rises behind the body, so the tail has room to wrap down round
-    constexpr float TAIL_FRONT_FROM = 4.5f;    // Curled, the tail is drawn again in front of the paws from this joint out
+    constexpr int   TAIL_FRONT_STRIPES = 2;    // Curled, drawn again over the hip: no stripe on the sharp bend at its base
+    constexpr float TAIL_FRONT_CURL = 0.75f;   // ...from this far into the curl, sliding out tip first
     // Dangling, picked up: how far it lifts in its window (art px), how much lower
     // its paws hang, its tail drooping in a lazy J (extra bend per joint), and
     // the most it swings (degrees)
@@ -1825,7 +1826,7 @@ sf::FloatRect CatRig::worldBounds(int part) const {
  * end and the stripes along it. Drawn piece by piece, the tail showed small
  * notches at each joint, most of all where the cream begins.
  */
-void CatRig::drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base, float from) const {
+void CatRig::drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base, float from, int firstStripe) const {
     auto norm = [](sf::Vector2f v) { const float l = std::hypot(v.x, v.y); return (l > 0.0f) ? v / l : v; };
 
     // Joints in rig space: the base pivot, then the top joint of every piece
@@ -1904,7 +1905,7 @@ void CatRig::drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base
 
     for (int i : TAIL_STRIPE_SEGMENTS) {               // Stripes: bands around the middle of their piece
         if (!m_coat.tailStripes) break;
-        if (i < from) continue;
+        if (i < from || i < firstStripe) continue;
         const float mid = i + 0.5f, half = 4.0f / std::hypot(joint[i + 1].x - joint[i].x, joint[i + 1].y - joint[i].y);
         sf::VertexArray band(sf::PrimitiveType::TriangleStrip);
         for (int s = 0; s <= 4; ++s) {
@@ -1940,6 +1941,13 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         // The built-in tail is drawn as one continuous tube along its joints,
         // so it has no seams or corners where the pieces meet
         if (part == Umbrella && m_builtIn) { drawBuiltInLeaf(target, base); continue; }
+        // Curled up: wrapped round over the hip and in front of its paws, drawn again on top of
+        // them (under the head, which hides where that part of the tail starts). As it settles,
+        // that part slides out from the tip back to the base, coming round from behind
+        if (part == Head && m_builtIn && m_curl > TAIL_FRONT_CURL) {
+            const float out = smoothstep((m_curl - TAIL_FRONT_CURL) / (1.0f - TAIL_FRONT_CURL));
+            drawBuiltInTail(target, base, (TAIL_SEGMENTS - 1) * (1.0f - out), TAIL_FRONT_STRIPES);
+        }
         if (part == Body && m_builtIn) drawBatLeg(target, base);   // A swiping foreleg comes out from behind the body
         if ((part == PawLeft || part == PawRight) && m_builtIn && (part == PawLeft ? 0 : 1) == m_groomSide
             && std::hypot(m_groomX.value, m_groomY.value) > 1.0f) continue;   // Grooming: drawn last, over the face
@@ -1989,7 +1997,6 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         states.transform.translate(HAT_OFFSET);
         target.draw(sf::Sprite(*m_hatTexture), states);
     }
-    if (m_builtIn && m_curl > 0.9f) drawBuiltInTail(target, base, TAIL_FRONT_FROM);   // Curled up: wrapped in front of its paws
     if (m_builtIn && std::hypot(m_groomX.value, m_groomY.value) > 1.0f) drawGroomPaw(target, base);   // In front of the face
 }
 

@@ -211,7 +211,8 @@ private:
     void refreshMasks();   // Copies of the textures, for "is the mouse over the cat"
     sf::Transform worldTransform(int part) const;
     sf::FloatRect worldBounds(int part) const;
-    void drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base, float from = 0.0f) const;   // from > 0: only from that joint out
+    void drawBuiltInTail(sf::RenderTarget& target, const sf::Transform& base, float from = 0.0f,
+                         int firstStripe = 0) const;   // from > 0: only from that joint out; stripes from that piece on
 
     // A leaf of the built-in rain plant, in canvas art px
     struct LeafShape {
