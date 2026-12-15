@@ -142,6 +142,8 @@ public:
     bool takeTreat();
     std::optional<sf::Vector2f> treatPoint() const;
     bool eating() const { return m_eatScoop || m_groomEat; }
+    // True once, as a treat goes into its mouth (the chewing starts)
+    bool takeAte() { const bool ate = m_justAte; m_justAte = false; return ate; }
     // Reaches a front paw up toward a point (however far: it only shows the way) and taps
     // at it a few times, pads out; false if it's busy with its paws
     bool reachToward(sf::Vector2f point);
@@ -337,6 +339,7 @@ private:
     bool   m_groomEat   = false;       // This time it's a treat on its paw: chewing, not licking
     bool   m_eatScoop   = false;       // The swipe going is to fish out a treat
     bool   m_hasTreat   = false;       // Holding a treat on its paw
+    bool   m_justAte    = false;       // A treat just went in (for takeAte)
     Spring m_groomX, m_groomY;         // That paw's offset from its resting spot, art px
     bool   groomingPaw(int side) const { return m_groomTime >= 0.0f && m_groomSide == side; }
     void   drawGroomPaw(sf::RenderTarget& target, const sf::Transform& base) const;

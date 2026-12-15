@@ -75,6 +75,7 @@ private:
     // Food bowl: on the ground by the cat's left paw, its name on the front; a click drops in a treat
     sf::FloatRect bowlRect() const;                    // Its body, window units
     bool clickBowl(sf::Vector2f clickPos);             // A click on it drops a treat in (true if it hit)
+    void dropTreat();                                  // A treat drops in (the tray's "Give a treat" too)
     void updateBowl(float dt);                         // Treats falling in and settling
     void bowlCatInputs(float dt, CatRig::Inputs& in);  // The cat looks over and fishes one out with a paw
     void bowlStrike();                                 // ...the paw reaching in takes the treat
@@ -266,6 +267,8 @@ private:
     std::vector<std::vector<float>>   m_meowLoudness;    // Each meow's loudness, 100 steps a second, 0..1
     std::vector<float>                m_meowEnd;         // Seconds into each meow where it falls silent
     std::optional<sf::Sound>          m_meow;
+    sf::SoundBuffer                   m_crunchBuffer;    // Chewing a treat (made in code)
+    std::optional<sf::Sound>          m_crunch;
     int                               m_meowIndex = -1;  // Meow playing (or last played)
     float                             m_meowGain  = 1.0f; // This meow's loudness, 0.55..1 of meow_volume
     bool                       m_hasAudio    = false;

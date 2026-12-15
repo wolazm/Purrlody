@@ -23,7 +23,7 @@ namespace {
         ID_PLAY_PAUSE = 1, ID_NEXT, ID_PREVIOUS,
         ID_SOURCE_SYSTEM, ID_SOURCE_LOCAL,
         ID_SIZE_SMALL, ID_SIZE_MEDIUM, ID_SIZE_LARGE,
-        ID_SHOW_CAT, ID_SHOW_CLOCK, ID_ALWAYS_ON_TOP, ID_PURR_SOUND, ID_MEOW_SOUND, ID_MUSIC_NOTES, ID_YARN_BALL, ID_RESET_POSITIONS,
+        ID_SHOW_CAT, ID_SHOW_CLOCK, ID_ALWAYS_ON_TOP, ID_PURR_SOUND, ID_MEOW_SOUND, ID_MUSIC_NOTES, ID_YARN_BALL, ID_RESET_POSITIONS, ID_GIVE_TREAT,
         ID_START_WITH_WINDOWS, ID_EDIT_SETTINGS, ID_QUIT
     };
 
@@ -347,6 +347,8 @@ void TrayController::showMenu() {
     AppendMenuW(menu, MF_STRING, ID_PREVIOUS,   menuLabel(L"Previous track", keys.previous).c_str());
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sourceMenu), L"Music source");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, m_catVisible ? MF_STRING : (MF_STRING | MF_GRAYED), ID_GIVE_TREAT, L"Give a treat");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, checked(m_catVisible), ID_SHOW_CAT, L"Show cat");
     AppendMenuW(menu, checked(m_clockVisible), ID_SHOW_CLOCK, L"Show clock");
     AppendMenuW(menu, checked(m_onTop), ID_ALWAYS_ON_TOP, L"Always on top");
@@ -393,6 +395,7 @@ void TrayController::onMenuCommand(unsigned int id) {
         case ID_MEOW_SOUND:      m_commands.fetch_or(CmdToggleMeow);     break;
         case ID_MUSIC_NOTES:     m_commands.fetch_or(CmdToggleNotes);    break;
         case ID_YARN_BALL:       m_commands.fetch_or(CmdToggleYarn);     break;
+        case ID_GIVE_TREAT:      m_commands.fetch_or(CmdGiveTreat);      break;
         case ID_SIZE_SMALL:      m_commands.fetch_or(CmdSizeSmall);      break;
         case ID_SIZE_MEDIUM:     m_commands.fetch_or(CmdSizeMedium);     break;
         case ID_SIZE_LARGE:      m_commands.fetch_or(CmdSizeLarge);      break;

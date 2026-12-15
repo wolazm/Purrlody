@@ -256,6 +256,8 @@ bool DesktopCompanion::initialize() {
         m_purr->setLooping(true);
         m_purr->setVolume(0.0f);
     }
+    // Crunching a treat
+    if (PurrSound::makeCrunch(m_crunchBuffer)) m_crunch.emplace(m_crunchBuffer);
 
     // Meows: every meow* sound in assets/sounds, one picked at random per pet.
     // Each one's loudness over time is measured here, so the mouth can follow it
@@ -483,6 +485,7 @@ void DesktopCompanion::handleTrayCommands() {
             changed = true;
         }
     }
+    if (commands & TrayController::CmdGiveTreat) dropTreat();
     if (commands & TrayController::CmdToggleYarn) {
         m_settings.yarnBall = !m_settings.yarnBall;
         changed = true;
@@ -987,7 +990,7 @@ bool DesktopCompanion::isMainWindowAnimating() const {
            !m_raindrops.empty() || !m_splashes.empty() || !m_ripples.empty() ||
            m_purrTime > 0.0f || m_purrLevel > 0.0f || (m_settings.showCat && m_cat.busy()) ||
            (yarnShown() && (m_yarnAwake > 0.0f || m_yarnHeld || !m_yarnPlaced)) ||
-           (bowlShown() && (m_bowlBump > 0.0f || std::any_of(m_treats.begin(), m_treats.end(), [](const Treat& t) { return !t.settled; })));
+           (m_settings.showCat && (m_bowlBump > 0.0f || std::any_of(m_treats.begin(), m_treats.end(), [](const Treat& t) { return !t.settled; })));
 }
 
 // =============================================================================
@@ -2066,6 +2069,14 @@ void DesktopCompanion::updateAnimation(float dt) {
         bowlCatInputs(dt, in);
 
         m_cat.update(dt, in);
+        if (m_cat.takeAte()) {   // A treat: crunch, crunch, and a happy purr
+            if (m_crunch && m_settings.meowSound && m_settings.meowVolume > 0) {
+                m_crunch->setVolume(0.8f * static_cast<float>(m_settings.meowVolume));
+                m_crunch->play();
+                m_purrQuiet = std::max(m_purrQuiet, 1.6f);
+            }
+            purr(3.5f);
+        }
         yarnStrike();
         bowlStrike();
 
@@ -3204,26 +3215,35 @@ bool DesktopCompanion::clickBowl(sf::Vector2f clickPos) {
     hit.size     += {4.0f, 4.0f + BOWL_RIM};
     if (!hit.contains(clickPos)) return false;
     m_bowlBump = 1.0f;
-    if (static_cast<int>(m_treats.size()) < MAX_TREATS) {
-        auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
-        const sf::FloatRect r = bowlRect();
-        Treat t;
-        t.pos   = {r.position.x + BOWL_HALF_TOP + uniform(-9.0f, 9.0f), r.position.y - 95.0f};
-        t.vel   = {uniform(-8.0f, 8.0f), 0.0f};
-        t.angle = uniform(-3.0f, 3.0f);
-        t.spin  = uniform(-7.0f, 7.0f);
-        t.restY = r.position.y + 2.0f - 2.4f * static_cast<float>(m_treats.size());   // A little heap
-        m_treats.push_back(t);
-    }
+    dropTreat();
     m_mainDirty = true;
     return true;
+}
+
+/**
+ *  A treat drops in from above: into the bowl, or onto the ground where the
+ * bowl would be when it's turned off (up to a handful waiting).
+ */
+void DesktopCompanion::dropTreat() {
+    if (!m_settings.showCat || static_cast<int>(m_treats.size()) >= MAX_TREATS) return;
+    auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+    const sf::FloatRect r = bowlRect();
+    const float floor = bowlShown() ? r.position.y + 2.0f : r.position.y + r.size.y - 2.5f;
+    Treat t;
+    t.pos   = {r.position.x + BOWL_HALF_TOP + uniform(-9.0f, 9.0f), r.position.y - 95.0f};
+    t.vel   = {uniform(-8.0f, 8.0f), 0.0f};
+    t.angle = uniform(-3.0f, 3.0f);
+    t.spin  = uniform(-7.0f, 7.0f);
+    t.restY = floor - 2.4f * static_cast<float>(m_treats.size());   // A little heap
+    m_treats.push_back(t);
+    m_mainDirty = true;
 }
 
 /**
  *  Treats tumble down into the bowl, bounce once and settle in a heap.
  */
 void DesktopCompanion::updateBowl(float dt) {
-    if (!bowlShown()) { m_treats.clear(); return; }
+    if (!m_settings.showCat) { m_treats.clear(); return; }
     m_bowlBump = std::max(0.0f, m_bowlBump - 3.5f * dt);
     for (Treat& t : m_treats) {
         t.age += dt;
@@ -3249,7 +3269,7 @@ void DesktopCompanion::updateBowl(float dt) {
  * a low swipe of its paw (it has to be awake and not busy).
  */
 void DesktopCompanion::bowlCatInputs(float dt, CatRig::Inputs& in) {
-    if (!bowlShown() || m_treats.empty() || in.held) return;
+    if (!m_settings.showCat || m_treats.empty() || in.held) return;
     const sf::Vector2f catOrigin(Config::SIDE_PADDING, Config::TOP_PADDING);
     auto toRig = [&](sf::Vector2f p) { return (p - catOrigin) / Config::SCALE_FACTOR; };
     const Treat& t = m_treats.back();
@@ -3267,7 +3287,7 @@ void DesktopCompanion::bowlCatInputs(float dt, CatRig::Inputs& in) {
  *  The paw dipping into the bowl comes out with the top treat.
  */
 void DesktopCompanion::bowlStrike() {
-    if (!bowlShown() || m_treats.empty() || !m_cat.eating() || !m_cat.batStrike()) return;
+    if (!m_settings.showCat || m_treats.empty() || !m_cat.eating() || !m_cat.batStrike()) return;
     if (!m_treats.back().settled || !m_cat.takeTreat()) return;
     m_treats.pop_back();
 }
@@ -3308,7 +3328,10 @@ void DesktopCompanion::drawTreat(sf::Vector2f pos, float angle, float scale) {
  * jiggles it.
  */
 void DesktopCompanion::drawBowl() {
-    if (!bowlShown()) return;
+    if (!bowlShown()) {   // Off: just any treats lying on the ground
+        for (const Treat& t : m_treats) drawTreat(t.pos, t.angle, std::min(1.0f, t.age / 0.12f));
+        return;
+    }
     const sf::FloatRect r = bowlRect();
     const float cx = r.position.x + BOWL_HALF_TOP, bottom = r.position.y + BOWL_HEIGHT;
     const float rimY = r.position.y + BOWL_RIM;
@@ -3388,7 +3411,7 @@ void DesktopCompanion::drawBowl() {
  *  The treat the cat fished out, on its paw on the way up to its mouth.
  */
 void DesktopCompanion::drawHeldTreat() {
-    if (!bowlShown() || !catShown()) return;
+    if (!catShown()) return;
     const auto p = m_cat.treatPoint();
     if (!p) return;
     drawTreat(sf::Vector2f(Config::SIDE_PADDING, Config::TOP_PADDING) + *p * Config::SCALE_FACTOR, 0.0f, 1.0f);

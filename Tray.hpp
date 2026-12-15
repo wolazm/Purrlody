@@ -34,7 +34,8 @@ public:
         CmdToggleYarn     = 1u << 14,
         CmdSizeSmall      = 1u << 15,
         CmdSizeMedium     = 1u << 16,
-        CmdSizeLarge      = 1u << 17
+        CmdSizeLarge      = 1u << 17,
+        CmdGiveTreat      = 1u << 18
     };
 
     // Ctrl+Alt+<key> virtual-key codes; 0 disables that hotkey

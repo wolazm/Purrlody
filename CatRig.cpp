@@ -938,7 +938,7 @@ void CatRig::update(float dt, const Inputs& in) {
         if (m_groomEat) {
             // Eating a treat off its paw: it's gone as the paw reaches the mouth,
             // then a few chews (the mouth working, the head bobbing), then a lick of the lips
-            if (m_hasTreat && g > 0.45f) m_hasTreat = false;
+            if (m_hasTreat && g > 0.45f) { m_hasTreat = false; m_justAte = true; }
             if (g > GROOM_LICK && g < GROOM_WIPE) {
                 const float c = std::sin(2.0f * PI * (g - GROOM_LICK) / 0.34f);
                 chew = std::max(0.0f, c);
