@@ -1981,6 +1981,11 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
     if (outlinesDrawn && !detailsDrawn) drawLayers(&PartDef::detailLayer);
     if (m_hatTexture && drawable(Head)) {   // A hat (or flower crown) on its head
         states.transform = base * worldTransform(Head);
+        if (m_hat == Accessory::SantaHat || m_hat == Accessory::WitchHat) {
+            // Small, perched a little to one side at a jaunty angle
+            const sf::Vector2f brim{145.0f, 40.0f};
+            states.transform.translate(brim + sf::Vector2f{14.0f, 6.0f}).rotate(sf::degrees(12.0f)).scale({0.74f, 0.74f}).translate(-brim);
+        }
         states.transform.translate(HAT_OFFSET);
         target.draw(sf::Sprite(*m_hatTexture), states);
     }
@@ -2472,7 +2477,7 @@ void CatRig::buildAccessories() {
                     drawConvex(rt, cap, red, pass == 0 ? LINE : 0.0f);
                     drawConvex(rt, flop, red, pass == 0 ? LINE : 0.0f);
                 }
-                drawEllipse(rt, at(250, 2), {19, 19}, fur);
+                drawEllipse(rt, at(250, 4), {24, 24}, fur);
                 drawRoundedRect(rt, at(80, 22), {130, 36}, 18.0f, fur);
                 break;
             }
