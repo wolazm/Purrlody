@@ -926,7 +926,7 @@ void CatRig::update(float dt, const Inputs& in) {
             m_groomTimer = uniform(3.0f, 8.0f);   // Busy: tries again soon
         }
     }
-    float groomLick = 0.0f, groomWipe = 0.0f, groomTongue = 0.0f;
+    float groomLick = 0.0f, groomWipe = 0.0f, groomTongue = 0.0f, chew = 0.0f;
     if (m_groomTime >= 0.0f) {
         if ((in.purring || m_petTimer > 0.0f || m_hunt > 0.05f || m_batSide >= 0 || m_rollTime >= 0.0f || m_puffTime >= 0.0f) && m_groomTime < GROOM_DOWN)
             m_groomTime = GROOM_DOWN;                     // Interrupted: paw back down
@@ -935,9 +935,20 @@ void CatRig::update(float dt, const Inputs& in) {
         const float up = smoothstep(g / 0.4f) * (1.0f - smoothstep((g - GROOM_DOWN) / 0.4f));
         groomLick = up * (1.0f - smoothstep((g - GROOM_WIPE) / 0.25f));
         groomWipe = up * smoothstep((g - GROOM_WIPE) / 0.25f);
-        if (g > GROOM_LICK && g < GROOM_WIPE)             // Three licks
+        if (m_groomEat) {
+            // Eating a treat off its paw: it's gone as the paw reaches the mouth,
+            // then a few chews (the mouth working, the head bobbing), then a lick of the lips
+            if (m_hasTreat && g > 0.45f) m_hasTreat = false;
+            if (g > GROOM_LICK && g < GROOM_WIPE) {
+                const float c = std::sin(2.0f * PI * (g - GROOM_LICK) / 0.34f);
+                chew = std::max(0.0f, c);
+                groomLick *= 0.6f;      // (Head not dipped as far as for a lick)
+            }
+            if (g >= GROOM_WIPE && g < GROOM_DOWN) { m_groomTime = GROOM_DOWN; m_lickTime = 0.0f; }
+            groomWipe = 0.0f;
+        } else if (g > GROOM_LICK && g < GROOM_WIPE)       // Three licks
             groomTongue = std::max(0.0f, std::sin(2.0f * PI * (g - GROOM_LICK) / 0.45f));
-        if (g >= GROOM_SECONDS) m_groomTime = -1.0f;
+        if (g >= GROOM_SECONDS) { m_groomTime = -1.0f; m_groomEat = false; m_hasTreat = false; }
         m_kneadTime = std::min(m_kneadTime, 0.0f);
     }
     // Reaching up toward something (the clock, when time's up): up, a few taps, back down
@@ -1116,7 +1127,7 @@ void CatRig::update(float dt, const Inputs& in) {
                            + 4.0f * m_content;   // Leans into it, purring
     m_headTilt.update(tiltTarget, 55.0f, 10.0f, dt);
     m_headSide.update(awake * 7.0f * look.x, 40.0f, 9.0f, dt);
-    m_headBob.update(12.0f * sleep + 14.0f * curled * sunk + 6.0f * crouch + 4.0f * m_windSquint + groomLick * (5.0f + 3.0f * groomTongue) + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
+    m_headBob.update(12.0f * sleep + 14.0f * curled * sunk + 6.0f * crouch + 4.0f * m_windSquint + groomLick * (5.0f + 3.0f * groomTongue) + 3.0f * chew + awake * 6.0f * look.y + 1.2f * breath - 10.0f * stretch - 8.0f * yawn
                      - 4.0f * std::clamp(in.voice, 0.0f, 1.0f)    // Chin lifts as it meows
                      - 5.0f * m_bask,                             // ...and basking, into the sun
                      160.0f, 10.0f, dt);
@@ -1134,6 +1145,15 @@ void CatRig::update(float dt, const Inputs& in) {
     if (m_batSide >= 0) {
         m_batTime += dt;
         if (m_batTime >= BAT_SECONDS) {
+            if (m_eatScoop && m_hasTreat && m_held < 0.05f) {   // Got a treat: up to the mouth with it
+                m_groomTime = 0.0f;
+                m_groomSide = m_batSide;
+                m_groomEat  = true;
+                m_groomTimer = std::max(m_groomTimer, 10.0f);
+            } else if (m_eatScoop) {
+                m_hasTreat = false;
+            }
+            m_eatScoop = false;
             m_batSide = -1;
             m_batPaw  = {0.0f, 0.0f};
         } else {
@@ -1456,7 +1476,7 @@ void CatRig::update(float dt, const Inputs& in) {
     const float voice = std::clamp(in.voice, 0.0f, 1.0f);
     tongueTarget = std::max(tongueTarget, groomTongue);   // Licking its paw
     lickOpen     = std::max(lickOpen, 0.15f * groomTongue);
-    m_mouth.update(std::max(yawn + lickOpen, 0.8f * voice), 200.0f, 18.0f, dt);
+    m_mouth.update(std::max({yawn + lickOpen, 0.8f * voice, 0.35f * chew}), 200.0f, 18.0f, dt);
     m_tongue.update(tongueTarget, 260.0f, 22.0f, dt);
     const float open   = std::clamp(m_mouth.value, 0.0f, 1.1f);
     const float tongue = std::clamp(m_tongue.value, 0.0f, 1.1f);
@@ -2277,4 +2297,24 @@ void CatRig::drawTag(sf::RenderTarget& target, const sf::Transform& base) const 
             circle(centre + toe, 1.9f, engraving);
     }
     circle(centre + sf::Vector2f{-TAG_RADIUS * 0.55f, -TAG_RADIUS * 0.5f}, 2.2f, shine);
+}
+
+bool CatRig::eat(sf::Vector2f target) {
+    if (m_groomTime >= 0.0f || m_eatScoop || !swat(target)) return false;
+    m_eatScoop = true;
+    m_hasTreat = false;
+    return true;
+}
+
+bool CatRig::takeTreat() {
+    if (!m_eatScoop || m_hasTreat || m_batSide < 0) return false;
+    m_hasTreat = true;
+    return true;
+}
+
+std::optional<sf::Vector2f> CatRig::treatPoint() const {
+    if (!m_hasTreat) return std::nullopt;
+    const int side = m_groomEat ? m_groomSide : m_batSide;
+    if (side < 0) return std::nullopt;
+    return worldTransform(side == 0 ? PawLeft : PawRight).transformPoint({32.0f, 24.0f});
 }

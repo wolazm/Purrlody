@@ -146,6 +146,7 @@ Settings Settings::load(const fs::path& path) {
         else if (key == "meow")                   parseBool(key, value, s.meowSound);
         else if (key == "music_notes")            parseBool(key, value, s.musicNotes);
         else if (key == "yarn_ball")              parseBool(key, value, s.yarnBall);
+        else if (key == "food_bowl")              parseBool(key, value, s.foodBowl);
         else if (key == "hide_in_fullscreen")     parseBool(key, value, s.hideInFullscreen);
         else if (key == "name")                   s.name = value;
         else if (key == "collar") {
@@ -221,6 +222,8 @@ bool Settings::save(const fs::path& path) const {
            "music_notes = " << (musicNotes ? "true" : "false") << "\n"
            "# A ball of yarn beside the cat: toss it with the mouse and the cat bats it about\n"
            "yarn_ball = " << (yarnBall ? "true" : "false") << "\n"
+           "# A food bowl with the cat's name on it: click it to drop in a treat\n"
+           "food_bowl = " << (foodBowl ? "true" : "false") << "\n"
            "# Hide the cat and clock while a game, video or presentation is full screen on their monitor\n"
            "hide_in_fullscreen = " << (hideInFullscreen ? "true" : "false") << "\n"
            "# How big the cat and clock are: small, medium or large\n"
@@ -229,7 +232,7 @@ bool Settings::save(const fs::path& path) const {
            "coat = " << coat << "\n"
            "# A collar with a name tag: none, red, blue, green, pink, purple or yellow\n"
            "collar = " << collar << "\n"
-           "# Your cat's name: its initial is engraved on the collar tag (empty = a paw print)\n"
+           "# Your cat's name: its initial goes on the collar tag, the whole name on the food bowl (empty = a paw print)\n"
            "name = " << name << "\n"
            "# Minutes with no keyboard or mouse input before it curls up for a nap (0 = never)\n"
            "sleep_after_minutes = " << sleepAfterMinutes << "\n"

@@ -413,6 +413,7 @@ void DesktopCompanion::applySettings(const Settings& previous) {
         m_cat.setCollar(collarColor(s.collar));
         m_mainDirty = true;
     }
+    if (s.foodBowl != previous.foodBowl) m_mainDirty = true;
     if (s.name != previous.name) {
         m_cat.setName(m_hasFont ? &m_font : nullptr, s.name);
         m_mainDirty = true;
@@ -985,7 +986,8 @@ bool DesktopCompanion::isMainWindowAnimating() const {
            !m_flowers.empty() || !m_sparkles.empty() || !m_starBits.empty() || !m_sleepZs.empty() || isSnowing() || !m_snow.empty() || m_boltTime >= 0.0f ||
            !m_raindrops.empty() || !m_splashes.empty() || !m_ripples.empty() ||
            m_purrTime > 0.0f || m_purrLevel > 0.0f || (m_settings.showCat && m_cat.busy()) ||
-           (yarnShown() && (m_yarnAwake > 0.0f || m_yarnHeld || !m_yarnPlaced));
+           (yarnShown() && (m_yarnAwake > 0.0f || m_yarnHeld || !m_yarnPlaced)) ||
+           (bowlShown() && (m_bowlBump > 0.0f || std::any_of(m_treats.begin(), m_treats.end(), [](const Treat& t) { return !t.settled; })));
 }
 
 // =============================================================================
@@ -1887,6 +1889,7 @@ void DesktopCompanion::updateAnimation(float dt) {
     });
     updateWeatherMoods(dt);
     updateYarn(dt);
+    updateBowl(dt);
 
     // -------------------------------------------------------------------------
     // Marquee Scrolling & UI Hover Fading
@@ -2060,9 +2063,11 @@ void DesktopCompanion::updateAnimation(float dt) {
         }
 
         yarnCatInputs(dt, in);
+        bowlCatInputs(dt, in);
 
         m_cat.update(dt, in);
         yarnStrike();
+        bowlStrike();
 
         if (const auto strike = m_cat.batStrike()) {
             auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
@@ -2737,6 +2742,9 @@ void DesktopCompanion::processEvents() {
                 else if (grabYarn(clickPos)) {
                     // Picked up the ball of yarn (not a pet)
                 }
+                else if (clickBowl(clickPos)) {
+                    // A treat into the bowl
+                }
                 else {
                     triggerPetEffect(clickPos);
                     beginCatDrag(clickPos);
@@ -2801,8 +2809,10 @@ void DesktopCompanion::render(bool redrawMain) {
     // Far rain behind the cat, then the cat, then near rain in front
     drawRain(false);
     drawSnow(false);
+    drawBowl();
     drawYarn();
     drawCat();
+    drawHeldTreat();
     drawRain(true);
     drawSnow(true);
     drawBolt();
@@ -2920,7 +2930,7 @@ void DesktopCompanion::updateYarn(float dt) {
     };
     if (!m_yarnPlaced) {     // Sits on the ground to the cat's left, its end trailing off
         m_yarnPlaced = true;
-        m_yarnPos    = {catGround.x - 95.0f, floorY};
+        m_yarnPos    = {catGround.x - (bowlShown() ? 122.0f : 95.0f), floorY};
         m_yarnVel    = {0.0f, 0.0f};
         m_yarnSpin   = 0.0f;
         m_yarnAngle  = 0.0f;
@@ -2974,6 +2984,20 @@ void DesktopCompanion::updateYarn(float dt) {
         if (m_yarnPos.y < YARN_RADIUS) {
             m_yarnPos.y = YARN_RADIUS;
             m_yarnVel.y = 0.4f * std::abs(m_yarnVel.y);
+        }
+        // Bumps off the food bowl (a box, its rim a little lower than its rounded edge)
+        if (bowlShown()) {
+            const sf::FloatRect bowl = bowlRect();
+            const sf::Vector2f nearest{std::clamp(m_yarnPos.x, bowl.position.x, bowl.position.x + bowl.size.x),
+                                       std::clamp(m_yarnPos.y, bowl.position.y + 2.0f, bowl.position.y + bowl.size.y)};
+            const sf::Vector2f d = m_yarnPos - nearest;
+            const float dist = std::hypot(d.x, d.y);
+            if (dist < YARN_RADIUS) {
+                const sf::Vector2f n = (dist > 0.01f) ? d / dist : sf::Vector2f{0.0f, -1.0f};
+                m_yarnPos = nearest + n * YARN_RADIUS;
+                const float into = m_yarnVel.x * n.x + m_yarnVel.y * n.y;
+                if (into < 0.0f) m_yarnVel -= 1.5f * into * n;
+            }
         }
         // Bumps off the cat (a round body, about where it sits; not while it's up in the air, carried)
         if (!m_carrying) {
@@ -3121,6 +3145,253 @@ void DesktopCompanion::drawYarn() {
     shine.setPosition(m_yarnPos + sf::Vector2f{-4.5f, -4.5f});
     shine.setFillColor(YARN_SHINE);
     m_target->draw(shine);
+}
+
+// =============================================================================
+// Food Bowl
+// =============================================================================
+
+namespace {
+    constexpr float BOWL_HALF_TOP = 26.0f;   // Window units
+    constexpr float BOWL_HALF_BOT = 20.0f;
+    constexpr float BOWL_HEIGHT   = 22.0f;
+    constexpr float BOWL_RIM      = 4.5f;    // Half-height of the rim's ellipse
+    constexpr float BOWL_GAP      = 62.0f;   // Its centre, left of where the cat stands
+    constexpr int   MAX_TREATS    = 5;
+    const sf::Color BOWL_PLAIN{104, 164, 224};   // With no collar to match
+    const sf::Color TREAT_FILL{214, 142, 74};
+    const sf::Color TREAT_DARK{168, 100, 48};
+    const sf::Color BOWL_LETTERS{255, 247, 232};
+
+    sf::Color mix(sf::Color a, sf::Color b, float t) {
+        auto m = [t](std::uint8_t x, std::uint8_t y) { return static_cast<std::uint8_t>(x + (y - x) * t); };
+        return {m(a.r, b.r), m(a.g, b.g), m(a.b, b.b)};
+    }
+    std::vector<sf::Vector2f> ellipsePoints(sf::Vector2f c, sf::Vector2f r, float a0, float a1, int n) {
+        std::vector<sf::Vector2f> pts;
+        for (int i = 0; i <= n; ++i) {
+            const float a = a0 + (a1 - a0) * i / n;
+            pts.push_back(c + sf::Vector2f{r.x * std::cos(a), r.y * std::sin(a)});
+        }
+        return pts;
+    }
+    void fillPolygon(sf::RenderTarget& target, const std::vector<sf::Vector2f>& pts, sf::Color color, float outline = 0.0f,
+                     const sf::RenderStates& states = sf::RenderStates::Default) {
+        sf::ConvexShape shape(pts.size());
+        for (size_t i = 0; i < pts.size(); ++i) shape.setPoint(i, pts[i]);
+        shape.setFillColor(color);
+        if (outline > 0.0f) {
+            shape.setOutlineThickness(outline);
+            shape.setOutlineColor(ShapeArt::OUTLINE);
+        }
+        target.draw(shape, states);
+    }
+}
+
+sf::FloatRect DesktopCompanion::bowlRect() const {
+    const sf::Vector2f catGround = sf::Vector2f(Config::SIDE_PADDING, Config::TOP_PADDING) + m_cat.groundPoint() * Config::SCALE_FACTOR;
+    const float cx = catGround.x - BOWL_GAP;
+    return {{cx - BOWL_HALF_TOP, catGround.y - BOWL_HEIGHT}, {2.0f * BOWL_HALF_TOP, BOWL_HEIGHT}};
+}
+
+/**
+ *  A click on the bowl drops a treat in from above (up to a handful waiting).
+ */
+bool DesktopCompanion::clickBowl(sf::Vector2f clickPos) {
+    if (!bowlShown()) return false;
+    sf::FloatRect hit = bowlRect();
+    hit.position -= {2.0f, 2.0f + BOWL_RIM};
+    hit.size     += {4.0f, 4.0f + BOWL_RIM};
+    if (!hit.contains(clickPos)) return false;
+    m_bowlBump = 1.0f;
+    if (static_cast<int>(m_treats.size()) < MAX_TREATS) {
+        auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
+        const sf::FloatRect r = bowlRect();
+        Treat t;
+        t.pos   = {r.position.x + BOWL_HALF_TOP + uniform(-9.0f, 9.0f), r.position.y - 95.0f};
+        t.vel   = {uniform(-8.0f, 8.0f), 0.0f};
+        t.angle = uniform(-3.0f, 3.0f);
+        t.spin  = uniform(-7.0f, 7.0f);
+        t.restY = r.position.y + 2.0f - 2.4f * static_cast<float>(m_treats.size());   // A little heap
+        m_treats.push_back(t);
+    }
+    m_mainDirty = true;
+    return true;
+}
+
+/**
+ *  Treats tumble down into the bowl, bounce once and settle in a heap.
+ */
+void DesktopCompanion::updateBowl(float dt) {
+    if (!bowlShown()) { m_treats.clear(); return; }
+    m_bowlBump = std::max(0.0f, m_bowlBump - 3.5f * dt);
+    for (Treat& t : m_treats) {
+        t.age += dt;
+        if (t.settled) continue;
+        t.vel.y += 900.0f * dt;
+        t.pos   += t.vel * dt;
+        t.angle += t.spin * dt;
+        if (t.pos.y >= t.restY && t.vel.y > 0.0f) {
+            t.pos.y = t.restY;
+            if (t.vel.y > 160.0f) {                        // A little bounce off the bottom
+                t.vel  = {t.vel.x * 0.5f, -0.25f * t.vel.y};
+                t.spin *= 0.5f;
+            } else {                                       // ...and it lies there, on its side
+                t.settled = true;
+                t.angle = (std::cos(t.angle) > 0.0f ? 0.0f : PI) + 0.2f * std::sin(t.angle);
+            }
+        }
+    }
+}
+
+/**
+ *  Treats in the bowl: the cat watches one fall in, then fishes it out with
+ * a low swipe of its paw (it has to be awake and not busy).
+ */
+void DesktopCompanion::bowlCatInputs(float dt, CatRig::Inputs& in) {
+    if (!bowlShown() || m_treats.empty() || in.held) return;
+    const sf::Vector2f catOrigin(Config::SIDE_PADDING, Config::TOP_PADDING);
+    auto toRig = [&](sf::Vector2f p) { return (p - catOrigin) / Config::SCALE_FACTOR; };
+    const Treat& t = m_treats.back();
+    if (m_cat.sleepAmount() < 0.5f && !m_cat.eating()) {
+        in.lookAt       = toRig(t.pos);
+        in.cursorActive = true;
+        in.sleepy       = false;
+    }
+    m_eatTry -= dt;
+    if (!t.settled || m_eatTry > 0.0f || m_cat.eating()) return;
+    m_eatTry = m_cat.eat(toRig(t.pos)) ? 0.6f : 0.25f;
+}
+
+/**
+ *  The paw dipping into the bowl comes out with the top treat.
+ */
+void DesktopCompanion::bowlStrike() {
+    if (!bowlShown() || m_treats.empty() || !m_cat.eating() || !m_cat.batStrike()) return;
+    if (!m_treats.back().settled || !m_cat.takeTreat()) return;
+    m_treats.pop_back();
+}
+
+/**
+ *  A little fish-shaped biscuit.
+ */
+void DesktopCompanion::drawTreat(sf::Vector2f pos, float angle, float scale) {
+    sf::Transform tf;
+    tf.translate(pos).rotate(sf::radians(angle)).scale({scale, scale});
+    sf::RenderStates states(tf);
+    sf::ConvexShape tail(3);
+    tail.setPoint(0, {2.0f, 0.0f});
+    tail.setPoint(1, {6.5f, -3.0f});
+    tail.setPoint(2, {6.5f, 3.0f});
+    tail.setFillColor(TREAT_DARK);
+    tail.setOutlineThickness(0.9f);
+    tail.setOutlineColor(ShapeArt::OUTLINE);
+    m_target->draw(tail, states);
+    sf::CircleShape body(3.0f, 20);
+    body.setOrigin({3.0f, 3.0f});
+    body.setScale({1.45f, 0.95f});
+    body.setPosition({-1.0f, 0.0f});
+    body.setFillColor(TREAT_FILL);
+    body.setOutlineThickness(0.7f);
+    body.setOutlineColor(ShapeArt::OUTLINE);
+    m_target->draw(body, states);
+    sf::CircleShape eye(0.6f, 8);
+    eye.setOrigin({0.6f, 0.6f});
+    eye.setPosition({-3.0f, -0.4f});
+    eye.setFillColor(ShapeArt::OUTLINE);
+    m_target->draw(eye, states);
+}
+
+/**
+ *  The bowl: in the collar's colour, the treats waiting inside, the cat's
+ * name in big letters on the front (or a paw print with no name). A click
+ * jiggles it.
+ */
+void DesktopCompanion::drawBowl() {
+    if (!bowlShown()) return;
+    const sf::FloatRect r = bowlRect();
+    const float cx = r.position.x + BOWL_HALF_TOP, bottom = r.position.y + BOWL_HEIGHT;
+    const float rimY = r.position.y + BOWL_RIM;
+    const sf::Color base   = collarColor(m_settings.collar).value_or(BOWL_PLAIN);
+    const sf::Color light  = mix(base, sf::Color::White, 0.35f);
+    const sf::Color inside = mix(base, ShapeArt::OUTLINE, 0.55f);
+
+    // A jiggle when clicked: squashes down and springs back
+    const float squash = 0.08f * m_bowlBump * std::sin(m_bowlBump * 22.0f);
+    sf::Transform tf;
+    tf.translate({cx, bottom}).scale({1.0f + squash, 1.0f - squash}).translate({-cx, -bottom});
+    const sf::RenderStates states(tf);
+    sf::RenderTarget& target = *m_target;
+
+    // Body: a bowl shape from the rim down, round at the foot
+    std::vector<sf::Vector2f> body{{cx - BOWL_HALF_TOP, rimY}, {cx + BOWL_HALF_TOP, rimY}};
+    for (const sf::Vector2f& p : ellipsePoints({cx, bottom - 3.0f}, {BOWL_HALF_BOT, 3.0f}, 0.0f, PI, 10)) body.push_back(p);
+    sf::ConvexShape bodyShape(body.size());
+    for (size_t i = 0; i < body.size(); ++i) bodyShape.setPoint(i, body[i]);
+    bodyShape.setFillColor(base);
+    bodyShape.setOutlineThickness(1.6f);
+    bodyShape.setOutlineColor(ShapeArt::OUTLINE);
+    target.draw(bodyShape, states);
+
+    // Rim and the hollow inside, then the treats, then the rim's front lip over them
+    std::vector<sf::Vector2f> rim = ellipsePoints({cx, rimY}, {BOWL_HALF_TOP, BOWL_RIM}, 0.0f, 2.0f * PI, 40);
+    rim.pop_back();
+    fillPolygon(target, rim, light, 1.6f, states);
+    const sf::Vector2f hollow{BOWL_HALF_TOP - 3.5f, BOWL_RIM - 1.6f};
+    std::vector<sf::Vector2f> in = ellipsePoints({cx, rimY}, hollow, 0.0f, 2.0f * PI, 32);
+    in.pop_back();
+    fillPolygon(target, in, inside, 0.0f, states);
+    for (const Treat& t : m_treats) {
+        sf::Vector2f p = t.pos;
+        p = tf.transformPoint(p);
+        drawTreat(p, t.angle, std::min(1.0f, t.age / 0.12f));
+    }
+    sf::VertexArray lip(sf::PrimitiveType::TriangleStrip);
+    const auto outer = ellipsePoints({cx, rimY}, {BOWL_HALF_TOP, BOWL_RIM}, 0.0f, PI, 24);
+    const auto inner = ellipsePoints({cx, rimY}, hollow, 0.0f, PI, 24);
+    for (size_t i = 0; i < outer.size(); ++i) {
+        lip.append(sf::Vertex{outer[i], light});
+        lip.append(sf::Vertex{inner[i], light});
+    }
+    target.draw(lip, states);
+
+    // The name on the front, written large and scaled down so it stays crisp
+    const sf::Vector2f label{cx, rimY + BOWL_RIM + (bottom - rimY - BOWL_RIM) * 0.5f - 1.0f};
+    if (m_hasFont && !m_settings.name.empty()) {
+        sf::Text text(m_font, sf::String::fromUtf8(m_settings.name.begin(), m_settings.name.end()), 64);
+        text.setStyle(sf::Text::Bold);
+        text.setFillColor(BOWL_LETTERS);
+        const sf::FloatRect b = text.getLocalBounds();
+        const float fit = std::min(2.0f * BOWL_HALF_BOT * 0.8f / b.size.x, 9.0f / b.size.y);
+        text.setOrigin(b.position + b.size * 0.5f);
+        text.setScale({fit, fit});
+        text.setPosition(label);
+        target.draw(text, states);
+    } else {   // A paw print
+        auto dot = [&](sf::Vector2f c, sf::Vector2f radii) {
+            sf::CircleShape s(1.0f, 16);
+            s.setOrigin({1.0f, 1.0f});
+            s.setScale(radii);
+            s.setPosition(c);
+            s.setFillColor(BOWL_LETTERS);
+            target.draw(s, states);
+        };
+        dot(label + sf::Vector2f{0.0f, 1.6f}, {2.6f, 2.1f});
+        dot(label + sf::Vector2f{-3.1f, -1.2f}, {1.0f, 1.2f});
+        dot(label + sf::Vector2f{-1.1f, -2.9f}, {1.0f, 1.2f});
+        dot(label + sf::Vector2f{1.1f, -2.9f}, {1.0f, 1.2f});
+        dot(label + sf::Vector2f{3.1f, -1.2f}, {1.0f, 1.2f});
+    }
+}
+
+/**
+ *  The treat the cat fished out, on its paw on the way up to its mouth.
+ */
+void DesktopCompanion::drawHeldTreat() {
+    if (!bowlShown() || !catShown()) return;
+    const auto p = m_cat.treatPoint();
+    if (!p) return;
+    drawTreat(sf::Vector2f(Config::SIDE_PADDING, Config::TOP_PADDING) + *p * Config::SCALE_FACTOR, 0.0f, 1.0f);
 }
 
 // =============================================================================

@@ -22,7 +22,7 @@ namespace {
         IDC_SOURCE, IDC_FOLDER, IDC_BROWSE, IDC_THRESHOLD,
         IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS, IDC_HOTKEY_SOURCE,
         IDC_FOCUS, IDC_BREAK,
-        IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_HIDE_FULLSCREEN, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR, IDC_CAT_NAME,
+        IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_FOOD_BOWL, IDC_HIDE_FULLSCREEN, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR, IDC_CAT_NAME,
         IDC_SLEEP_AFTER,
         IDC_EDIT_AS_TEXT,
         IDC_HINT = 900 // Gray helper text
@@ -180,7 +180,7 @@ namespace {
                                    IDC_THRESHOLD, IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS,
                                    IDC_HOTKEY_SOURCE, IDC_FOCUS, IDC_BREAK, IDC_SLEEP_AFTER, IDC_CAT_NAME};
     constexpr int COMBO_FIELDS[] = {IDC_UNITS, IDC_SOURCE, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR};
-    constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_HIDE_FULLSCREEN};
+    constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_FOOD_BOWL, IDC_HIDE_FULLSCREEN};
 
     FormSnapshot takeSnapshot() {
         FormSnapshot snapshot;
@@ -348,7 +348,8 @@ namespace {
         addEdit(IDC_SLEEP_AFTER, LABEL_X + 212, row, 40, ES_NUMBER);
         addHint(L"min idle (0 = never)", LABEL_X + 258, row, 140);
         row += 28;
-        addCheckbox(IDC_YARN_BALL, L"Yarn ball", LABEL_X, row, 130);
+        addCheckbox(IDC_YARN_BALL, L"Yarn ball", LABEL_X, row, 70);
+        addCheckbox(IDC_FOOD_BOWL, L"Bowl", LABEL_X + 74, row, 62);
         addCheckbox(IDC_HIDE_FULLSCREEN, L"Hide in full screen", LABEL_X + 140, row, 150);
         addLabel(L"Size:", LABEL_X + 300, row, 34);
         addCombo(IDC_CAT_SIZE, LABEL_X + 336, row - 2, 96, {L"Small", L"Medium", L"Large"});
@@ -397,6 +398,7 @@ namespace {
         CheckDlgButton(g.hwnd, IDC_MEOW_SOUND, s.meowSound ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(g.hwnd, IDC_MUSIC_NOTES, s.musicNotes ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(g.hwnd, IDC_YARN_BALL, s.yarnBall ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(g.hwnd, IDC_FOOD_BOWL, s.foodBowl ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(g.hwnd, IDC_HIDE_FULLSCREEN, s.hideInFullscreen ? BST_CHECKED : BST_UNCHECKED);
         SendMessageW(item(IDC_CAT_SIZE), CB_SETCURSEL, std::clamp(s.size, 0, 2), 0);
         {
@@ -512,6 +514,7 @@ namespace {
         s.meowSound            = IsDlgButtonChecked(g.hwnd, IDC_MEOW_SOUND) == BST_CHECKED;
         s.musicNotes           = IsDlgButtonChecked(g.hwnd, IDC_MUSIC_NOTES) == BST_CHECKED;
         s.yarnBall             = IsDlgButtonChecked(g.hwnd, IDC_YARN_BALL) == BST_CHECKED;
+        s.foodBowl             = IsDlgButtonChecked(g.hwnd, IDC_FOOD_BOWL) == BST_CHECKED;
         s.hideInFullscreen     = IsDlgButtonChecked(g.hwnd, IDC_HIDE_FULLSCREEN) == BST_CHECKED;
         s.size                 = std::clamp(static_cast<int>(SendMessageW(item(IDC_CAT_SIZE), CB_GETCURSEL, 0, 0)), 0, 2);
         {

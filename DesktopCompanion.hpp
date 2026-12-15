@@ -72,6 +72,16 @@ private:
     void yarnCatInputs(float dt, CatRig::Inputs& in);  // The cat watches it, and swats it when it comes within reach
     void yarnStrike();                                 // A swipe connecting knocks it rolling away
     void drawYarn();
+    // Food bowl: on the ground by the cat's left paw, its name on the front; a click drops in a treat
+    sf::FloatRect bowlRect() const;                    // Its body, window units
+    bool clickBowl(sf::Vector2f clickPos);             // A click on it drops a treat in (true if it hit)
+    void updateBowl(float dt);                         // Treats falling in and settling
+    void bowlCatInputs(float dt, CatRig::Inputs& in);  // The cat looks over and fishes one out with a paw
+    void bowlStrike();                                 // ...the paw reaching in takes the treat
+    void drawBowl();
+    void drawTreat(sf::Vector2f pos, float angle, float scale);
+    void drawHeldTreat();                              // On the cat's paw, on the way to its mouth
+    bool bowlShown() const { return m_settings.foodBowl && m_settings.showCat; }
     // Full screen: hides the cat and clock while a game, video or presentation fills their monitor
     void updateFullscreen(float dt);
     bool catShown() const { return m_settings.showCat && !m_fsHideCat; }
@@ -277,6 +287,17 @@ private:
     unsigned                    m_boltSeed    = 0;        // Shape of its zigzag
     float                       m_sleepZTimer = 1.0f;     // Until the next one
     bool                        m_sleepZBig   = false;    // Small and big in turn
+    // Food bowl
+    struct Treat {
+        sf::Vector2f pos, vel;
+        float angle = 0.0f, spin = 0.0f, age = 0.0f;
+        float restY = 0.0f;                                // Where it comes to rest in the bowl
+        bool  settled = false;
+    };
+    std::vector<Treat>          m_treats;
+    float                       m_bowlBump   = 0.0f;      // 1 on a click, fading: the bowl jiggles
+    float                       m_eatTry     = 0.0f;      // Until the cat next goes for a treat
+
     // Yarn ball
     bool                        m_yarnPlaced  = false;    // Put down beside the cat yet
     sf::Vector2f                m_yarnPos;                // Centre, window units

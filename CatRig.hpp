@@ -134,6 +134,14 @@ public:
     // a point (canvas art px) is down by its paws and within a swipe
     bool canSwat(sf::Vector2f point) const;
     bool swat(sf::Vector2f target);
+    // Fishing a treat out of its bowl: the same low swipe at it (false if it can't
+    // right now); takeTreat() as the paw gets there (true if this was that swipe),
+    // and it brings the treat up to its mouth and eats it. While it holds it,
+    // treatPoint() is the paw's pad, rig coordinates
+    bool eat(sf::Vector2f target);
+    bool takeTreat();
+    std::optional<sf::Vector2f> treatPoint() const;
+    bool eating() const { return m_eatScoop || m_groomEat; }
     // Reaches a front paw up toward a point (however far: it only shows the way) and taps
     // at it a few times, pads out; false if it's busy with its paws
     bool reachToward(sf::Vector2f point);
@@ -326,6 +334,9 @@ private:
     float  m_groomTimer = 12.0f;       // Until it next grooms (licks a paw, wipes its face)
     float  m_groomTime  = -1.0f;       // Seconds into grooming, <0 = none
     int    m_groomSide  = 0;           // Paw it grooms with (0 left, 1 right)
+    bool   m_groomEat   = false;       // This time it's a treat on its paw: chewing, not licking
+    bool   m_eatScoop   = false;       // The swipe going is to fish out a treat
+    bool   m_hasTreat   = false;       // Holding a treat on its paw
     Spring m_groomX, m_groomY;         // That paw's offset from its resting spot, art px
     bool   groomingPaw(int side) const { return m_groomTime >= 0.0f && m_groomSide == side; }
     void   drawGroomPaw(sf::RenderTarget& target, const sf::Transform& base) const;
