@@ -34,7 +34,6 @@ namespace {
         keys.next         = settings.hotkeyNext;
         keys.previous     = settings.hotkeyPrevious;
         keys.toggleSource = settings.hotkeyToggleSource;
-        keys.laser        = settings.hotkeyLaser;
         return keys;
     }
 
@@ -121,7 +120,6 @@ DesktopCompanion::~DesktopCompanion() {
                           reinterpret_cast<LONG_PTR>(s_sfmlCatProc));
         s_catMoveOwner = nullptr;
     }
-    if (m_laserWindow) DestroyWindow(static_cast<HWND>(m_laserWindow));
     stopWeatherWorker();
     m_tray.stop();
 }
@@ -486,7 +484,6 @@ void DesktopCompanion::handleTrayCommands() {
         }
     }
     if (commands & TrayController::CmdGiveTreat) dropTreat();
-    if ((commands & TrayController::CmdLaser) && catShown()) m_laserTime = 0.6f;   // Kept up by the key's auto-repeat while held
     if (commands & TrayController::CmdToggleYarn) {
         m_settings.yarnBall = !m_settings.yarnBall;
         changed = true;
@@ -1944,7 +1941,6 @@ void DesktopCompanion::updateAnimation(float dt) {
         in.loaf        = m_pomodoroMode == PomodoroMode::Focus && m_pomodoroRunning;   // Keeps you company while you focus
         updateRoutine(in);
         updateTyping(dt);
-        updateLaser(dt);
         in.basking     = m_weatherKnown && m_weatherCondition == "Sunny" && m_isDaytime && !m_isRaining && !m_musicActive;   // Sunbathing
         in.held          = m_carrying;            // Picked up: dangles and swings
         in.carryVelocity = m_carryVel;
@@ -1979,11 +1975,6 @@ void DesktopCompanion::updateAnimation(float dt) {
             in.jitter = (std::hypot(off.x, off.y) < 900.0f)
                             ? ramp((m_cursorBuzz - 150.0f) / 350.0f) * ramp((m_cursorZigzag - 1.5f) / 2.5f)
                             : 0.0f;
-            // The laser dot: anything but a slow drift is prey, from much further off
-            if (laserOn() && std::hypot(off.x, off.y) < 1800.0f) {
-                in.cursorActive = true;
-                in.jitter = std::max(in.jitter, ramp((m_cursorBuzz - 40.0f) / 220.0f));
-            }
         }
 
         // Purrs while the mouse is over it: on the cat itself (not the space
@@ -2079,7 +2070,6 @@ void DesktopCompanion::updateAnimation(float dt) {
 
         yarnCatInputs(dt, in);
         bowlCatInputs(dt, in);
-        laserCatInputs(dt, in);
 
         m_cat.update(dt, in);
         if (m_cat.takeAte()) {   // A treat: a happy purr
@@ -3499,117 +3489,4 @@ void DesktopCompanion::updateTyping(float dt) {
                       L" minutes. Stand up and have a stretch too!");
         std::cout << "[Info] Typing break reminder" << std::endl;
     }
-}
-
-// =============================================================================
-// Laser Pointer
-// =============================================================================
-
-namespace {
-    /**
-     *  The dot's window: small, always on top, click-through, never focused;
-     * a red dot with a white-hot centre and a soft glow, drawn once.
-     */
-    HWND createLaserWindow(int& size) {
-        static bool registered = false;
-        HINSTANCE instance = GetModuleHandleW(nullptr);
-        if (!registered) {
-            WNDCLASSEXW cls{};
-            cls.cbSize        = sizeof(cls);
-            cls.lpfnWndProc   = DefWindowProcW;
-            cls.hInstance     = instance;
-            cls.lpszClassName = L"PurrlodyLaser";
-            RegisterClassExW(&cls);
-            registered = true;
-        }
-        HWND hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                                    L"PurrlodyLaser", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
-        if (!hwnd) return nullptr;
-
-        HDC probe = GetDC(nullptr);
-        const float scale = GetDeviceCaps(probe, LOGPIXELSX) / 96.0f;
-        ReleaseDC(nullptr, probe);
-        size = std::max(16, static_cast<int>(std::lround(28.0f * scale)));
-        BITMAPINFO info{};
-        info.bmiHeader.biSize        = sizeof(info.bmiHeader);
-        info.bmiHeader.biWidth       = size;
-        info.bmiHeader.biHeight      = -size;
-        info.bmiHeader.biPlanes      = 1;
-        info.bmiHeader.biBitCount    = 32;
-        info.bmiHeader.biCompression = BI_RGB;
-        void* bits = nullptr;
-        HDC screen = GetDC(nullptr);
-        HDC memory = CreateCompatibleDC(screen);
-        HBITMAP bitmap = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-        if (!bitmap) { DeleteDC(memory); ReleaseDC(nullptr, screen); DestroyWindow(hwnd); return nullptr; }
-        auto* px = static_cast<std::uint32_t*>(bits);
-        const float c = (size - 1) / 2.0f, core = 2.2f * scale, dot = 4.2f * scale, glow = 13.0f * scale;
-        for (int y = 0; y < size; ++y) {
-            for (int x = 0; x < size; ++x) {
-                const float d = std::hypot(x - c, y - c);
-                float r, g, b, a;
-                if (d <= dot) {                                   // The dot, hot white in the middle
-                    const float w = std::clamp(1.0f - (d - core) / (dot - core), 0.0f, 1.0f);
-                    r = 1.0f; g = 0.12f + 0.8f * w; b = 0.12f + 0.8f * w;
-                    a = std::clamp(dot + 0.5f - d, 0.0f, 1.0f);
-                    const float t = std::clamp((d - dot + 0.5f), 0.0f, 1.0f);   // Blends into the glow at the edge
-                    const float ga = 0.6f;
-                    r = r * (1 - t) + 1.0f * t; g = g * (1 - t) + 0.1f * t; b = b * (1 - t) + 0.1f * t;
-                    a = std::max(a, ga * t);
-                } else {                                          // Soft red glow
-                    const float u = std::clamp(1.0f - (d - dot) / (glow - dot), 0.0f, 1.0f);
-                    r = 1.0f; g = 0.1f; b = 0.1f; a = 0.6f * u * u;
-                }
-                const auto ch = [&](float v) { return static_cast<std::uint32_t>(std::lround(std::clamp(v * a, 0.0f, 1.0f) * 255.0f)); };
-                px[y * size + x] = (static_cast<std::uint32_t>(std::lround(a * 255.0f)) << 24) | (ch(r) << 16) | (ch(g) << 8) | ch(b);
-            }
-        }
-        HGDIOBJ old = SelectObject(memory, bitmap);
-        SIZE sz{size, size};
-        POINT from{0, 0}, at{-1000, -1000};
-        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-        UpdateLayeredWindow(hwnd, screen, &at, &sz, memory, &from, 0, &blend, ULW_ALPHA);
-        SelectObject(memory, old);
-        DeleteObject(bitmap);
-        DeleteDC(memory);
-        ReleaseDC(nullptr, screen);
-        return hwnd;
-    }
-}
-
-/**
- *  While the laser key is held (its auto-repeat keeps renewing m_laserTime),
- * the dot sits on the mouse pointer; let go and it vanishes.
- */
-void DesktopCompanion::updateLaser(float dt) {
-    m_laserTime = std::max(0.0f, m_laserTime - dt);
-    m_laserSwat = std::max(0.0f, m_laserSwat - dt);
-    const bool on = laserOn() && catShown();
-    if (on && !m_laserWindow) m_laserWindow = createLaserWindow(m_laserSize);
-    HWND hwnd = static_cast<HWND>(m_laserWindow);
-    if (!hwnd) return;
-    if (on) {
-        POINT cursor;
-        GetCursorPos(&cursor);
-        SetWindowPos(hwnd, HWND_TOPMOST, cursor.x - m_laserSize / 2, cursor.y - m_laserSize / 2, 0, 0,
-                     SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        m_mouseMovedTimer = std::max(m_mouseMovedTimer, 0.3f);   // (Keeps the frames coming)
-    } else if (m_laserShown) {
-        ShowWindow(hwnd, SW_HIDE);
-    }
-    m_laserShown = on;
-}
-
-/**
- *  The dot within reach: a swipe at it, low along the ground or up in the air.
- * (Stalking, the wiggle and the pounce come from the dot being prey: see jitter.)
- */
-void DesktopCompanion::laserCatInputs(float dt, CatRig::Inputs& in) {
-    (void)dt;
-    if (!laserOn() || in.held || !in.lookAt || m_laserSwat > 0.0f || in.purring) return;
-    const sf::Vector2f dot = *in.lookAt;
-    bool swiped = false;
-    if (m_cat.canSwat(dot))       swiped = m_cat.swat(dot);
-    else if (m_cat.canReach(dot)) swiped = m_cat.bat(dot);
-    m_laserSwat = swiped ? std::uniform_real_distribution<float>(0.5f, 1.1f)(m_rng) : 0.15f;
 }
