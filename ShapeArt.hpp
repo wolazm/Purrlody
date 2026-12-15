@@ -21,6 +21,12 @@ namespace ShapeArt {
     // (the cat sets it to its coat's while it draws itself, then puts it back)
     inline sf::Color edgeColor = OUTLINE;
 
+    // The colour opposite c on the colour wheel (hue turned half way round), at the
+    // given lightness (0 black .. 1 white) and kept vivid, so it stands out on c
+    sf::Color opposite(sf::Color c, float lightness);
+    // How light a colour looks, 0..1
+    float luminance(sf::Color c);
+
     // Filled ellipse with an even outline (outline 0 = fill only)
     void drawEllipse(sf::RenderTarget& rt, sf::Vector2f center, sf::Vector2f radii,
                      sf::Color fill, float outline = LINE);

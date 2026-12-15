@@ -6,6 +6,7 @@
 #include "ShapeArt.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace ShapeArt {
 namespace {
@@ -235,4 +236,39 @@ bool drawClockSign(sf::Texture& out, sf::FloatRect& textArea, sf::Color earLeft,
         drawEllipse(rt, {260, 262}, {16, 10}, PINK, 4.0f);
     });
 }
+
+float luminance(sf::Color c) {
+    return (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b) / 255.0f;
+}
+
+sf::Color opposite(sf::Color c, float lightness) {
+    // To hue / saturation (HSL), turn the hue half way round, back to RGB
+    const float r = c.r / 255.0f, g = c.g / 255.0f, b = c.b / 255.0f;
+    const float hi = std::max({r, g, b}), lo = std::min({r, g, b}), span = hi - lo;
+    float hue = 0.0f;
+    if (span > 1e-4f) {
+        if (hi == r)      hue = std::fmod((g - b) / span, 6.0f);
+        else if (hi == g) hue = (b - r) / span + 2.0f;
+        else              hue = (r - g) / span + 4.0f;
+        hue *= 60.0f;
+    }
+    hue = std::fmod(hue + 180.0f + 360.0f, 360.0f);
+    const float l = std::clamp(lightness, 0.0f, 1.0f);
+    const float sat = 1.0f;
+    const float chroma = (1.0f - std::abs(2.0f * l - 1.0f)) * sat;
+    const float x = chroma * (1.0f - std::abs(std::fmod(hue / 60.0f, 2.0f) - 1.0f));
+    float r1 = 0, g1 = 0, b1 = 0;
+    switch (static_cast<int>(hue / 60.0f) % 6) {
+        case 0: r1 = chroma; g1 = x; break;
+        case 1: r1 = x; g1 = chroma; break;
+        case 2: g1 = chroma; b1 = x; break;
+        case 3: g1 = x; b1 = chroma; break;
+        case 4: r1 = x; b1 = chroma; break;
+        default: r1 = chroma; b1 = x; break;
+    }
+    const float m = l - chroma / 2.0f;
+    auto byte = [m](float v) { return static_cast<std::uint8_t>(std::lround(std::clamp(v + m, 0.0f, 1.0f) * 255.0f)); };
+    return {byte(r1), byte(g1), byte(b1)};
+}
+
 }

@@ -207,6 +207,7 @@ CatRig::Coat CatRig::coatNamed(const std::string& name) {
 
 void CatRig::setCollar(std::optional<sf::Color> color) {
     m_collar = color;
+    if (m_tagText && m_collar) m_tagText->setFillColor(ShapeArt::opposite(*m_collar, 0.24f));   // Stands out on the gold
     if (!m_builtIn) return;
     buildBuiltInCat();
     refreshMasks();
@@ -2303,7 +2304,7 @@ void CatRig::setName(const sf::Font* font, const std::string& name) {
         constexpr unsigned SIZE = 64;
         m_tagText.emplace(*font, sf::String(ch), SIZE);
         m_tagText->setStyle(sf::Text::Bold);
-        m_tagText->setFillColor({150, 98, 34});
+        m_tagText->setFillColor(m_collar ? ShapeArt::opposite(*m_collar, 0.24f) : sf::Color{150, 98, 34});   // The collar's opposite colour
         const sf::FloatRect box = m_tagText->getLocalBounds();
         const float fit = (TAG_RADIUS * 1.15f) / std::max(box.size.x, box.size.y);
         m_tagText->setOrigin(box.position + box.size / 2.0f);

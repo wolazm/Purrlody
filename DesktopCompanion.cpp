@@ -3154,7 +3154,6 @@ namespace {
     const sf::Color BOWL_PLAIN{104, 164, 224};   // With no collar to match
     const sf::Color TREAT_FILL{214, 142, 74};
     const sf::Color TREAT_DARK{168, 100, 48};
-    const sf::Color BOWL_LETTERS{255, 247, 232};
 
     sf::Color mix(sf::Color a, sf::Color b, float t) {
         auto m = [t](std::uint8_t x, std::uint8_t y) { return static_cast<std::uint8_t>(x + (y - x) * t); };
@@ -3298,6 +3297,7 @@ void DesktopCompanion::drawBowl() {
     const sf::Color base   = collarColor(m_settings.collar).value_or(BOWL_PLAIN);
     const sf::Color light  = mix(base, sf::Color::White, 0.35f);
     const sf::Color inside = mix(base, ShapeArt::OUTLINE, 0.55f);
+    const sf::Color letters = ShapeArt::opposite(base, ShapeArt::luminance(base) > 0.55f ? 0.3f : 0.8f);   // The opposite colour, to stand out
 
     // A jiggle when clicked: squashes down and springs back
     const float squash = 0.08f * m_bowlBump * std::sin(m_bowlBump * 22.0f);
@@ -3326,9 +3326,9 @@ void DesktopCompanion::drawBowl() {
     const sf::Vector2f label{cx, rimY + BOWL_RIM + (bottom - rimY - BOWL_RIM) * 0.5f - 1.0f};
     const bool named = m_hasFont && !m_settings.name.empty();
     if (!named) {
-        mesh.ellipse(label + sf::Vector2f{0.0f, 1.6f}, {2.6f, 2.1f}, BOWL_LETTERS, 16);
+        mesh.ellipse(label + sf::Vector2f{0.0f, 1.6f}, {2.6f, 2.1f}, letters, 16);
         for (const sf::Vector2f toe : {sf::Vector2f{-3.1f, -1.2f}, sf::Vector2f{-1.1f, -2.9f}, sf::Vector2f{1.1f, -2.9f}, sf::Vector2f{3.1f, -1.2f}})
-            mesh.ellipse(label + toe, {1.0f, 1.2f}, BOWL_LETTERS, 12);
+            mesh.ellipse(label + toe, {1.0f, 1.2f}, letters, 12);
     }
     mesh.draw(*m_target);
     if (named) {
@@ -3336,12 +3336,12 @@ void DesktopCompanion::drawBowl() {
             m_bowlTextName = m_settings.name;
             m_bowlText.emplace(m_font, sf::String::fromUtf8(m_settings.name.begin(), m_settings.name.end()), 64);
             m_bowlText->setStyle(sf::Text::Bold);
-            m_bowlText->setFillColor(BOWL_LETTERS);
             const sf::FloatRect b = m_bowlText->getLocalBounds();
             const float fit = std::min(2.0f * BOWL_HALF_BOT * 0.8f / b.size.x, 9.0f / b.size.y);
             m_bowlText->setOrigin(b.position + b.size * 0.5f);
             m_bowlText->setScale({fit, fit});
         }
+        m_bowlText->setFillColor(letters);
         m_bowlText->setPosition(label);
         m_target->draw(*m_bowlText, sf::RenderStates(tf));
     }
