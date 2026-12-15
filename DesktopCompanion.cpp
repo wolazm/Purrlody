@@ -218,6 +218,7 @@ bool DesktopCompanion::initialize() {
 
         m_clockTextArea    = sf::FloatRect(signTextArea.position * clockScale, signTextArea.size * clockScale);
         m_clockLogicalSize = {Config::CLOCK_STANDALONE_WIDTH, clockHeight};
+        m_settings.clockPosition.reset();   // Each launch starts with the clock centred above the cat
         m_clockScale = getDpiForPoint(m_settings.clockPosition.value_or(
                            primaryWork.position + primaryWork.size - sf::Vector2i{1, 1})) / 96.0f * m_settings.sizeScale(); // Default: above the cat
 

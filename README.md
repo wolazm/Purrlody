@@ -226,7 +226,7 @@ The cat reacts to **any** audio playing on your PC, whichever source is selected
 
 ## Controls & Interaction Guide
 
-* **Left Click + Drag**: Drag the cat or the clock window anywhere across your screens. The clock follows the cat as you drag it, keeping the same distance; drag the clock by itself to change that distance. Positions are remembered.
+* **Left Click + Drag**: Drag the cat or the clock window anywhere across your screens. The clock follows the cat as you drag it, keeping the same distance; drag the clock by itself to change that distance. The cat's position is remembered; the clock starts centred above the cat each time the app launches.
 * **Click the Cat**: It squishes, meows, and blooms flower particles.
 * **Hover Over the Cat**: Shows a small media control bar over its head (Previous, Play/Pause, Next).
 * **Double-Click the Clock's Chalkboard**: Toggle Pomodoro Timer modes (a single click or a drag only moves the clock):
@@ -286,7 +286,7 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 | `[pomodoro]` | `focus_minutes`, `break_minutes` | `25`, `5` | Timer lengths |
 | `[windows]` | `show_cat`, `show_clock` | `true` | Window visibility (also set from the tray) |
 | `[windows]` | `always_on_top` | `true` | Keep the cat and clock above other windows (also set from the tray and the settings window) |
-| | `cat_position`, `clock_position` | *(empty)* | `x, y`; saved automatically when you drag. Empty = default spot (the cat at the bottom-right corner, the clock just above the cat). A position on a disconnected monitor falls back to the default. |
+| | `cat_position`, `clock_position` | *(empty)* | `x, y`; saved automatically when you drag. Empty = default spot (the cat at the bottom-right corner, the clock just above the cat). The clock always starts centred above the cat at launch; `clock_position` only applies while the app is running. A position on a disconnected monitor falls back to the default. |
 
 ### Weather API Key
 
