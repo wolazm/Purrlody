@@ -27,8 +27,13 @@ namespace {
     // arcs down round its hip and lies along the ground across its paws
     constexpr float TAIL_CURL[] = {82.0f, 52.0f, 38.0f, 30.0f, 22.0f, 14.0f, 8.0f, 4.0f, 0.0f, -2.0f, 4.0f, 8.0f};
     constexpr float TAIL_CURL_RAISE = 55.0f;   // Its base rises behind the body, so the tail has room to wrap down round
-    constexpr int   TAIL_FRONT_STRIPES = 2;    // Curled, drawn again over the hip: no stripe on the sharp bend at its base
-    constexpr float TAIL_FRONT_CURL = 0.75f;   // ...from this far into the curl, sliding out tip first
+    constexpr float TAIL_CURL_OUT   = 20.0f;   // ...and moves out to the side, so it comes round the outside of the hip
+    // Curled, the tail is drawn again in front of the body and paws from this joint out (where it
+    // has come round the outside of the hip, so the join lies over the tail itself), from this
+    // far into the curl, sliding out tip first; no stripe on the sharp bend near its base
+    constexpr float TAIL_FRONT_FROM    = 3.0f;
+    constexpr float TAIL_FRONT_CURL    = 0.75f;
+    constexpr int   TAIL_FRONT_STRIPES = 2;
     // Dangling, picked up: how far it lifts in its window (art px), how much lower
     // its paws hang, its tail drooping in a lazy J (extra bend per joint), and
     // the most it swings (degrees)
@@ -1303,6 +1308,7 @@ void CatRig::update(float dt, const Inputs& in) {
         }
         pose.scale = (lift < 0.0f) ? sf::Vector2f{1.0f - 0.03f * lift, 1.0f + 0.05f * lift} : sf::Vector2f{1.0f, 1.0f};   // Pressing down squishes it
         pose.scale.y *= 1.0f - 0.22f * curled;   // Curled up: tucked in under the chest
+        pose.offset.y -= 4.0f * curled;          // ...drawn up off the ground, behind the tail
         if (e == m_groomSide) {
             // Grooming paw: up to just under the mouth to be licked, then wiping
             // from behind the ear down over the cheek; spots on the head, so the
@@ -1419,7 +1425,7 @@ void CatRig::update(float dt, const Inputs& in) {
         carried = 0.0f;
     }
     if (m_builtIn) {
-        m_pose[Tail].offset = {0.0f, -TAIL_CURL_RAISE * m_curl};   // (Hidden behind the body)
+        m_pose[Tail].offset = {TAIL_CURL_OUT * m_curl, -TAIL_CURL_RAISE * m_curl};   // (Hidden behind the body)
         // Sweeping round toward you, it looks shorter (and so clears the ground)
         const float foreshorten = 1.0f - 0.3f * std::sin(PI * m_curl);
         for (Part part : TAIL_PARTS) m_pose[part].scale = {1.0f, foreshorten};
@@ -1941,18 +1947,20 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         // The built-in tail is drawn as one continuous tube along its joints,
         // so it has no seams or corners where the pieces meet
         if (part == Umbrella && m_builtIn) { drawBuiltInLeaf(target, base); continue; }
-        // Curled up: wrapped round over the hip and in front of its paws, drawn again on top of
-        // them (under the head, which hides where that part of the tail starts). As it settles,
-        // that part slides out from the tip back to the base, coming round from behind
+        // Curled up: round the outside of the hip and over the front of its paws, so that part is
+        // drawn again on top of them (under the head). As it settles, it slides out tip first
         if (part == Head && m_builtIn && m_curl > TAIL_FRONT_CURL) {
             const float out = smoothstep((m_curl - TAIL_FRONT_CURL) / (1.0f - TAIL_FRONT_CURL));
-            drawBuiltInTail(target, base, (TAIL_SEGMENTS - 1) * (1.0f - out), TAIL_FRONT_STRIPES);
+            drawBuiltInTail(target, base, TAIL_FRONT_FROM + (TAIL_SEGMENTS - 1 - TAIL_FRONT_FROM) * (1.0f - out), TAIL_FRONT_STRIPES);
         }
         if (part == Body && m_builtIn) drawBatLeg(target, base);   // A swiping foreleg comes out from behind the body
         if ((part == PawLeft || part == PawRight) && m_builtIn && (part == PawLeft ? 0 : 1) == m_groomSide
             && std::hypot(m_groomX.value, m_groomY.value) > 1.0f) continue;   // Grooming: drawn last, over the face
         if (layered && m_builtIn) {
-            if (!outlinesDrawn) { drawBuiltInTail(target, base); outlinesDrawn = detailsDrawn = true; }
+            if (!outlinesDrawn) {   // (Curled, the stripe nearest the base would pinch on its sharp bend)
+                drawBuiltInTail(target, base, 0.0f, m_curl > 0.5f ? TAIL_FRONT_STRIPES : 0);
+                outlinesDrawn = detailsDrawn = true;
+            }
             continue;
         }
         if (layered && !outlinesDrawn) { drawLayers(&PartDef::outlineLayer); outlinesDrawn = true; }
