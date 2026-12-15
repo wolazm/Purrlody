@@ -1,19 +1,16 @@
 # Publishing Purrlody
 
-Checklist for putting Purrlody on Steam (or itch.io). The build side is ready; the items marked
-**You** need your accounts or decisions.
+Checklist for putting Purrlody on Steam (or itch.io). Purrlody is released **for free**. The build
+side is ready; the items marked **You** need your accounts.
 
 ## 1. Before any store
 
 - [ ] **You:** fill in `CREDITS.md` for the six sounds in `assets/sounds/`: title, author, source URL and
-      license. CC BY sounds must name their author. If Purrlody will be **sold**, every sound's license
-      must allow commercial use (CC0 and CC BY do; CC BY-NC does not). Replace any sound you can't trace.
-- [ ] **You:** decide free or paid.
-  - **Paid** (or with paid add-ons): the weather uses Open-Meteo's free API, which is for
-    non-commercial use only. Buy an [Open-Meteo API plan](https://open-meteo.com/en/pricing) and add its
-    key (`&apikey=...` on `customer-api.open-meteo.com`), or turn the weather off for the paid version.
-  - **Free:** no change needed. Keep the "Weather data by Open-Meteo.com" credit (it's in the app's
-    `README.txt`, `CREDITS.txt` and `THIRD_PARTY_NOTICES.txt`).
+      license. CC BY sounds must name their author. Replace any sound you can't trace.
+- [x] Free release: the weather uses Open-Meteo's free, non-commercial API, which fits. Keep the
+      "Weather data by Open-Meteo.com" credit (it's in the app's `README.txt`, `CREDITS.txt` and
+      `THIRD_PARTY_NOTICES.txt`). If a paid version or paid add-ons ever come, that needs an
+      [Open-Meteo API plan](https://open-meteo.com/en/pricing), and sounds that allow commercial use.
 - [ ] Build the release: `packaging/build_release.sh 1.0.0` (Git Bash). Output: `dist/Purrlody/` and
       `dist/Purrlody-1.0.0-win64.zip`.
 - [ ] Try the zip on a clean PC or a fresh Windows user account: unzip, run, check the tray menu,
@@ -27,8 +24,9 @@ Steam accepts desktop companions/utilities like this as a normal app ("Software"
 "Desktop pet"-style tags). There is no Steamworks SDK in Purrlody, and none is required.
 
 **You (Steamworks account):**
-- [ ] Join Steamworks (https://partner.steamgames.com/) and pay the Steam Direct fee (US$100 per app,
-      recouped after US$1,000 in sales). Complete the identity, tax and bank forms.
+- [ ] Join Steamworks (https://partner.steamgames.com/) and pay the Steam Direct fee (US$100 per app).
+      For a free app it isn't paid back (that needs US$1,000 in sales). Complete the identity and tax
+      forms that onboarding asks for.
 - [ ] Note: Valve requires about 30 days between paying the fee and releasing, and reviews both the
       store page and the build (allow a few business days for each).
 - [ ] Create the app. Note its **App ID** and the Windows **depot ID**.
@@ -50,7 +48,8 @@ Steam accepts desktop companions/utilities like this as a normal app ("Software"
   - At least 5 screenshots at 1920x1080 (the cat grooving, in rain, snow, asleep, the Pomodoro clock)
   - Client icon: `packaging/purrlody.ico`; community icon 184x184 JPG (from `packaging/purrlody-256.png`)
   - A short trailer is strongly recommended
-- [ ] Price, release date, and "Coming Soon" page (needed at least 2 weeks before release).
+- [ ] Price: **Free** (Steamworks > Pricing: mark the app free to play / free). Release date, and a
+      "Coming Soon" page (needed at least 2 weeks before release).
 
 Notes:
 - Steam counts the time Purrlody runs as play time, and shows it as "in-app" to friends.
@@ -62,7 +61,7 @@ Notes:
 - [ ] **You:** create the project page on https://itch.io/ (Kind: Downloadable; Platform: Windows).
 - [ ] Upload `dist/Purrlody-1.0.0-win64.zip`, or push with butler:
       `butler push dist/Purrlody <you>/purrlody:windows --userversion 1.0.0`
-- [ ] Price: free, pay-what-you-want, or paid (paid = see the Open-Meteo note above).
+- [ ] Price: free ("No payments", or "Donate" for optional tips; tips stay fine as long as the app is free).
 
 ## 4. GitHub (source)
 

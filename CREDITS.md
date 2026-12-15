@@ -7,8 +7,7 @@ Purrlody by Sang Pham. The cat, the clock sign and all other art are drawn in co
 `assets/sounds/meow1.mp3` ... `meow5.mp3` and `purr.mp3` come from a free sound library.
 
 > **TODO before publishing:** for each file, fill in the title, author, source URL and license
-> (e.g. "CC0" or "CC BY 4.0"). CC BY sounds must credit their author here; check that the
-> license allows commercial use if Purrlody is sold.
+> (e.g. "CC0" or "CC BY 4.0"). CC BY sounds must credit their author here.
 
 | File | Title | Author | Source | License |
 |---|---|---|---|---|

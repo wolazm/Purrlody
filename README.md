@@ -299,7 +299,7 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 
 Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0): free, with no API key or sign-up. The city is looked up once, then the current weather every `update_minutes`. If a request fails (no network yet just after Windows starts, say), it tries again after 1, 2, 4... minutes. Until the first reading arrives, the marquee shows no weather.
 
-> Open-Meteo's free API is for **non-commercial** use. If Purrlody is ever sold, it needs an [Open-Meteo API subscription](https://open-meteo.com/en/pricing) (see `PUBLISHING.md`).
+> Purrlody is free, which fits Open-Meteo's free non-commercial API. A paid version would need an [Open-Meteo API subscription](https://open-meteo.com/en/pricing) (see `PUBLISHING.md`).
 
 ### Build-time Constants (`Config.hpp`)
 
