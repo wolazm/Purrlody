@@ -77,8 +77,6 @@ public:
     // A collar (built-in cat), with a little bell hanging at the front that swings as
     // it moves; nullopt = no collar
     void setCollar(std::optional<sf::Color> color);
-    // How hard the bell just jingled, 0..1, once (0 = it didn't)
-    float takeJingle() { const float j = m_jingle; m_jingle = 0.0f; return j; }
 
     void update(float dt, const Inputs& in);
     void draw(sf::RenderTarget& target, sf::RenderStates states) const;
@@ -297,12 +295,10 @@ private:
     sf::Vector2f m_hangPivot;          // Where it hangs from while carried, rig coordinates
     Spring m_swing;                    // Degrees it swings from there, trailing behind the way it is carried
     // The collar's bell: a little pendulum (degrees from hanging straight down) pushed
-    // about by how its collar moves; a hard enough swing or jolt jingles it
+    // about by how its collar moves
     Spring       m_bell;
     sf::Vector2f m_bellPrevPos, m_bellPrevVel;
     int          m_bellFrames   = 0;      // Frames of history (none yet: no jolt from a standing start)
-    float        m_jingle       = 0.0f;   // Pending jingle, 0..1
-    float        m_jingleRest   = 0.0f;   // Seconds before it can jingle again
     sf::Vector2f m_microFlick;         // Tiny gaze offset while holding a look, art px
     float m_microTimer    = 0.5f;      // Until the next tiny flick
 

@@ -12,7 +12,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <iterator>
 #include <random>
 #include <vector>
 
@@ -141,43 +140,6 @@ bool make(sf::SoundBuffer& out) {
     for (size_t i = 0; i < wave.size(); ++i)
         pcm[i] = static_cast<std::int16_t>(0.75f * std::tanh(2.6f * wave[i] / peak) / std::tanh(2.6f) * 32767.0f);   // Soft-clip the odd spike, so it sounds fuller
 
-    return out.loadFromSamples(pcm.data(), pcm.size(), 1, RATE, {sf::SoundChannel::Mono});
-}
-
-bool makeBell(sf::SoundBuffer& out) {
-    constexpr unsigned RATE = 44100;
-    constexpr float PI2 = 6.2831853f;
-    std::vector<float> wave(static_cast<size_t>(RATE * 0.45f), 0.0f);
-    // The ball rattles against the shell: a few strikes in quick succession,
-    // each softer than a full ring
-    struct Strike { float at, gain; };
-    const Strike strikes[] = {{0.000f, 1.00f}, {0.034f, 0.55f}, {0.071f, 0.72f}, {0.118f, 0.38f}, {0.170f, 0.22f}};
-    // A small bell's partials: bright, a little inharmonic, quick to die away
-    struct Partial { float freq, gain, decay; };
-    const Partial partials[] = {{2960.0f, 1.00f, 0.17f}, {4410.0f, 0.62f, 0.11f}, {6230.0f, 0.40f, 0.08f}, {8390.0f, 0.22f, 0.05f}};
-    std::uint32_t noise = 12345;
-    for (size_t s = 0; s < std::size(strikes); ++s) {
-        const size_t start = static_cast<size_t>(strikes[s].at * RATE);
-        const float detune = 1.0f + 0.004f * static_cast<float>(s % 3);   // Each strike lands a touch differently
-        for (size_t i = start; i < wave.size(); ++i) {
-            const float t = static_cast<float>(i - start) / RATE;
-            float v = 0.0f;
-            for (const Partial& p : partials) v += p.gain * std::exp(-t / p.decay) * std::sin(PI2 * p.freq * detune * t);
-            if (t < 0.002f) {                                               // The tick of the hit
-                noise = noise * 1664525u + 1013904223u;
-                v += 0.5f * (static_cast<float>(noise >> 8) / 8388608.0f - 1.0f) * (1.0f - t / 0.002f);
-            }
-            wave[i] += strikes[s].gain * v;
-        }
-    }
-    float peak = 0.0f;
-    for (float v : wave) peak = std::max(peak, std::abs(v));
-    if (peak <= 0.0f) return false;
-    std::vector<std::int16_t> pcm(wave.size());
-    for (size_t i = 0; i < wave.size(); ++i) {
-        const float fadeOut = std::min(1.0f, static_cast<float>(wave.size() - i) / (0.02f * RATE));   // No click at the end
-        pcm[i] = static_cast<std::int16_t>(0.8f * wave[i] / peak * fadeOut * 32767.0f);
-    }
     return out.loadFromSamples(pcm.data(), pcm.size(), 1, RATE, {sf::SoundChannel::Mono});
 }
 

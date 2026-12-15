@@ -22,7 +22,7 @@ namespace {
         IDC_SOURCE, IDC_FOLDER, IDC_BROWSE, IDC_THRESHOLD,
         IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS, IDC_HOTKEY_SOURCE,
         IDC_FOCUS, IDC_BREAK,
-        IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_HIDE_FULLSCREEN, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR, IDC_BELL_SOUND,
+        IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_HIDE_FULLSCREEN, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR,
         IDC_SLEEP_AFTER,
         IDC_EDIT_AS_TEXT,
         IDC_HINT = 900 // Gray helper text
@@ -180,7 +180,7 @@ namespace {
                                    IDC_THRESHOLD, IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS,
                                    IDC_HOTKEY_SOURCE, IDC_FOCUS, IDC_BREAK, IDC_SLEEP_AFTER};
     constexpr int COMBO_FIELDS[] = {IDC_UNITS, IDC_SOURCE, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR};
-    constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_HIDE_FULLSCREEN, IDC_BELL_SOUND};
+    constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_HIDE_FULLSCREEN};
 
     FormSnapshot takeSnapshot() {
         FormSnapshot snapshot;
@@ -357,7 +357,6 @@ namespace {
         addCombo(IDC_COAT, LABEL_X + 44, row - 2, 110, {L"Tabby", L"Black", L"Calico", L"Tuxedo", L"Torbie"});
         addLabel(L"Collar:", LABEL_X + 170, row, 46);
         addCombo(IDC_COLLAR, LABEL_X + 218, row - 2, 90, {L"None", L"Red", L"Blue", L"Green", L"Pink", L"Purple", L"Yellow"});
-        addCheckbox(IDC_BELL_SOUND, L"Bell sound", LABEL_X + 320, row, 110);
         y += GROUP_TOP + 5 * 28 + 6 + 12;
 
         // Buttons ----------------------------------------------------------
@@ -409,7 +408,6 @@ namespace {
             for (int i = 0; i < 7; ++i) if (s.collar == COLLARS[i]) collar = i;
             SendMessageW(item(IDC_COLLAR), CB_SETCURSEL, collar, 0);
         }
-        CheckDlgButton(g.hwnd, IDC_BELL_SOUND, s.bellSound ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(g.hwnd, IDC_START_WITH_WINDOWS,
                        TrayController::isStartWithWindowsEnabled() ? BST_CHECKED : BST_UNCHECKED);
     }
@@ -520,7 +518,6 @@ namespace {
             static const char* COLLARS[] = {"none", "red", "blue", "green", "pink", "purple", "yellow"};
             s.collar = COLLARS[std::clamp(static_cast<int>(SendMessageW(item(IDC_COLLAR), CB_GETCURSEL, 0, 0)), 0, 6)];
         }
-        s.bellSound = IsDlgButtonChecked(g.hwnd, IDC_BELL_SOUND) == BST_CHECKED;
         s.sleepAfterMinutes    = sleepAfter;
 
         if (!s.save(g.settingsPath)) {

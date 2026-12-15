@@ -2193,8 +2193,8 @@ void CatRig::dripStartle() {
 /**
  *  The bell hangs from the front of the collar like a little pendulum. Where
  * the collar goes (breathing, a squash from a pet, a swipe, a pounce, the
- * swing as it's carried) pushes it about: sideways jerks swing it, and any
- * sharp jolt or hard swing rings it (a jingle, for the app to play).
+ * swing as it's carried) pushes it about: sideways jerks swing it, and a bump
+ * up or down sets it wobbling; then it swings back and settles.
  */
 void CatRig::updateBell(float dt) {
     if (!m_builtIn || !m_collar || dt <= 0.0f) { m_bellFrames = 0; return; }
@@ -2218,17 +2218,6 @@ void CatRig::updateBell(float dt) {
     m_bell.update(0.0f, 90.0f, 3.2f, dt);
     m_bell.value = std::clamp(m_bell.value, -70.0f, 70.0f);
 
-    // Jingles on a jolt or a hard swing (not every breath: there's a threshold,
-    // and a moment's rest between rings)
-    m_jingleRest = std::max(0.0f, m_jingleRest - dt);
-    const float jolt  = std::hypot(acc.x, acc.y);
-    const float swing = std::abs(m_bell.velocity);
-    // (A pet, a pounce or a landing rings it; the music's bob, about 10k, doesn't)
-    const float ring  = std::max((jolt - 14000.0f) / 40000.0f, (swing - 320.0f) / 500.0f);
-    if (ring > 0.0f && m_jingleRest <= 0.0f && m_sleepAmount < 0.9f) {
-        m_jingle     = std::max(m_jingle, std::clamp(0.25f + ring, 0.25f, 1.0f));
-        m_jingleRest = 0.3f;
-    }
 }
 
 /**

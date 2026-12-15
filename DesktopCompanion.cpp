@@ -295,9 +295,6 @@ bool DesktopCompanion::initialize() {
         }
         if (!m_meowBuffers.empty()) m_meow.emplace(m_meowBuffers.front());
     }
-    if (PurrSound::makeBell(m_bellBuffer)) {
-        for (auto& bell : m_bellSounds) bell.emplace(m_bellBuffer);
-    }
 
     // -------------------------------------------------------------------------
     // 4. Tray Icon, Hotkeys & Background Workers
@@ -714,20 +711,6 @@ std::optional<sf::Color> DesktopCompanion::collarColor(const std::string& name) 
     if (name == "purple") return sf::Color(140, 88, 200);
     if (name == "yellow") return sf::Color(244, 196, 48);
     return std::nullopt;   // "none"
-}
-
-/**
- *  The collar bell rings: louder for a harder jingle, a touch higher or lower
- * each time, at the cat's sound volume (meow volume), unless it's switched off.
- */
-void DesktopCompanion::jingle(float strength) {
-    if (!m_settings.bellSound || m_settings.collar == "none" || m_settings.meowVolume <= 0 || !m_settings.showCat || m_fsHideCat) return;
-    auto& bell = m_bellSounds[m_bellNext];
-    m_bellNext = (m_bellNext + 1) % static_cast<int>(m_bellSounds.size());
-    if (!bell) return;
-    bell->setPitch(std::uniform_real_distribution<float>(0.94f, 1.08f)(m_rng));
-    bell->setVolume(static_cast<float>(m_settings.meowVolume) * (0.25f + 0.4f * std::clamp(strength, 0.0f, 1.0f)));
-    bell->play();
 }
 
 sf::Color DesktopCompanion::clockEar(bool left) const {
@@ -2075,7 +2058,6 @@ void DesktopCompanion::updateAnimation(float dt) {
 
         m_cat.update(dt, in);
         yarnStrike();
-        if (const float ring = m_cat.takeJingle(); ring > 0.0f) jingle(ring);
 
         if (const auto strike = m_cat.batStrike()) {
             auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
