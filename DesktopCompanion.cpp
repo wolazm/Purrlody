@@ -2691,6 +2691,9 @@ void DesktopCompanion::processEvents() {
                 case sf::Keyboard::Scan::M:
                     toggleMusicSource();
                     break;
+                case sf::Keyboard::Scan::Z:   // Nap now (or wake up); Ctrl+Alt+Z works from any app
+                    if (!keyPressed->control && !keyPressed->alt && m_settings.showCat) m_napping = !m_napping;
+                    break;
 
                 // Debug key 'R': toggle manual rain simulation
                 case sf::Keyboard::Scan::R:
