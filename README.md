@@ -272,7 +272,7 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 | | `music_notes` | `true` | Notes float up to the beat while music plays (also set from the tray and the settings window) |
 | | `yarn_ball` | `true` | A ball of yarn beside the cat to toss about (also set from the tray and the settings window) |
 | | `food_bowl` | `true` | A food bowl with the cat's name on it: click it to drop in a treat |
-| | `typing_break_minutes` | `50` | After this long typing with no 5-minute break, the cat asks you to take one (0 = never) |
+| | `typing_break_minutes` | `50` | After this long typing with no 5-minute break, the cat asks you to take one (0 = never) (also in the settings window) |
 | | `hide_in_fullscreen` | `true` | Hide the cat and clock while a game, video or presentation is full screen on their monitor |
 | | `size` | `medium` | How big the cat and clock are: `small` (75%), `medium` or `large` (150%), on top of Windows' display scale (also set from the tray and the settings window) |
 | | `coat` | `tabby` | The built-in cat's colours: `tabby` (orange, striped), `black`, `calico` (white with orange and black patches) `tuxedo` (black with a white chest, muzzle and paws) or `torbie` (brown tabby with ginger patches, white bib and socks, green eyes); also set from the settings window |
@@ -281,7 +281,7 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 | | `sleep_after_minutes` | `5` | Minutes with no keyboard or mouse input before it naps; 0 = never (also set in the settings window) |
 | | `purr_volume`, `meow_volume` | `60`, `70` | Loudness, 0-100 (0 = silent) |
 | `[hotkeys]` | `play_pause`, `next`, `previous`, `toggle_source` | `P`, `N`, `B`, `M` | `Ctrl+Alt+<letter or digit>`, or `none` |
-| | `laser` | `L` | Hold `Ctrl+Alt+L` for the laser pointer, or `none` |
+| | `laser` | `L` | Hold `Ctrl+Alt+L` for the laser pointer, or `none` (also in the settings window) |
 | `[pomodoro]` | `focus_minutes`, `break_minutes` | `25`, `5` | Timer lengths |
 | `[windows]` | `show_cat`, `show_clock` | `true` | Window visibility (also set from the tray) |
 | `[windows]` | `always_on_top` | `true` | Keep the cat and clock above other windows (also set from the tray and the settings window) |
