@@ -1982,9 +1982,9 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
     if (m_hatTexture && drawable(Head)) {   // A hat (or flower crown) on its head
         states.transform = base * worldTransform(Head);
         if (m_hat == Accessory::SantaHat || m_hat == Accessory::WitchHat) {
-            // Small, perched a little to one side at a jaunty angle
+            // Small, sitting straight up between the ears
             const sf::Vector2f brim{145.0f, 40.0f};
-            states.transform.translate(brim + sf::Vector2f{14.0f, 6.0f}).rotate(sf::degrees(12.0f)).scale({0.74f, 0.74f}).translate(-brim);
+            states.transform.translate(brim + sf::Vector2f{0.0f, 4.0f}).scale({0.74f, 0.74f}).translate(-brim);
         }
         states.transform.translate(HAT_OFFSET);
         target.draw(sf::Sprite(*m_hatTexture), states);
@@ -2467,17 +2467,17 @@ void CatRig::buildAccessories() {
                     const float y = 44.0f + 94.0f * std::sin(a);
                     cap.push_back(at(145.0f + 62.0f * std::cos(a) + 0.3f * (44.0f - y), y));
                 }
-                const float tilt = 33.0f * PI / 180.0f;
+                const float tilt = 18.0f * PI / 180.0f;
                 for (int i = 0; i < 36; ++i) {   // ...and its end flopping over, down to the pom-pom
                     const float a = 2.0f * PI * i / 36.0f;
-                    const sf::Vector2f e{52.0f * std::cos(a), 18.0f * std::sin(a)};
-                    flop.push_back(at(206.0f + e.x * std::cos(tilt) - e.y * std::sin(tilt), -27.0f + e.x * std::sin(tilt) + e.y * std::cos(tilt)));
+                    const sf::Vector2f e{40.0f * std::cos(a), 16.0f * std::sin(a)};
+                    flop.push_back(at(190.0f + e.x * std::cos(tilt) - e.y * std::sin(tilt), -40.0f + e.x * std::sin(tilt) + e.y * std::cos(tilt)));
                 }
                 for (int pass = 0; pass < 2; ++pass) {
                     drawConvex(rt, cap, red, pass == 0 ? LINE : 0.0f);
                     drawConvex(rt, flop, red, pass == 0 ? LINE : 0.0f);
                 }
-                drawEllipse(rt, at(250, 4), {24, 24}, fur);
+                drawEllipse(rt, at(228, -28), {24, 24}, fur);
                 drawRoundedRect(rt, at(80, 22), {130, 36}, 18.0f, fur);
                 break;
             }
