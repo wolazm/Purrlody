@@ -55,6 +55,10 @@ private:
     bool isUserIdle() const;
     void updateRoutine(CatRig::Inputs& in);   // Morning stretch, evening zoomies, sleepier late at night
     void updateTyping(float dt);              // Ears flick at fast typing; after a long stretch of it, asks you to take a break
+    // Laser pointer: a red dot at the mouse while its hotkey is held; the cat stalks, pounces and bats at it
+    bool laserOn() const { return m_laserTime > 0.0f; }
+    void updateLaser(float dt);                         // Shows, moves and hides the dot's window
+    void laserCatInputs(float dt, CatRig::Inputs& in);  // Bats and swats at it when it comes within reach
     void updateMarqueeText();
     void updatePomodoro(float dt);
     void updateClockSignText();
@@ -241,6 +245,11 @@ private:
     float                      m_typeFlick  = 0.0f;    // Until its ear may flick at the typing again
     float                      m_typingFor  = 0.0f;    // Seconds of typing since the last real break
     float                      m_sinceKey   = 1e6f;    // Seconds since the last key press
+    float                      m_laserTime  = 0.0f;    // Seconds more the laser dot stays (renewed while its key is held)
+    void*                      m_laserWindow = nullptr;   // HWND of the dot (a click-through layered window)
+    bool                       m_laserShown = false;
+    int                        m_laserSize  = 28;      // The dot window's side, physical px
+    float                      m_laserSwat  = 0.0f;    // Until it may swipe at the dot again
     bool                       m_systemAudioActive = false; // Sustained sound from any app
     float                      m_systemSoundTime   = 0.0f;
     float                      m_systemSilenceTime = 0.0f;

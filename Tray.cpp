@@ -46,12 +46,14 @@ namespace {
     };
 
     // Each hotkey id is also its Command bit, so WM_HOTKEY maps straight onto m_commands
-    struct HotkeyBinding { int id; unsigned int TrayController::Hotkeys::*key; const char* action; };
+    struct HotkeyBinding { int id; unsigned int TrayController::Hotkeys::*key; const char* action; bool repeats = false; };
+    constexpr int LASER_HOTKEY_ID = 0x100;   // (Command bits past 0xBFFF can't be hotkey ids)
     const HotkeyBinding HOTKEY_BINDINGS[] = {
         { TrayController::CmdPlayPause,    &TrayController::Hotkeys::playPause,    "play/pause" },
         { TrayController::CmdNext,         &TrayController::Hotkeys::next,         "next track" },
         { TrayController::CmdPrevious,     &TrayController::Hotkeys::previous,     "previous track" },
         { TrayController::CmdToggleSource, &TrayController::Hotkeys::toggleSource, "switch music source" },
+        { LASER_HOTKEY_ID,                 &TrayController::Hotkeys::laser,        "laser pointer", true },   // Held: auto-repeat keeps it on
     };
 
     LRESULT CALLBACK trayWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -267,7 +269,7 @@ long long TrayController::handleMessage(void* window, unsigned int msg, unsigned
             return 0;
 
         case WM_HOTKEY:
-            m_commands.fetch_or(static_cast<unsigned int>(wParam));
+            m_commands.fetch_or(wParam == LASER_HOTKEY_ID ? static_cast<unsigned int>(CmdLaser) : static_cast<unsigned int>(wParam));
             return 0;
 
         case WM_TRAY_HOTKEYS:
@@ -332,7 +334,7 @@ void TrayController::registerHotkeys() {
     for (const auto& binding : HOTKEY_BINDINGS) {
         const unsigned int key = keys.*binding.key;
         if (key == 0) continue;
-        if (!RegisterHotKey(hwnd, binding.id, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, key)) {
+        if (!RegisterHotKey(hwnd, binding.id, MOD_CONTROL | MOD_ALT | (binding.repeats ? 0 : MOD_NOREPEAT), key)) {
             std::cerr << "[Warning] Ctrl+Alt+" << static_cast<char>(key) << " (" << binding.action
                       << ") is already in use; that global hotkey is disabled." << std::endl;
         }

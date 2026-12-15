@@ -44,6 +44,7 @@ struct Settings {
     unsigned int hotkeyNext         = 'N';
     unsigned int hotkeyPrevious     = 'B';
     unsigned int hotkeyToggleSource = 'M';
+    unsigned int hotkeyLaser        = 'L';     // Held down: a laser pointer dot follows the mouse
 
     // Pomodoro
     int focusMinutes = 25;

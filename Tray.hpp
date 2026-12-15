@@ -36,7 +36,8 @@ public:
         CmdSizeSmall      = 1u << 15,
         CmdSizeMedium     = 1u << 16,
         CmdSizeLarge      = 1u << 17,
-        CmdGiveTreat      = 1u << 18
+        CmdGiveTreat      = 1u << 18,
+        CmdLaser          = 1u << 19    // Laser hotkey held (repeats while held)
     };
 
     // Ctrl+Alt+<key> virtual-key codes; 0 disables that hotkey
@@ -45,9 +46,10 @@ public:
         unsigned int next         = 0;
         unsigned int previous     = 0;
         unsigned int toggleSource = 0;
+        unsigned int laser        = 0;   // Held down, not pressed
         bool operator==(const Hotkeys& o) const {
             return playPause == o.playPause && next == o.next &&
-                   previous == o.previous && toggleSource == o.toggleSource;
+                   previous == o.previous && toggleSource == o.toggleSource && laser == o.laser;
         }
         bool operator!=(const Hotkeys& o) const { return !(*this == o); }
     };
