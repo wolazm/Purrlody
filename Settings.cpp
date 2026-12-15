@@ -147,6 +147,12 @@ Settings Settings::load(const fs::path& path) {
         else if (key == "music_notes")            parseBool(key, value, s.musicNotes);
         else if (key == "yarn_ball")              parseBool(key, value, s.yarnBall);
         else if (key == "hide_in_fullscreen")     parseBool(key, value, s.hideInFullscreen);
+        else if (key == "collar") {
+            const std::string v = toLower(value);
+            if (v == "none" || v == "red" || v == "blue" || v == "green" || v == "pink" || v == "purple" || v == "yellow") s.collar = v;
+            else warn(key, value);
+        }
+        else if (key == "bell_sound")             parseBool(key, value, s.bellSound);
         else if (key == "coat") {
             const std::string v = toLower(value);
             if (v == "tabby" || v == "black" || v == "calico" || v == "tuxedo" || v == "torbie") s.coat = v;
@@ -221,6 +227,10 @@ bool Settings::save(const fs::path& path) const {
            "size = " << (size == 0 ? "small" : size == 2 ? "large" : "medium") << "\n"
            "# The cat's coat: tabby (orange), black, calico, tuxedo or torbie (brown tabby with ginger patches)\n"
            "coat = " << coat << "\n"
+           "# A collar with a little bell: none, red, blue, green, pink, purple or yellow\n"
+           "collar = " << collar << "\n"
+           "# The bell jingles when the cat moves (false: silent)\n"
+           "bell_sound = " << (bellSound ? "true" : "false") << "\n"
            "# Minutes with no keyboard or mouse input before it curls up for a nap (0 = never)\n"
            "sleep_after_minutes = " << sleepAfterMinutes << "\n"
            "\n"

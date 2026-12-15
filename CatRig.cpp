@@ -108,6 +108,8 @@ using namespace ShapeArt;
 // a foreleg is drawn from the shoulder to the raised paw
 // ----------------------------------------------------------------------------
 namespace {
+    constexpr float COLLAR_Y     = 58.0f;    // The collar's front, body art px (just under the chin)
+    constexpr float BELL_RADIUS  = 12.0f;
     constexpr float BAT_SECONDS  = 0.62f;
     constexpr float BAT_REACH    = 175.0f;   // Furthest the paw goes from its resting spot, art px
     constexpr float BAT_HIT_FROM = 0.17f;    // The part of the swipe that can hit something, seconds
@@ -200,6 +202,13 @@ CatRig::Coat CatRig::coatNamed(const std::string& name) {
         c.line = c.eyeLine = c.whisker = c.mouth = c.toe = OUTLINE;
     }
     return c;
+}
+
+void CatRig::setCollar(std::optional<sf::Color> color) {
+    m_collar = color;
+    if (!m_builtIn) return;
+    buildBuiltInCat();
+    refreshMasks();
 }
 
 void CatRig::setCoat(const Coat& coat) {
@@ -373,6 +382,15 @@ void CatRig::buildBuiltInCat() {
                 }
         }
         if (c.chest) drawEllipse(rt, {115, 124}, {50, 58}, c.light, 0.0f);   // Chest
+        if (m_collar) {                                                   // Collar: a band round its neck, curving with it
+            std::vector<sf::Vector2f> band;
+            for (int i = 0; i <= 24; ++i) {
+                const float u = -1.0f + 2.0f * i / 24.0f;
+                band.push_back({115.0f + 47.0f * u, COLLAR_Y - 11.0f * u * u});
+            }
+            drawStroke(rt, band, 15.0f, c.line);
+            drawStroke(rt, band, 9.0f, *m_collar);
+        }
     });
     setPart(Body, {0, 0}, {115, 200});
 
@@ -1525,6 +1543,8 @@ void CatRig::update(float dt, const Inputs& in) {
     m_pose[Pupils].offset = sf::Vector2f{std::clamp(m_eyeX.value, -11.0f, 11.0f), std::clamp(m_eyeY.value, -7.0f, 7.0f)}
                           * (1.0f - 0.45f * m_dilate);   // Big pupils have less room to move
 
+    updateBell(dt);
+
     if (!m_builtIn) {
         // Umbrella: gentle sway in the wind
         m_pose[Umbrella].visible = in.raining;
@@ -1876,6 +1896,7 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         }
         states.transform = base * worldTransform(part);
         target.draw(sf::Sprite(m_parts[part].texture), states);
+        if (part == Body) drawBell(target, base);   // On its chest, under the chin
     }
     if (outlinesDrawn && !detailsDrawn) drawLayers(&PartDef::detailLayer);
     if (m_builtIn && m_curl > 0.9f) drawBuiltInTail(target, base, TAIL_FRONT_FROM);   // Curled up: wrapped in front of its paws
@@ -2163,4 +2184,82 @@ void CatRig::dripStartle() {
     m_blinkTimer = 0.0f;
     m_whisker[0].kick(-160.0f);
     m_whisker[1].kick(160.0f);
+}
+
+// =============================================================================
+// Collar Bell
+// =============================================================================
+
+/**
+ *  The bell hangs from the front of the collar like a little pendulum. Where
+ * the collar goes (breathing, a squash from a pet, a swipe, a pounce, the
+ * swing as it's carried) pushes it about: sideways jerks swing it, and any
+ * sharp jolt or hard swing rings it (a jingle, for the app to play).
+ */
+void CatRig::updateBell(float dt) {
+    if (!m_builtIn || !m_collar || dt <= 0.0f) { m_bellFrames = 0; return; }
+    // Where the collar's front is, as drawn (including the swing while carried)
+    sf::Vector2f p = worldTransform(Body).transformPoint({115.0f, COLLAR_Y + 4.0f});
+    if (std::abs(m_swing.value) > 0.001f) {
+        sf::Transform swing;
+        swing.rotate(sf::degrees(m_swing.value), m_hangPivot);
+        p = swing.transformPoint(p);
+    }
+    const sf::Vector2f vel = (m_bellFrames > 0) ? (p - m_bellPrevPos) / dt : sf::Vector2f{};
+    const sf::Vector2f acc = (m_bellFrames > 1) ? (vel - m_bellPrevVel) / dt : sf::Vector2f{};
+    m_bellPrevPos = p;
+    m_bellPrevVel = vel;
+    m_bellFrames  = std::min(m_bellFrames + 1, 2);
+
+    // Swings back from its collar's sideways jerks (and hangs down again); a bump
+    // up or down sets it wobbling one way or the other
+    const float wobble = (std::sin(37.0f * m_time) < 0.0f) ? -1.0f : 1.0f;
+    m_bell.kick((-acc.x * 1.5f + wobble * std::abs(acc.y) * 0.15f) * dt);
+    m_bell.update(0.0f, 90.0f, 3.2f, dt);
+    m_bell.value = std::clamp(m_bell.value, -70.0f, 70.0f);
+
+    // Jingles on a jolt or a hard swing (not every breath: there's a threshold,
+    // and a moment's rest between rings)
+    m_jingleRest = std::max(0.0f, m_jingleRest - dt);
+    const float jolt  = std::hypot(acc.x, acc.y);
+    const float swing = std::abs(m_bell.velocity);
+    // (A pet, a pounce or a landing rings it; the music's bob, about 10k, doesn't)
+    const float ring  = std::max((jolt - 14000.0f) / 40000.0f, (swing - 320.0f) / 500.0f);
+    if (ring > 0.0f && m_jingleRest <= 0.0f && m_sleepAmount < 0.9f) {
+        m_jingle     = std::max(m_jingle, std::clamp(0.25f + ring, 0.25f, 1.0f));
+        m_jingleRest = 0.3f;
+    }
+}
+
+/**
+ *  A round golden bell on a little ring, with a slot and a shine, hanging
+ * from the collar's front (it keeps hanging down as the body tilts).
+ */
+void CatRig::drawBell(sf::RenderTarget& target, const sf::Transform& base) const {
+    if (!m_builtIn || !m_collar) return;
+    const float bodyTurn = m_parts[Body].restRotation + m_pose[Body].rotation;
+    sf::Transform t = base * worldTransform(Body);
+    t.translate({115.0f, COLLAR_Y + 4.0f});
+    t.rotate(sf::degrees(m_bell.value - bodyTurn));
+    const sf::RenderStates states(t);
+    const sf::Color line = m_coat.line, gold{246, 198, 72}, shade{214, 152, 46}, shine{255, 240, 190};
+    auto circle = [&](sf::Vector2f c, float r, sf::Color color) {
+        sf::CircleShape s(r, 32);
+        s.setOrigin({r, r});
+        s.setPosition(c);
+        s.setFillColor(color);
+        target.draw(s, states);
+    };
+    const sf::Vector2f centre{0.0f, BELL_RADIUS + 3.0f};
+    circle({0.0f, 1.0f}, 5.5f, line);                       // The ring it hangs from
+    circle({0.0f, 1.0f}, 2.5f, *m_collar);
+    circle(centre, BELL_RADIUS + 3.5f, line);
+    circle(centre, BELL_RADIUS, gold);
+    sf::RectangleShape slot({BELL_RADIUS * 1.5f, 3.0f});    // The slot across its lower half
+    slot.setOrigin({BELL_RADIUS * 0.75f, 1.5f});
+    slot.setPosition(centre + sf::Vector2f{0.0f, BELL_RADIUS * 0.35f});
+    slot.setFillColor(shade);
+    target.draw(slot, states);
+    circle(centre + sf::Vector2f{0.0f, BELL_RADIUS * 0.62f}, 2.6f, line);
+    circle(centre + sf::Vector2f{-BELL_RADIUS * 0.4f, -BELL_RADIUS * 0.4f}, 2.8f, shine);
 }

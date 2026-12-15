@@ -1,6 +1,7 @@
 #pragma once
 #include <SFML/Graphics.hpp>
 #include <SFML/Audio.hpp>
+#include <array>
 #include <vector>
 #include <string>
 #include <optional>
@@ -127,6 +128,8 @@ private:
     void applySize();                                   // After the size setting changed: resize both windows and keep their spots
     sf::Color clockEar(bool left) const;               // The clock sign's ears match the cat's (built-in art)
     void applyCoat();                                   // After the coat setting changed: redraw the cat and the clock's ears
+    static std::optional<sf::Color> collarColor(const std::string& name);   // nullopt = no collar
+    void jingle(float strength);                        // The collar bell rings (if it's heard)
     void styleTextForScale(sf::Text& text, unsigned int baseSize, float outline, float scale);
     void refreshClockTextStyle();
     void cyclePomodoro();
@@ -254,6 +257,9 @@ private:
     std::vector<std::vector<float>>   m_meowLoudness;    // Each meow's loudness, 100 steps a second, 0..1
     std::vector<float>                m_meowEnd;         // Seconds into each meow where it falls silent
     std::optional<sf::Sound>          m_meow;
+    sf::SoundBuffer                   m_bellBuffer;      // The collar bell's jingle (made in code)
+    std::array<std::optional<sf::Sound>, 2> m_bellSounds; // Two, so a jingle can ring on under the next
+    int                               m_bellNext = 0;
     int                               m_meowIndex = -1;  // Meow playing (or last played)
     float                             m_meowGain  = 1.0f; // This meow's loudness, 0.55..1 of meow_volume
     bool                       m_hasAudio    = false;

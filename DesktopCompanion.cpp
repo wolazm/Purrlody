@@ -144,6 +144,7 @@ bool DesktopCompanion::initialize() {
     // 1. Load the Cat Rig (the built-in cat, or custom art from assets/cat/rig.ini)
     // -------------------------------------------------------------------------
     m_cat.setCoat(CatRig::coatNamed(m_settings.coat));   // (Used as it draws itself)
+    m_cat.setCollar(collarColor(m_settings.collar));
     if (!m_cat.load(Config::CAT_RIG_FOLDER)) {
         std::cerr << "[Error] Failed to load the cat from " << Config::CAT_RIG_FOLDER << "/rig.ini" << std::endl;
         return false;
@@ -294,6 +295,9 @@ bool DesktopCompanion::initialize() {
         }
         if (!m_meowBuffers.empty()) m_meow.emplace(m_meowBuffers.front());
     }
+    if (PurrSound::makeBell(m_bellBuffer)) {
+        for (auto& bell : m_bellSounds) bell.emplace(m_bellBuffer);
+    }
 
     // -------------------------------------------------------------------------
     // 4. Tray Icon, Hotkeys & Background Workers
@@ -407,6 +411,10 @@ void DesktopCompanion::applySettings(const Settings& previous) {
         updateDpiScales();
     }
     if (s.coat != previous.coat) applyCoat();
+    if (s.collar != previous.collar) {
+        m_cat.setCollar(collarColor(s.collar));
+        m_mainDirty = true;
+    }
     if (s.size != previous.size) {   // Bigger or smaller: resize in place and remember the new spots
         applySize();
         saveSettings();
@@ -696,6 +704,30 @@ void DesktopCompanion::onCatWindowMoved(sf::Vector2i catPos) {
     SetWindowPos(static_cast<HWND>(m_clockWindow.getNativeHandle()), nullptr,
                  clockPos.x, clockPos.y, 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+std::optional<sf::Color> DesktopCompanion::collarColor(const std::string& name) {
+    if (name == "red")    return sf::Color(214, 54, 64);
+    if (name == "blue")   return sf::Color(58, 118, 212);
+    if (name == "green")  return sf::Color(58, 166, 104);
+    if (name == "pink")   return sf::Color(236, 104, 160);
+    if (name == "purple") return sf::Color(140, 88, 200);
+    if (name == "yellow") return sf::Color(244, 196, 48);
+    return std::nullopt;   // "none"
+}
+
+/**
+ *  The collar bell rings: louder for a harder jingle, a touch higher or lower
+ * each time, at the cat's sound volume (meow volume), unless it's switched off.
+ */
+void DesktopCompanion::jingle(float strength) {
+    if (!m_settings.bellSound || m_settings.collar == "none" || m_settings.meowVolume <= 0 || !m_settings.showCat || m_fsHideCat) return;
+    auto& bell = m_bellSounds[m_bellNext];
+    m_bellNext = (m_bellNext + 1) % static_cast<int>(m_bellSounds.size());
+    if (!bell) return;
+    bell->setPitch(std::uniform_real_distribution<float>(0.94f, 1.08f)(m_rng));
+    bell->setVolume(static_cast<float>(m_settings.meowVolume) * (0.25f + 0.4f * std::clamp(strength, 0.0f, 1.0f)));
+    bell->play();
 }
 
 sf::Color DesktopCompanion::clockEar(bool left) const {
@@ -2043,6 +2075,7 @@ void DesktopCompanion::updateAnimation(float dt) {
 
         m_cat.update(dt, in);
         yarnStrike();
+        if (const float ring = m_cat.takeJingle(); ring > 0.0f) jingle(ring);
 
         if (const auto strike = m_cat.batStrike()) {
             auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
