@@ -247,7 +247,7 @@ The cat reacts to **any** audio playing on your PC, whichever source is selected
   * **`→` / `←`**: Next / Previous track.
   * The global hotkeys' letters work on their own too: **`P`** play/pause, **`N`** next, **`B`** previous, **`M`** source, **`Z`** nap or wake up (or whichever letters you set them to).
   * Debug builds only: **`R`** toggles rain, **`W`** cycles sunny → snow → thunderstorm → cloudy, **`T`** / **`Y`** lower / raise the temperature by 10°.
-* **Quit** from the tray menu (Esc no longer quits, so a stray key press can't close it). **`Alt+F4`** on the clock hides it (bring it back from the tray menu); on the cat it quits.
+* **`Esc`** (with the cat focused) or **Quit** in the tray menu closes the app. **`Alt+F4`** on the clock hides it (bring it back from the tray menu); on the cat it quits.
 
 ---
 

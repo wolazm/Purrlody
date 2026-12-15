@@ -2743,9 +2743,11 @@ void DesktopCompanion::processEvents() {
                     if (handled) continue;
                 }
             }
-            // (No Esc to quit: clicking the cat focuses it, so a stray Esc would close
-            // the app. Quit is in the tray menu.)
             switch (keyPressed->scancode) {
+                case sf::Keyboard::Scan::Escape:
+                    quit();
+                    return;
+
                 // Media keys while the cat is focused
                 case sf::Keyboard::Scan::Space:
                     mediaPlayPause();
