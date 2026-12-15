@@ -245,6 +245,7 @@ The cat reacts to **any** audio playing on your PC, whichever source is selected
   * **`→` / `←`**: Next / Previous track.
   * **`M`**: Switch music source (System ↔ Local).
   * **`Z`**: Nap now, or wake it up (same as `Ctrl+Alt+Z`).
+  * The global hotkeys' letters work on their own too: **`P`** play/pause, **`N`** next, **`B`** previous, **`M`** source, **`Z`** nap (or whichever letters you set them to).
   * **`R`**: Toggle manual rain state on/off.
   * **`W`**: Weather debug: cycle sunny → snow → thunderstorm → cloudy.
   * **`T`** / **`Y`**: Weather debug: lower / raise the temperature by 10°.

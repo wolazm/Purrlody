@@ -2673,6 +2673,26 @@ void DesktopCompanion::processEvents() {
 
         // SFML 3 modern typed key event checking using getIf<T>()
         if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>()) {
+            // The global hotkeys' letters work on their own too while the cat is focused
+            // (whatever letters they're set to; these come before the debug keys below)
+            if (!keyPressed->control && !keyPressed->alt && !keyPressed->system) {
+                const sf::Keyboard::Key code = keyPressed->code;
+                unsigned int letter = 0;
+                if (code >= sf::Keyboard::Key::A && code <= sf::Keyboard::Key::Z)
+                    letter = 'A' + static_cast<unsigned int>(static_cast<int>(code) - static_cast<int>(sf::Keyboard::Key::A));
+                else if (code >= sf::Keyboard::Key::Num0 && code <= sf::Keyboard::Key::Num9)
+                    letter = '0' + static_cast<unsigned int>(static_cast<int>(code) - static_cast<int>(sf::Keyboard::Key::Num0));
+                if (letter != 0) {
+                    bool handled = true;
+                    if      (letter == m_settings.hotkeyPlayPause)    mediaPlayPause();
+                    else if (letter == m_settings.hotkeyNext)         mediaNext();
+                    else if (letter == m_settings.hotkeyPrevious)     mediaPrevious();
+                    else if (letter == m_settings.hotkeyToggleSource) toggleMusicSource();
+                    else if (letter == m_settings.hotkeyNap)          { if (m_settings.showCat) m_napping = !m_napping; }
+                    else handled = false;
+                    if (handled) continue;
+                }
+            }
             switch (keyPressed->scancode) {
                 case sf::Keyboard::Scan::Escape:
                     quit();
@@ -2688,11 +2708,8 @@ void DesktopCompanion::processEvents() {
                 case sf::Keyboard::Scan::Left:
                     mediaPrevious();
                     break;
-                case sf::Keyboard::Scan::M:
+                case sf::Keyboard::Scan::M:   // (Also when its hotkey letter is set to something else)
                     toggleMusicSource();
-                    break;
-                case sf::Keyboard::Scan::Z:   // Nap now (or wake up); Ctrl+Alt+Z works from any app
-                    if (!keyPressed->control && !keyPressed->alt && m_settings.showCat) m_napping = !m_napping;
                     break;
 
                 // Debug key 'R': toggle manual rain simulation
