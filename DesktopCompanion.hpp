@@ -201,6 +201,7 @@ private:
 
     // User Settings (settings.ini, reloaded automatically when edited)
     Settings                   m_settings;
+    Settings                   m_savedSettings;   // As last read from or written to the file (to merge with others' saves)
     std::filesystem::path      m_settingsPath;
     std::filesystem::file_time_type m_settingsWriteTime{};
     float                      m_settingsCheckTimer = 0.0f;

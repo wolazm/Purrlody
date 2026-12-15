@@ -1,6 +1,7 @@
 #pragma once
 #include <SFML/System/Vector2.hpp>
 #include <filesystem>
+#include <iosfwd>
 #include <optional>
 #include <string>
 
@@ -56,6 +57,8 @@ struct Settings {
     bool showClock = true;
     bool alwaysOnTop = true;                      // Cat and clock stay above other windows
     std::optional<sf::Vector2i> catPosition;      // Unset = default corner
+    // Where the clock was dragged this session (never saved: each launch it starts
+    // centred above the cat). Unset = above the cat.
     std::optional<sf::Vector2i> clockPosition;
 
     // %APPDATA%\Purrlody\settings.ini (created on first run)
@@ -63,5 +66,11 @@ struct Settings {
 
     // Reads the file; missing or invalid entries keep their defaults
     static Settings load(const std::filesystem::path& path);
+    static Settings parse(std::istream& in);
     bool save(const std::filesystem::path& path) const;
+    std::string toText() const;   // The file's contents
+
+    // Three-way merge for two writers of one file: each setting that `mine` changed
+    // from `base` comes from mine, everything else from `theirs` (what's on disk)
+    static Settings merge(const Settings& base, const Settings& mine, const Settings& theirs);
 };

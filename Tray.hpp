@@ -37,7 +37,8 @@ public:
         CmdSizeMedium     = 1u << 16,
         CmdSizeLarge      = 1u << 17,
         CmdGiveTreat      = 1u << 18,
-        CmdNap            = 1u << 19    // Nap hotkey: off to sleep, or wake up
+        CmdNap            = 1u << 19,   // Nap hotkey / menu: off to sleep, or wake up
+        CmdToggleBowl     = 1u << 20
     };
 
     // Ctrl+Alt+<key> virtual-key codes; 0 disables that hotkey
@@ -65,7 +66,8 @@ public:
     void stop();
 
     void setHotkeys(const Hotkeys& hotkeys);
-    void setMenuState(bool localSource, bool catVisible, bool clockVisible, bool onTop, bool purrOn, bool meowOn, bool notesOn, bool yarnOn, int size);
+    void setMenuState(bool localSource, bool catVisible, bool clockVisible, bool onTop, bool purrOn, bool meowOn, bool notesOn, bool yarnOn, bool bowlOn, int size);
+    void setNapping(bool napping) { m_napping = napping; }   // Shows "Wake up" instead of "Nap" in the menu
     unsigned int takeCommands() { return m_commands.exchange(0); }
     // Key presses since the last call (a count only, from a keyboard hook: never which keys)
     static unsigned int takeKeyPresses();
@@ -109,6 +111,8 @@ private:
     std::atomic<bool>        m_meowOn{true};
     std::atomic<bool>        m_notesOn{true};
     std::atomic<bool>        m_yarnOn{true};
+    std::atomic<bool>        m_bowlOn{true};
+    std::atomic<bool>        m_napping{false};
     std::atomic<int>         m_size{1};
     std::atomic<unsigned int> m_commands{0};
 };

@@ -42,7 +42,7 @@ namespace {
         ID_SOURCE_SYSTEM, ID_SOURCE_LOCAL,
         ID_SIZE_SMALL, ID_SIZE_MEDIUM, ID_SIZE_LARGE,
         ID_SHOW_CAT, ID_SHOW_CLOCK, ID_ALWAYS_ON_TOP, ID_PURR_SOUND, ID_MEOW_SOUND, ID_MUSIC_NOTES, ID_YARN_BALL, ID_RESET_POSITIONS, ID_GIVE_TREAT,
-        ID_START_WITH_WINDOWS, ID_EDIT_SETTINGS, ID_QUIT
+        ID_START_WITH_WINDOWS, ID_EDIT_SETTINGS, ID_QUIT, ID_NAP, ID_FOOD_BOWL
     };
 
     // Each hotkey id is also its Command bit, so WM_HOTKEY maps straight onto m_commands
@@ -371,6 +371,8 @@ void TrayController::showMenu() {
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sourceMenu), L"Music source");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, m_catVisible ? MF_STRING : (MF_STRING | MF_GRAYED), ID_GIVE_TREAT, L"Give a treat");
+    AppendMenuW(menu, m_catVisible ? MF_STRING : (MF_STRING | MF_GRAYED), ID_NAP,
+                menuLabel(m_napping ? L"Wake up" : L"Nap", keys.nap).c_str());
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, checked(m_catVisible), ID_SHOW_CAT, L"Show cat");
     AppendMenuW(menu, checked(m_clockVisible), ID_SHOW_CLOCK, L"Show clock");
@@ -379,6 +381,7 @@ void TrayController::showMenu() {
     AppendMenuW(menu, checked(m_meowOn), ID_MEOW_SOUND, L"Meow sound");
     AppendMenuW(menu, checked(m_notesOn), ID_MUSIC_NOTES, L"Music notes");
     AppendMenuW(menu, checked(m_yarnOn), ID_YARN_BALL, L"Yarn ball");
+    AppendMenuW(menu, checked(m_bowlOn), ID_FOOD_BOWL, L"Food bowl");
     HMENU sizeMenu = CreatePopupMenu();
     AppendMenuW(sizeMenu, MF_STRING, ID_SIZE_SMALL, L"Small");
     AppendMenuW(sizeMenu, MF_STRING, ID_SIZE_MEDIUM, L"Medium");
@@ -419,6 +422,8 @@ void TrayController::onMenuCommand(unsigned int id) {
         case ID_MUSIC_NOTES:     m_commands.fetch_or(CmdToggleNotes);    break;
         case ID_YARN_BALL:       m_commands.fetch_or(CmdToggleYarn);     break;
         case ID_GIVE_TREAT:      m_commands.fetch_or(CmdGiveTreat);      break;
+        case ID_NAP:             m_commands.fetch_or(CmdNap);            break;
+        case ID_FOOD_BOWL:       m_commands.fetch_or(CmdToggleBowl);     break;
         case ID_SIZE_SMALL:      m_commands.fetch_or(CmdSizeSmall);      break;
         case ID_SIZE_MEDIUM:     m_commands.fetch_or(CmdSizeMedium);     break;
         case ID_SIZE_LARGE:      m_commands.fetch_or(CmdSizeLarge);      break;
@@ -457,9 +462,10 @@ void TrayController::setHotkeys(const Hotkeys& hotkeys) {
     }
 }
 
-void TrayController::setMenuState(bool localSource, bool catVisible, bool clockVisible, bool onTop, bool purrOn, bool meowOn, bool notesOn, bool yarnOn, int size) {
+void TrayController::setMenuState(bool localSource, bool catVisible, bool clockVisible, bool onTop, bool purrOn, bool meowOn, bool notesOn, bool yarnOn, bool bowlOn, int size) {
     m_notesOn = notesOn;
     m_yarnOn  = yarnOn;
+    m_bowlOn  = bowlOn;
     m_size    = size;
     m_meowOn = meowOn;
     m_purrOn = purrOn;

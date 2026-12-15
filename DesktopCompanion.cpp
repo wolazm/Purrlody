@@ -138,6 +138,11 @@ bool DesktopCompanion::initialize() {
     // and fills in any keys added by newer versions
     m_settingsPath = Settings::defaultPath();
     m_settings     = Settings::load(m_settingsPath);
+    m_savedSettings = m_settings;
+    {
+        std::error_code ec;
+        m_settingsWriteTime = fs::last_write_time(m_settingsPath, ec);   // (So this first save isn't taken for someone else's)
+    }
     saveSettings();
     std::cout << "[Info] Settings: " << m_settingsPath.u8string() << std::endl;
 
@@ -218,7 +223,6 @@ bool DesktopCompanion::initialize() {
 
         m_clockTextArea    = sf::FloatRect(signTextArea.position * clockScale, signTextArea.size * clockScale);
         m_clockLogicalSize = {Config::CLOCK_STANDALONE_WIDTH, clockHeight};
-        m_settings.clockPosition.reset();   // Each launch starts with the clock centred above the cat
         m_clockScale = getDpiForPoint(m_settings.clockPosition.value_or(
                            primaryWork.position + primaryWork.size - sf::Vector2i{1, 1})) / 96.0f * m_settings.sizeScale(); // Default: above the cat
 
@@ -343,8 +347,20 @@ bool DesktopCompanion::initialize() {
  * isn't mistaken for a user edit.
  */
 void DesktopCompanion::saveSettings() {
-    if (!m_settings.save(m_settingsPath)) return;
+    // Saved by someone else (the Settings window, an editor) since we last read it,
+    // and not reloaded yet: keep their changes as well as ours, instead of writing over them
     std::error_code ec;
+    const auto onDisk = fs::last_write_time(m_settingsPath, ec);
+    if (!ec && onDisk != m_settingsWriteTime) {
+        const Settings previous = m_settings;
+        m_settings          = Settings::merge(m_savedSettings, m_settings, Settings::load(m_settingsPath));
+        m_savedSettings     = m_settings;
+        m_settingsWriteTime = onDisk;
+        applySettings(previous);   // (May save again: the file now counts as read)
+    }
+
+    if (!m_settings.save(m_settingsPath)) return;
+    m_savedSettings     = m_settings;
     m_settingsWriteTime = fs::last_write_time(m_settingsPath, ec);
 }
 
@@ -366,6 +382,8 @@ void DesktopCompanion::checkSettingsFile(float dt) {
 
     const Settings previous = m_settings;
     m_settings = Settings::load(m_settingsPath);
+    m_settings.clockPosition = previous.clockPosition;   // (Session only: not in the file)
+    m_savedSettings = m_settings;
     applySettings(previous);
     std::cout << "[Info] Settings reloaded" << std::endl;
 }
@@ -491,6 +509,11 @@ void DesktopCompanion::handleTrayCommands() {
         m_settings.yarnBall = !m_settings.yarnBall;
         changed = true;
     }
+    if (commands & TrayController::CmdToggleBowl) {
+        m_settings.foodBowl = !m_settings.foodBowl;
+        m_mainDirty = true;
+        changed = true;
+    }
     if (commands & TrayController::CmdResetPositions) {
         m_settings.catPosition.reset();
         m_settings.clockPosition.reset();
@@ -515,6 +538,7 @@ void DesktopCompanion::syncTrayMenu() {
                         m_settings.meowSound,
                         m_settings.musicNotes,
                         m_settings.yarnBall,
+                        m_settings.foodBowl,
                         m_settings.size);
 }
 
@@ -1009,9 +1033,12 @@ void DesktopCompanion::updateMarqueeText() {
     const int temp = static_cast<int>(std::round(m_currentTemp));
     const std::string& city = m_settings.displayCity.empty() ? m_settings.city : m_settings.displayCity;
 
-    std::string rawText = currentTrackLabel() + "   |   " + city + "  :  " + std::to_string(temp) +
-                          "\xC2\xB0" + (m_settings.metric ? "C" : "F") +
-                          (m_weatherCondition.empty() ? "" : "  " + m_weatherCondition);
+    // The weather only once a real reading is in (not the placeholder it starts with)
+    std::string rawText = currentTrackLabel();
+    if (m_weatherKnown) {
+        rawText += "   |   " + city + "  :  " + std::to_string(temp) + "\xC2\xB0" + (m_settings.metric ? "C" : "F") +
+                   (m_weatherCondition.empty() ? "" : "  " + m_weatherCondition);
+    }
 
     m_trackText.emplace(m_font, sf::String::fromUtf8(rawText.begin(), rawText.end()), TRACK_TEXT_SIZE);
     m_trackText->setFillColor(sf::Color::White);
@@ -1244,21 +1271,28 @@ void DesktopCompanion::startWeatherWorker() {
 
     m_weatherThread = std::thread([this, path, interval]() {
         std::unique_lock<std::mutex> lock(m_weatherMutex);
+        auto retry = std::chrono::minutes(1);   // After a failed fetch: 1, 2, 4... minutes, up to the interval
         while (!m_stopWeatherThread) {
             lock.unlock();
             std::string json = fetchURL("api.openweathermap.org", path);
             lock.lock();
 
             // Only publish real readings; keep previous values on network/API errors
+            auto wait = interval;
             if (json.find("\"temp\":") != std::string::npos) {
                 m_pendingWeather = WeatherReport{ parseIsRaining(json),
                                                   parseTemperature(json),
                                                   parseWeatherCondition(json),
                                                   parseIsDaytime(json) };
+                retry = std::chrono::minutes(1);
+            } else {
+                // e.g. no network yet just after Windows starts: try again soon
+                wait  = std::min(retry, interval);
+                retry = std::min(retry * 2, interval);
             }
 
             // Sleep until the next poll, waking immediately on shutdown
-            m_weatherCv.wait_for(lock, interval, [this] { return m_stopWeatherThread; });
+            m_weatherCv.wait_for(lock, wait, [this] { return m_stopWeatherThread; });
         }
     });
 }
@@ -1346,6 +1380,10 @@ bool DesktopCompanion::loadTrack(size_t index, bool startPlaying) {
     const fs::path& path = m_playlist[index];
     if (!m_music.openFromFile(path)) {
         std::cerr << "[Error] Failed to open track: " << path.u8string() << std::endl;
+        // Nothing loaded now: without this the end-of-track check would keep
+        // calling nextTrack() every frame
+        m_hasAudio   = false;
+        m_wasPlaying = false;
         return false;
     }
 
@@ -1517,18 +1555,27 @@ void DesktopCompanion::previousTrack() {
 void DesktopCompanion::nextTrack() {
     if (m_playlist.empty()) return;
 
-    bool shouldPlay = (m_music.getStatus() == sf::Music::Status::Playing) || m_wasPlaying;
+    const bool shouldPlay = (m_music.getStatus() == sf::Music::Status::Playing) || m_wasPlaying || !m_hasAudio;
+    const size_t from = m_currentTrackIndex;
+    const size_t count = m_playlist.size();
 
-    m_history.push_back(m_currentTrackIndex);
-
-    size_t nextIndex = m_currentTrackIndex;
-    if (m_playlist.size() > 1) {
+    // A random other track; if it won't open, the ones after it in turn
+    size_t start = from;
+    if (count > 1) {
         do {
-            nextIndex = randomTrackIndex();
-        } while (nextIndex == m_currentTrackIndex);
+            start = randomTrackIndex();
+        } while (start == from);
     }
-
-    loadTrack(nextIndex, shouldPlay || !m_hasAudio);
+    for (size_t i = 0; i < count; ++i) {
+        const size_t index = (start + i) % count;
+        if (count > 1 && index == from) continue;
+        if (loadTrack(index, shouldPlay)) {
+            m_history.push_back(from);
+            if (m_history.size() > 200) m_history.erase(m_history.begin());
+            return;
+        }
+    }
+    // None would open: loadTrack() has stopped the player, so this isn't retried every frame
 }
 
 // =============================================================================
@@ -1672,6 +1719,9 @@ void DesktopCompanion::updateAnimation(float dt) {
     applyPendingWeather();
     updatePomodoro(dt);
     updateClockSignText();
+    m_tray.setNapping(m_napping);   // (The tray menu's Nap / Wake up item)
+    // Hidden cat: typing isn't tracked, so drop the presses rather than count them all at once on its return
+    if (!m_settings.showCat) TrayController::takeKeyPresses();
 
     // Auto-advance playlist when playing track reaches end
     if (m_hasAudio && m_wasPlaying && m_music.getStatus() == sf::Music::Status::Stopped) {
@@ -2688,16 +2738,14 @@ void DesktopCompanion::processEvents() {
                     else if (letter == m_settings.hotkeyNext)         mediaNext();
                     else if (letter == m_settings.hotkeyPrevious)     mediaPrevious();
                     else if (letter == m_settings.hotkeyToggleSource) toggleMusicSource();
-                    else if (letter == m_settings.hotkeyNap)          { if (m_settings.showCat) m_napping = !m_napping; }
+                    else if (letter == m_settings.hotkeyNap)          { if (catShown()) m_napping = !m_napping; }
                     else handled = false;
                     if (handled) continue;
                 }
             }
+            // (No Esc to quit: clicking the cat focuses it, so a stray Esc would close
+            // the app. Quit is in the tray menu.)
             switch (keyPressed->scancode) {
-                case sf::Keyboard::Scan::Escape:
-                    quit();
-                    return;
-
                 // Media keys while the cat is focused
                 case sf::Keyboard::Scan::Space:
                     mediaPlayPause();
@@ -2708,10 +2756,8 @@ void DesktopCompanion::processEvents() {
                 case sf::Keyboard::Scan::Left:
                     mediaPrevious();
                     break;
-                case sf::Keyboard::Scan::M:   // (Also when its hotkey letter is set to something else)
-                    toggleMusicSource();
-                    break;
 
+#ifndef NDEBUG   // Weather test keys: debug builds only
                 // Debug key 'R': toggle manual rain simulation
                 case sf::Keyboard::Scan::R:
                     m_isRaining = !m_isRaining;
@@ -2743,6 +2789,7 @@ void DesktopCompanion::processEvents() {
                     updateMarqueeText();
                     std::cout << "[Debug] Temp set to: " << m_currentTemp << (m_settings.metric ? "C" : "F") << std::endl;
                     break;
+#endif
 
                 default:
                     break;
@@ -3506,8 +3553,10 @@ void DesktopCompanion::updateTyping(float dt) {
     if (m_sinceKey >= 5.0f * 60.0f) m_typingFor = 0.0f;   // Took a break
     else if (m_sinceKey < 60.0f) m_typingFor += dt;        // (Short pauses still count)
     const float limit = static_cast<float>(m_settings.typingBreakMinutes) * 60.0f;
-    if (limit > 0.0f && m_typingFor >= limit && m_cat.sleepAmount() < 0.5f && !m_cat.busy()) {
+    // (Sent off for a nap, it still tells you: it wakes to do it)
+    if (limit > 0.0f && m_typingFor >= limit && (m_cat.sleepAmount() < 0.5f || m_napping) && !m_cat.busy()) {
         m_typingFor = limit * 0.5f;                        // Asks again after half as long
+        m_napping   = false;
         m_cat.stretch();
         meow(0.8f);
         const std::string& name = m_settings.name;

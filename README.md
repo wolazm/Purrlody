@@ -192,13 +192,15 @@ Purrlody adds an icon to the notification area (it may be under the **^** overfl
 
 * **Play / Pause**, **Next track**, **Previous track** (with their hotkeys shown)
 * **Music source** → System or Local playlist
+* **Give a treat**: drops a treat in the bowl
+* **Nap** / **Wake up**: sends the cat off for a nap, or wakes it (same as `Ctrl+Alt+Z`)
 * **Show cat** / **Show clock**: hide either window without quitting
 * **Always on top**: keep the cat and clock above other windows (on by default), or uncheck it to let them sit among your windows like any other app
 * **Purr sound**: turn the purr on or off (on by default); with it off the cat still purrs, just silently
 * **Meow sound**: turn the meow on or off (on by default); with it off petting is silent and the mouth stays shut
 * **Music notes**: show or hide the notes that float up to the beat while music plays (on by default); with them off the cat still bobs to the music, it just has nothing to bat at
 * **Yarn ball**: show or hide the ball of yarn beside the cat (on by default)
-* **Bowl**: show or hide the food bowl (on by default)
+* **Food bowl**: show or hide the food bowl (on by default)
 * **Size**: small, medium (the default) or large, for the cat and the clock together. The cat stays sitting on the same spot as it grows or shrinks
 * **Collar**: a collar with a little gold name tag (red by default; blue, green, pink, purple, yellow or none) in the settings window. Type your cat's name in "Name" and its initial is engraved on the tag (no name: a paw print). The tag swings as the cat moves
 * **Coat**: tabby (orange, the default), black, calico, tuxedo or torbie (a brown tabby with ginger patches, white bib and socks and green eyes), in the settings window. The cat redraws itself in its new colours at once, and the clock's ears change to match (custom art from `rig.ini` keeps its own colours)
@@ -218,7 +220,7 @@ The cat reacts to **any** audio playing on your PC, whichever source is selected
 | **System** (default) | Sent as media keys to the app that's playing (Spotify, YouTube in a browser, most players) | Spotify's current track, or the YouTube tab title |
 | **Local** | Built-in shuffle player for files in the music folder (`assets/music/` by default) | The file name |
 
-* Switch with the tray menu, **`M`** (with the cat focused), or **`Ctrl+Alt+M`** (anywhere). Switching to System pauses the Local player. The choice is remembered.
+* Switch with the tray menu, **`M`** (with the cat focused; whichever letter `toggle_source` is set to), or **`Ctrl+Alt+M`** (anywhere). Switching to System pauses the Local player. The choice is remembered.
 * Track names come from window titles: Spotify desktop's `Artist - Song` title, or a browser tab whose title contains ` - YouTube` (only the active tab of a browser window is visible to Windows). Other apps still get controls and beat effects; the marquee just says "Now Playing".
 * Brief sounds (notifications) are ignored; audio must play for ~0.4 s to count as music. Adjust `audio_threshold` in `settings.ini` if quiet music isn't detected.
 
@@ -238,19 +240,14 @@ The cat reacts to **any** audio playing on your PC, whichever source is selected
   * **`Ctrl+Alt+N`**: Next track.
   * **`Ctrl+Alt+B`**: Previous track ("back").
   * **`Ctrl+Alt+M`**: Switch music source (System ↔ Local).
-  * **`Ctrl+Alt+Z`**: Nap now: the cat dozes off right away, even with music playing or while you work. Press it again, pet it, pick it up or give it a treat to wake it (a Pomodoro alarm wakes it too).
+  * **`Ctrl+Alt+Z`**: Nap now: the cat dozes off right away, even with music playing or while you work. Press it again, pet it, pick it up or give it a treat to wake it (a Pomodoro alarm or a typing-break reminder wakes it too).
   * Change or disable the letters in the `[hotkeys]` section of `settings.ini`. If another app already owns a combo, a warning is printed and that hotkey is skipped.
 * **Keyboard Hotkeys** (when the cat's window is focused):
   * **`Space`**: Play / Pause.
   * **`→` / `←`**: Next / Previous track.
-  * **`M`**: Switch music source (System ↔ Local).
-  * **`Z`**: Nap now, or wake it up (same as `Ctrl+Alt+Z`).
-  * The global hotkeys' letters work on their own too: **`P`** play/pause, **`N`** next, **`B`** previous, **`M`** source, **`Z`** nap (or whichever letters you set them to).
-  * **`R`**: Toggle manual rain state on/off.
-  * **`W`**: Weather debug: cycle sunny → snow → thunderstorm → cloudy.
-  * **`T`** / **`Y`**: Weather debug: lower / raise the temperature by 10°.
-  * **`ESC`**: Exit application.
-* **`Alt+F4`** on the clock hides it (bring it back from the tray menu); on the cat it quits.
+  * The global hotkeys' letters work on their own too: **`P`** play/pause, **`N`** next, **`B`** previous, **`M`** source, **`Z`** nap or wake up (or whichever letters you set them to).
+  * Debug builds only: **`R`** toggles rain, **`W`** cycles sunny → snow → thunderstorm → cloudy, **`T`** / **`Y`** lower / raise the temperature by 10°.
+* **Quit** from the tray menu (Esc no longer quits, so a stray key press can't close it). **`Alt+F4`** on the clock hides it (bring it back from the tray menu); on the cat it quits.
 
 ---
 
@@ -274,7 +271,7 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 | | `meow` | `true` | Meow sound on/off when you pet it (also set from the tray and the settings window) |
 | | `music_notes` | `true` | Notes float up to the beat while music plays (also set from the tray and the settings window) |
 | | `yarn_ball` | `true` | A ball of yarn beside the cat to toss about (also set from the tray and the settings window) |
-| | `food_bowl` | `true` | A food bowl with the cat's name on it: click it to drop in a treat |
+| | `food_bowl` | `true` | A food bowl with the cat's name on it: click it to drop in a treat (also set from the tray) |
 | | `seasonal_outfits` | `true` | Santa hat in December, witch hat in October, flower crown in April and May, scarf in January, February and in snow (also in the settings window) |
 | | `typing_break_minutes` | `50` | After this long typing with no 5-minute break, the cat asks you to take one (0 = never) (also in the settings window) |
 | | `hide_in_fullscreen` | `true` | Hide the cat and clock while a game, video or presentation is full screen on their monitor |
@@ -288,7 +285,7 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 | `[pomodoro]` | `focus_minutes`, `break_minutes` | `25`, `5` | Timer lengths |
 | `[windows]` | `show_cat`, `show_clock` | `true` | Window visibility (also set from the tray) |
 | `[windows]` | `always_on_top` | `true` | Keep the cat and clock above other windows (also set from the tray and the settings window) |
-| | `cat_position`, `clock_position` | *(empty)* | `x, y`; saved automatically when you drag. Empty = default spot (the cat at the bottom-right corner, the clock just above the cat). The clock always starts centred above the cat at launch; `clock_position` only applies while the app is running. A position on a disconnected monitor falls back to the default. |
+| | `cat_position` | *(empty)* | `x, y`; saved automatically when you drag the cat. Empty = the bottom-right corner. A position on a disconnected monitor falls back to the default. The clock's position isn't saved: it starts centred above the cat at each launch. |
 
 ### Weather API Key
 

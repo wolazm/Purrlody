@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <thread>
 
@@ -102,10 +103,13 @@ fs::path Settings::defaultPath() {
 }
 
 Settings Settings::load(const fs::path& path) {
-    Settings s;
     std::ifstream file(path);
-    if (!file) return s;
+    if (!file) return Settings{};
+    return parse(file);
+}
 
+Settings Settings::parse(std::istream& file) {
+    Settings s;
     std::string line;
     bool firstLine = true;
     while (std::getline(file, line)) {
@@ -179,16 +183,13 @@ Settings Settings::load(const fs::path& path) {
         else if (key == "show_clock")             parseBool(key, value, s.showClock);
         else if (key == "always_on_top")          parseBool(key, value, s.alwaysOnTop);
         else if (key == "cat_position")           parsePosition(key, value, s.catPosition);
-        else if (key == "clock_position")         parsePosition(key, value, s.clockPosition);
+        else if (key == "clock_position")         {}   // No longer saved (older files): the clock starts above the cat
         else std::cerr << "[Warning] settings.ini: unknown setting '" << key << "'" << std::endl;
     }
     return s;
 }
 
-bool Settings::save(const fs::path& path) const {
-    std::error_code ec;
-    if (path.has_parent_path()) fs::create_directories(path.parent_path(), ec);
-
+std::string Settings::toText() const {
     std::ostringstream out;
     out << "# Purrlody settings\n"
            "# Saved changes are picked up automatically while the app is running.\n"
@@ -263,9 +264,48 @@ bool Settings::save(const fs::path& path) const {
            "show_clock = " << (showClock ? "true" : "false") << "\n"
            "# Keep the cat and clock above other windows (false: they sit among them like any window)\n"
            "always_on_top = " << (alwaysOnTop ? "true" : "false") << "\n"
-           "# Screen position \"x, y\"; empty = default spot (cat bottom-right, clock above it). Updated when you drag a window.\n"
-           "cat_position = " << positionText(catPosition) << "\n"
-           "clock_position = " << positionText(clockPosition) << "\n";
+           "# The cat's screen position \"x, y\"; empty = bottom-right corner. Updated when you drag it.\n"
+           "# (The clock always starts centred above the cat.)\n"
+           "cat_position = " << positionText(catPosition) << "\n";
+    return out.str();
+}
+
+Settings Settings::merge(const Settings& base, const Settings& mine, const Settings& theirs) {
+    // Compared as "key = value" lines of the saved file, so every setting is covered
+    auto values = [](const Settings& s) {
+        std::map<std::string, std::string> map;
+        std::istringstream in(s.toText());
+        std::string line;
+        while (std::getline(in, line)) {
+            const auto eq = line.find('=');
+            if (line.empty() || line[0] == '#' || line[0] == '[' || eq == std::string::npos) continue;
+            map[trim(line.substr(0, eq))] = line;
+        }
+        return map;
+    };
+    const auto baseValues = values(base), mineValues = values(mine);
+    std::istringstream theirsText(theirs.toText());
+    std::ostringstream merged;
+    std::string line;
+    while (std::getline(theirsText, line)) {
+        const auto eq = line.find('=');
+        if (!line.empty() && line[0] != '#' && line[0] != '[' && eq != std::string::npos) {
+            const std::string key = trim(line.substr(0, eq));
+            const auto b = baseValues.find(key), m = mineValues.find(key);
+            if (b != baseValues.end() && m != mineValues.end() && b->second != m->second) line = m->second;
+        }
+        merged << line << '\n';
+    }
+    std::istringstream in(merged.str());
+    Settings result = parse(in);
+    result.clockPosition = mine.clockPosition;   // (Session only: not in the file)
+    return result;
+}
+
+bool Settings::save(const fs::path& path) const {
+    std::error_code ec;
+    if (path.has_parent_path()) fs::create_directories(path.parent_path(), ec);
+    const std::string text = toText();
 
     // Write to a temp file and swap it in, so a crash never leaves a half-written file.
     // Per-thread name: the settings window (tray thread) and main thread both save.
@@ -274,7 +314,7 @@ bool Settings::save(const fs::path& path) const {
     {
         std::ofstream file(temp, std::ios::binary | std::ios::trunc);
         if (!file) return false;
-        file << out.str();
+        file << text;
         if (!file.flush()) return false;
     }
     fs::rename(temp, path, ec);
