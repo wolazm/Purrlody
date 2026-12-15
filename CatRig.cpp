@@ -815,6 +815,31 @@ void CatRig::update(float dt, const Inputs& in) {
     }
     m_puff = puff;
 
+    // Zoomies: a crouch, then a mad dash one way, a skid, a dash back the other
+    // way, and home again: hopping as it runs, leaning into it, puffed up
+    float zoomLean = 0.0f;
+    m_dash = {0.0f, 0.0f};
+    if (m_zoomTime >= 0.0f) {
+        m_zoomTime += dt;
+        static const float KEY_T[] = {0.0f, 0.45f, 0.8f, 1.1f, 1.65f, 1.95f, 2.4f};
+        static const float KEY_X[] = {0.0f, 0.0f, -110.0f, -110.0f, 100.0f, 100.0f, 0.0f};
+        constexpr int KEYS = 7;
+        auto dashAt = [&](float t) {
+            if (t >= KEY_T[KEYS - 1]) return 0.0f;
+            int k = 0;
+            while (k + 2 < KEYS && t >= KEY_T[k + 1]) ++k;
+            const float u = smoothstep((t - KEY_T[k]) / (KEY_T[k + 1] - KEY_T[k]));
+            return KEY_X[k] + (KEY_X[k + 1] - KEY_X[k]) * u;
+        };
+        const float z = m_zoomTime;
+        const float x = dashAt(z), speed = (dashAt(z + 0.02f) - x) / 0.02f;   // Art px/s
+        const float running = std::min(1.0f, std::abs(speed) / 250.0f);
+        m_dash = {x, -running * 12.0f * std::abs(std::sin(z * 2.0f * PI * 4.5f))};   // Hops as it runs
+        zoomLean = std::clamp(speed / 500.0f, -1.0f, 1.0f) * 9.0f;                    // ...leaning into it
+        m_dilate = 1.0f;
+        if (z >= 2.9f || m_held > 0.05f) m_zoomTime = -1.0f;
+    }
+
     // Playing: a fast, zig-zagging cursor is prey. Its pupils go big, it
     // crouches low and watches, its haunches wiggle (faster and faster), the
     // tail tip twitches, and then: a little pounce, a hop with both front
@@ -918,7 +943,7 @@ void CatRig::update(float dt, const Inputs& in) {
     m_groomTimer -= dt;
     const bool calm = sleep < 0.3f && !in.purring && m_attention < 0.3f && m_batSide < 0 && m_rollTime < 0.0f
                    && m_hunt < 0.05f && m_pounceTime < 0.0f && m_happyWiggle < 0.0f && m_grumpyTime <= 0.0f
-                   && m_curl < 0.05f && m_reachTime < 0.0f && m_puffTime < 0.0f;   // (Not tucked up in a loaf, reaching or spooked)
+                   && m_curl < 0.05f && m_reachTime < 0.0f && m_puffTime < 0.0f && m_zoomTime < 0.0f;   // (Not tucked up in a loaf, reaching or spooked)
     if (m_groomTimer <= 0.0f) {
         if (calm && m_groomTime < 0.0f && m_kneadTime <= 0.0f) {
             m_groomTime  = 0.0f;
@@ -987,6 +1012,7 @@ void CatRig::update(float dt, const Inputs& in) {
     if (m_yawnTimer <= 0.0f) {
         m_yawnTimer = uniform(7.0f, 14.0f);
         if (sleep > 0.2f && sleep < 0.85f && m_yawnTime < 0.0f) m_yawnTime = 0.0f;
+        else if (in.lateNight && sleep < 0.2f && m_yawnTime < 0.0f && uniform(0.0f, 1.0f) < 0.12f) m_yawnTime = 0.0f;   // Late: yawns now and then even awake
     }
     float yawn = 0.0f;
     if (m_yawnTime >= 0.0f) {
@@ -1201,6 +1227,7 @@ void CatRig::update(float dt, const Inputs& in) {
     const float leanTarget = awake * (m_shiftLean + 1.5f * look.x) + 0.35f * groove + batSide * 2.5f * batOut;
     m_bodyLean.update(std::clamp(leanTarget, -3.5f, 1.8f), 14.0f, 5.0f, dt);
     m_pose[Body].rotation = m_bodyLean.value + wiggle + happySway + rollAngle   // (haunch wiggle, happy wiggle, flopped over)
+                          + zoomLean                                          // (running about)
                           + 0.3f * shake;                                     // (shaking itself off)
 
     // Front paws stand on the ground on their own, so they stay put while the
@@ -1771,7 +1798,7 @@ sf::Transform CatRig::worldTransform(int part) const {
 
     sf::Transform t;
     if (def.parent < 0) {
-        t.translate(m_ground + def.attach + pose.offset);
+        t.translate(m_ground + m_dash + def.attach + pose.offset);
     } else {
         t = worldTransform(def.parent);
         t.translate(def.attach + pose.offset);
@@ -2014,7 +2041,7 @@ bool CatRig::canReach(sf::Vector2f point) const {
 }
 
 bool CatRig::bat(sf::Vector2f target) {
-    if (m_batSide >= 0 || m_rollTime >= 0.0f || m_sleepAmount > 0.2f || m_curl > 0.3f || m_reachTime >= 0.0f || !canReach(target)) return false;   // (Not from a loaf)
+    if (m_zoomTime >= 0.0f || m_batSide >= 0 || m_rollTime >= 0.0f || m_sleepAmount > 0.2f || m_curl > 0.3f || m_reachTime >= 0.0f || !canReach(target)) return false;   // (Not from a loaf)
     m_batSide  = (target.x < m_ground.x) ? 0 : 1;
     m_batTime  = 0.0f;
     m_batReach = target - pawRestCentre(m_batSide);
@@ -2033,7 +2060,7 @@ bool CatRig::canSwat(sf::Vector2f point) const {
 }
 
 bool CatRig::swat(sf::Vector2f target) {
-    if (m_batSide >= 0 || m_rollTime >= 0.0f || m_sleepAmount > 0.2f || m_curl > 0.3f || m_reachTime >= 0.0f ||
+    if (m_zoomTime >= 0.0f || m_batSide >= 0 || m_rollTime >= 0.0f || m_sleepAmount > 0.2f || m_curl > 0.3f || m_reachTime >= 0.0f ||
         m_held > 0.05f || m_groomTime >= 0.0f || !canSwat(target)) return false;
     m_batSide  = (target.x < m_ground.x) ? 0 : 1;
     m_batTime  = 0.0f;
@@ -2340,4 +2367,13 @@ std::optional<sf::Vector2f> CatRig::treatPoint() const {
     const int side = m_groomEat ? m_groomSide : m_batSide;
     if (side < 0) return std::nullopt;
     return worldTransform(side == 0 ? PawLeft : PawRight).transformPoint({32.0f, 24.0f});
+}
+
+bool CatRig::zoomies() {
+    if (!m_builtIn || m_zoomTime >= 0.0f || m_sleepAmount > 0.2f || m_held > 0.05f || m_batSide >= 0 ||
+        m_groomTime >= 0.0f || m_rollTime >= 0.0f || m_reachTime >= 0.0f || m_curl > 0.05f) return false;
+    m_zoomTime = 0.0f;
+    thunder();   // Puffed up, ears back, eyes wide
+    m_kneadTime = std::min(m_kneadTime, 0.0f);
+    return true;
 }

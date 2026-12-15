@@ -50,6 +50,7 @@ public:
         bool  loaf        = false;          // Settled in a loaf, paws tucked and tail wrapped, but awake (keeping you company while you focus)
         bool  basking     = false;          // A sunny day: eyes drift shut contentedly, chin up, ears soft
         bool  loud        = false;          // Music playing very loud: ears flat, and now and then a paw over an ear
+        bool  lateNight   = false;          // Late at night: it yawns now and then even awake
     };
 
     // Loads custom art from a folder's rig.ini, or draws the built-in cat when there is none.
@@ -128,7 +129,7 @@ public:
     bool busy() const {
         return m_batSide >= 0 || m_pounceTime >= 0.0f || m_dilate > 0.01f || m_hunt > 0.01f ||
                m_rollTime >= 0.0f || m_happyWiggle >= 0.0f || m_grumpyTime > 0.0f || m_groomTime >= 0.0f ||
-               m_dripTime > 0.0f || m_held > 0.001f || m_shakeTime >= 0.0f || m_reachTime >= 0.0f || m_puffTime >= 0.0f || std::abs(m_swing.value) > 0.05f;
+               m_dripTime > 0.0f || m_held > 0.001f || m_shakeTime >= 0.0f || m_reachTime >= 0.0f || m_puffTime >= 0.0f || m_zoomTime >= 0.0f || std::abs(m_swing.value) > 0.05f;
     }
     bool bat(sf::Vector2f target);
     // The same swipe low along the ground (at a ball of yarn): canSwat says whether
@@ -148,6 +149,9 @@ public:
     // Reaches a front paw up toward a point (however far: it only shows the way) and taps
     // at it a few times, pads out; false if it's busy with its paws
     bool reachToward(sf::Vector2f point);
+    // Evening zoomies: a crouch, then a mad dash left and right across its window
+    // and back, puffed up with its ears back; false if it's busy or sleepy
+    bool zoomies();
     // A big stretch, up tall and back down, with a yawn
     void stretch() { m_stretchTime = 0.0f; m_yawnTime = 0.0f; }
     // A new song came on: ears flick, a curious glance and head tilt, and for a
@@ -304,6 +308,8 @@ private:
     float m_baskTimer     = 2.0f;
     float m_puffTime      = -1.0f;     // Seconds since a thunderclap made it puff up, <0 = none
     float m_puff          = 0.0f;      // 0..1 how puffed up it is (the tail is drawn thicker)
+    float m_zoomTime      = -1.0f;     // Seconds into a burst of zoomies, <0 = none
+    sf::Vector2f m_dash;               // How far it has run from its spot (zoomies), art px
     sf::Vector2f m_reachDir;           // Which way it reaches (unit, up)
     float m_held          = 0.0f;      // 0..1 dangling, picked up
     bool  m_wasHeld       = false;

@@ -53,6 +53,7 @@ private:
     void presentBuffer(sf::RenderTexture& buffer, sf::RenderWindow& window, sf::Vector2f logicalSize);
     void drawCat();
     bool isUserIdle() const;
+    void updateRoutine(CatRig::Inputs& in);   // Morning stretch, evening zoomies, sleepier late at night
     void updateMarqueeText();
     void updatePomodoro(float dt);
     void updateClockSignText();
@@ -232,6 +233,9 @@ private:
     // System Audio (any app) & Music Source Routing
     SystemAudioMonitor         m_systemAudio;
     float                      m_loudEnergy = 0.0f;   // Music loudness over the last couple of seconds
+    int                        m_stretchDay = 0, m_zoomDay = 0;   // Days (yyyymmdd) of the last morning stretch and zoomies plan
+    int                        m_zoomAt     = 0;                  // Minute of the day the evening zoomies come
+    bool                       m_zoomDone   = false;
     bool                       m_systemAudioActive = false; // Sustained sound from any app
     float                      m_systemSoundTime   = 0.0f;
     float                      m_systemSilenceTime = 0.0f;

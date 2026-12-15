@@ -1941,6 +1941,7 @@ void DesktopCompanion::updateAnimation(float dt) {
         in.raining     = m_isRaining;
         in.sleepy      = !m_musicActive && isUserIdle() && m_pomodoroAlert <= 0.0f;   // (Time's up: it stays awake to tell you)
         in.loaf        = m_pomodoroMode == PomodoroMode::Focus && m_pomodoroRunning;   // Keeps you company while you focus
+        updateRoutine(in);
         in.basking     = m_weatherKnown && m_weatherCondition == "Sunny" && m_isDaytime && !m_isRaining && !m_musicActive;   // Sunbathing
         in.held          = m_carrying;            // Picked up: dangles and swings
         in.carryVelocity = m_carryVel;
@@ -2219,7 +2220,11 @@ bool DesktopCompanion::isUserIdle() const {
     if (!GetLastInputInfo(&info)) return false;
     const DWORD idleMs = GetTickCount() - info.dwTime;
     if (m_settings.sleepAfterMinutes <= 0) return false;   // Never naps
-    return idleMs >= static_cast<DWORD>(m_settings.sleepAfterMinutes) * 60u * 1000u;
+    DWORD after = static_cast<DWORD>(m_settings.sleepAfterMinutes) * 60u * 1000u;
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    if (now.wHour >= 23 || now.wHour < 5) after = std::max<DWORD>(60u * 1000u, after / 2);   // Sleepier late at night
+    return idleMs >= after;
 }
 
 /**
@@ -3476,5 +3481,38 @@ void DesktopCompanion::updateFullscreen(float dt) {
         m_fsHideClock = hideClock;
         m_clockWindow.setVisible(m_settings.showClock && !hideClock);
         if (!hideClock) m_clockDirty = true;
+    }
+}
+
+// =============================================================================
+// Daily Routine
+// =============================================================================
+
+/**
+ *  Its day, by the clock: the first time it's up and about in the morning it
+ * has a big stretch; once each evening, at a random moment between 6 and 10,
+ * it gets the zoomies; late at night (11 till 5) it yawns now and then and
+ * dozes off sooner (see isUserIdle).
+ */
+void DesktopCompanion::updateRoutine(CatRig::Inputs& in) {
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    const int today   = now.wYear * 10000 + now.wMonth * 100 + now.wDay;
+    const int minutes = now.wHour * 60 + now.wMinute;
+    in.lateNight = now.wHour >= 23 || now.wHour < 5;
+
+    const bool free = m_cat.sleepAmount() < 0.1f && !m_cat.busy() && !in.held && !in.purring && !m_cat.eating();
+    if (now.wHour >= 5 && now.wHour < 11 && m_stretchDay != today && free) {
+        m_cat.stretch();
+        m_stretchDay = today;
+    }
+    if (m_zoomDay != today) {
+        m_zoomDay  = today;
+        m_zoomAt   = 18 * 60 + std::uniform_int_distribution<int>(0, 240)(m_rng);
+        m_zoomDone = false;
+    }
+    if (!m_zoomDone && minutes >= m_zoomAt && minutes < 22 * 60 + 30 && free && m_cat.zoomies()) {
+        m_zoomDone = true;
+        std::cout << "[Info] Evening zoomies!" << std::endl;
     }
 }
