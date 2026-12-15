@@ -247,6 +247,7 @@ private:
     float                      m_systemSilenceTime = 0.0f;
     float                      m_nowPlayingTimer   = 0.0f;
     std::string                m_nowPlayingTitle;           // From Spotify / YouTube window titles
+    bool                       m_napping    = false;   // Sent off for a nap by its hotkey (until woken)
     std::string                m_lastSong;                  // Last song the cat noticed (a new one makes it perk up)
     bool                       m_sourcePlaying     = false; // Active source is playing (marquee + pause icon)
     bool                       m_musicActive       = false; // Any music audible (drives visual effects)

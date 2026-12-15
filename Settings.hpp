@@ -45,6 +45,7 @@ struct Settings {
     unsigned int hotkeyNext         = 'N';
     unsigned int hotkeyPrevious     = 'B';
     unsigned int hotkeyToggleSource = 'M';
+    unsigned int hotkeyNap          = 'Z';     // Sends the cat off for a nap (again: wakes it)
 
     // Pomodoro
     int focusMinutes = 25;

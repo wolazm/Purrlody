@@ -172,6 +172,7 @@ Settings Settings::load(const fs::path& path) {
         else if (key == "next")                   parseHotkey(key, value, s.hotkeyNext);
         else if (key == "previous")               parseHotkey(key, value, s.hotkeyPrevious);
         else if (key == "toggle_source")          parseHotkey(key, value, s.hotkeyToggleSource);
+        else if (key == "nap")                    parseHotkey(key, value, s.hotkeyNap);
         else if (key == "focus_minutes")          parseInt(key, value, 1, 240, s.focusMinutes);
         else if (key == "break_minutes")          parseInt(key, value, 1, 120, s.breakMinutes);
         else if (key == "show_cat")               parseBool(key, value, s.showCat);
@@ -250,6 +251,8 @@ bool Settings::save(const fs::path& path) const {
            "next = " << hotkeyText(hotkeyNext) << "\n"
            "previous = " << hotkeyText(hotkeyPrevious) << "\n"
            "toggle_source = " << hotkeyText(hotkeyToggleSource) << "\n"
+           "# Ctrl+Alt + this key sends the cat off for a nap; press it again (or pet it) to wake it\n"
+           "nap = " << hotkeyText(hotkeyNap) << "\n"
            "\n"
            "[pomodoro]\n"
            "focus_minutes = " << focusMinutes << "\n"

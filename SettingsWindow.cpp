@@ -20,7 +20,7 @@ namespace {
     enum ControlId : int {
         IDC_CITY = 100, IDC_DISPLAY_CITY, IDC_API_KEY, IDC_UNITS, IDC_UPDATE_MINUTES,
         IDC_SOURCE, IDC_FOLDER, IDC_BROWSE, IDC_THRESHOLD,
-        IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS, IDC_HOTKEY_SOURCE, IDC_TYPING_BREAK,
+        IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS, IDC_HOTKEY_SOURCE, IDC_HOTKEY_NAP, IDC_TYPING_BREAK,
         IDC_FOCUS, IDC_BREAK,
         IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_FOOD_BOWL, IDC_HIDE_FULLSCREEN, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR, IDC_CAT_NAME, IDC_SEASONAL,
         IDC_SLEEP_AFTER,
@@ -178,7 +178,7 @@ namespace {
 
     constexpr int TEXT_FIELDS[] = {IDC_CITY, IDC_DISPLAY_CITY, IDC_API_KEY, IDC_UPDATE_MINUTES, IDC_FOLDER,
                                    IDC_THRESHOLD, IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS,
-                                   IDC_HOTKEY_SOURCE, IDC_FOCUS, IDC_BREAK, IDC_TYPING_BREAK, IDC_SLEEP_AFTER, IDC_CAT_NAME};
+                                   IDC_HOTKEY_SOURCE, IDC_HOTKEY_NAP, IDC_FOCUS, IDC_BREAK, IDC_TYPING_BREAK, IDC_SLEEP_AFTER, IDC_CAT_NAME};
     constexpr int COMBO_FIELDS[] = {IDC_UNITS, IDC_SOURCE, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR};
     constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_FOOD_BOWL, IDC_HIDE_FULLSCREEN, IDC_SEASONAL};
 
@@ -306,7 +306,7 @@ namespace {
         y += GROUP_TOP + 3 * ROW_STEP + 6 + 8;
 
         // Hotkeys ----------------------------------------------------------
-        addGroup(L"Global hotkeys (Ctrl+Alt + key)", y, GROUP_TOP + 2 * ROW_STEP + 26);
+        addGroup(L"Global hotkeys (Ctrl+Alt + key)", y, GROUP_TOP + 3 * ROW_STEP + 26);
         row = y + GROUP_TOP;
         addLabel(L"Play / Pause:", LABEL_X, row);
         addHotkeyEdit(IDC_HOTKEY_PLAY, FIELD_X, row);
@@ -318,8 +318,12 @@ namespace {
         addLabel(L"Switch source:", COLUMN2_X, row, 100);
         addHotkeyEdit(IDC_HOTKEY_SOURCE, COLUMN2_FIELD_X, row);
         row += ROW_STEP;
+        addLabel(L"Nap:", LABEL_X, row);
+        addHotkeyEdit(IDC_HOTKEY_NAP, FIELD_X, row);
+        addHint(L"a nap now; press again (or pet it) to wake it", FIELD_X + 48, row, 280);
+        row += ROW_STEP;
         addHint(L"One letter or digit each. Leave empty to turn a hotkey off.", LABEL_X, row - 4, 420);
-        y += GROUP_TOP + 2 * ROW_STEP + 26 + 8;
+        y += GROUP_TOP + 3 * ROW_STEP + 26 + 8;
 
         // Pomodoro ---------------------------------------------------------
         addGroup(L"Pomodoro timer and breaks", y, GROUP_TOP + 2 * ROW_STEP + 6);
@@ -393,6 +397,7 @@ namespace {
         setText(IDC_HOTKEY_NEXT, hotkey(s.hotkeyNext));
         setText(IDC_HOTKEY_PREVIOUS, hotkey(s.hotkeyPrevious));
         setText(IDC_HOTKEY_SOURCE, hotkey(s.hotkeyToggleSource));
+        setText(IDC_HOTKEY_NAP, hotkey(s.hotkeyNap));
 
         setText(IDC_FOCUS, std::to_wstring(s.focusMinutes));
         setText(IDC_SLEEP_AFTER, std::to_wstring(s.sleepAfterMinutes));
@@ -482,9 +487,9 @@ namespace {
             if (!ok) return fail(IDC_THRESHOLD, L"Sound threshold must be a number from 0.0005 to 0.5 (default 0.01).");
         }
 
-        unsigned int keys[4] = {};
-        const int keyIds[4] = {IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS, IDC_HOTKEY_SOURCE};
-        for (int i = 0; i < 4; ++i) {
+        unsigned int keys[5] = {};
+        const int keyIds[5] = {IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS, IDC_HOTKEY_SOURCE, IDC_HOTKEY_NAP};
+        for (int i = 0; i < 5; ++i) {
             if (!readHotkey(keyIds[i], keys[i])) return false;
             for (int j = 0; j < i; ++j) {
                 if (keys[i] != 0 && keys[i] == keys[j]) {
@@ -516,6 +521,7 @@ namespace {
         s.hotkeyNext           = keys[1];
         s.hotkeyPrevious       = keys[2];
         s.hotkeyToggleSource   = keys[3];
+        s.hotkeyNap            = keys[4];
         s.focusMinutes         = focus;
         s.breakMinutes         = breakLength;
         s.showCat              = IsDlgButtonChecked(g.hwnd, IDC_SHOW_CAT) == BST_CHECKED;

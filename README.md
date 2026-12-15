@@ -238,6 +238,7 @@ The cat reacts to **any** audio playing on your PC, whichever source is selected
   * **`Ctrl+Alt+N`**: Next track.
   * **`Ctrl+Alt+B`**: Previous track ("back").
   * **`Ctrl+Alt+M`**: Switch music source (System ↔ Local).
+  * **`Ctrl+Alt+Z`**: Nap now: the cat dozes off right away, even with music playing or while you work. Press it again, pet it, pick it up or give it a treat to wake it (a Pomodoro alarm wakes it too).
   * Change or disable the letters in the `[hotkeys]` section of `settings.ini`. If another app already owns a combo, a warning is printed and that hotkey is skipped.
 * **Keyboard Hotkeys** (when the cat's window is focused):
   * **`Space`**: Play / Pause.
@@ -281,7 +282,7 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 | | `name` | (empty) | Your cat's name: its initial is engraved on the collar tag and it is written on the food bowl (empty = a paw print; also set from the settings window) |
 | | `sleep_after_minutes` | `5` | Minutes with no keyboard or mouse input before it naps; 0 = never (also set in the settings window) |
 | | `purr_volume`, `meow_volume` | `60`, `70` | Loudness, 0-100 (0 = silent) |
-| `[hotkeys]` | `play_pause`, `next`, `previous`, `toggle_source` | `P`, `N`, `B`, `M` | `Ctrl+Alt+<letter or digit>`, or `none` |
+| `[hotkeys]` | `play_pause`, `next`, `previous`, `toggle_source`, `nap` | `P`, `N`, `B`, `M`, `Z` | `Ctrl+Alt+<letter or digit>`, or `none` |
 | `[pomodoro]` | `focus_minutes`, `break_minutes` | `25`, `5` | Timer lengths |
 | `[windows]` | `show_cat`, `show_clock` | `true` | Window visibility (also set from the tray) |
 | `[windows]` | `always_on_top` | `true` | Keep the cat and clock above other windows (also set from the tray and the settings window) |

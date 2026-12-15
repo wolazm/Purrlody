@@ -34,6 +34,7 @@ namespace {
         keys.next         = settings.hotkeyNext;
         keys.previous     = settings.hotkeyPrevious;
         keys.toggleSource = settings.hotkeyToggleSource;
+        keys.nap          = settings.hotkeyNap;
         return keys;
     }
 
@@ -484,6 +485,7 @@ void DesktopCompanion::handleTrayCommands() {
         }
     }
     if (commands & TrayController::CmdGiveTreat) dropTreat();
+    if ((commands & TrayController::CmdNap) && catShown()) m_napping = !m_napping;   // A nap now (or wake up)
     if (commands & TrayController::CmdToggleYarn) {
         m_settings.yarnBall = !m_settings.yarnBall;
         changed = true;
@@ -682,8 +684,10 @@ void DesktopCompanion::updateCatDrag(float dt) {
         return;
     }
     const sf::Vector2i target = sf::Vector2i{cursor.x, cursor.y} - m_grabOffset;
-    if (!m_carrying && (std::abs(target.x - m_grabStart.x) > 4 || std::abs(target.y - m_grabStart.y) > 4))
+    if (!m_carrying && (std::abs(target.x - m_grabStart.x) > 4 || std::abs(target.y - m_grabStart.y) > 4)) {
         m_carrying = true;
+        m_napping  = false;   // Picked up: that wakes it
+    }
     if (!m_carrying) return;
     if (target != m_window.getPosition()) {
         // (The move hook brings the clock along)
@@ -1441,6 +1445,7 @@ void DesktopCompanion::triggerPetEffect(sf::Vector2f clickPos) {
     // one is still going doesn't cut it off
     const bool canMeow = m_meow && m_settings.meowSound && m_settings.meowVolume > 0;   // (Off: no meow, mouth stays shut)
     // Over-petted: no meow, no flowers, and the purr stops for a moment
+    m_napping = false;   // A pet wakes it from a nap
     if (!m_cat.pet(canMeow)) { m_purrTime = 0.0f; return; }
     meow(0.55f);
 
@@ -1937,7 +1942,8 @@ void DesktopCompanion::updateAnimation(float dt) {
         in.loud        = m_musicActive && m_systemAudio.volume() >= 0.8f && m_loudEnergy >= 0.012f;
         in.beat        = m_beatThisFrame;
         in.raining     = m_isRaining;
-        in.sleepy      = !m_musicActive && isUserIdle() && m_pomodoroAlert <= 0.0f;   // (Time's up: it stays awake to tell you)
+        if (m_pomodoroAlert > 0.0f) m_napping = false;   // (Time's up: it stays awake to tell you)
+        in.sleepy      = m_napping || (!m_musicActive && isUserIdle() && m_pomodoroAlert <= 0.0f);
         in.loaf        = m_pomodoroMode == PomodoroMode::Focus && m_pomodoroRunning;   // Keeps you company while you focus
         updateRoutine(in);
         updateTyping(dt);
@@ -3186,6 +3192,7 @@ bool DesktopCompanion::clickBowl(sf::Vector2f clickPos) {
  */
 void DesktopCompanion::dropTreat() {
     if (!m_settings.showCat || static_cast<int>(m_treats.size()) >= MAX_TREATS) return;
+    m_napping = false;   // Treats wake it up
     auto uniform = [this](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(m_rng); };
     const sf::FloatRect r = bowlRect();
     const float floor = bowlShown() ? r.position.y + 2.0f : r.position.y + r.size.y - 2.5f;

@@ -52,6 +52,7 @@ namespace {
         { TrayController::CmdNext,         &TrayController::Hotkeys::next,         "next track" },
         { TrayController::CmdPrevious,     &TrayController::Hotkeys::previous,     "previous track" },
         { TrayController::CmdToggleSource, &TrayController::Hotkeys::toggleSource, "switch music source" },
+        { TrayController::CmdNap,          &TrayController::Hotkeys::nap,          "nap" },
     };
 
     LRESULT CALLBACK trayWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
