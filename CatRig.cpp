@@ -25,8 +25,8 @@ namespace {
     constexpr int   TAIL_STRIPE_SEGMENTS[] = {1, 4, 7};
     // Curled up asleep: extra bend per joint, base out, so the tail goes out,
     // arcs down round its hip and lies along the ground across its paws
-    constexpr float TAIL_CURL[] = {70.0f, 40.0f, 30.0f, 28.0f, 26.0f, 24.0f, 20.0f, 12.0f, -2.0f, -6.0f, 8.0f, 14.0f};
-    constexpr float TAIL_CURL_RAISE = 74.0f;   // Its base rises behind the body, so the tail has room to wrap down round
+    constexpr float TAIL_CURL[] = {82.0f, 52.0f, 38.0f, 30.0f, 22.0f, 14.0f, 8.0f, 4.0f, 0.0f, -2.0f, 4.0f, 8.0f};
+    constexpr float TAIL_CURL_RAISE = 55.0f;   // Its base rises behind the body, so the tail has room to wrap down round
     constexpr float TAIL_FRONT_FROM = 4.5f;    // Curled, the tail is drawn again in front of the paws from this joint out
     // Dangling, picked up: how far it lifts in its window (art px), how much lower
     // its paws hang, its tail drooping in a lazy J (extra bend per joint), and
