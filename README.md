@@ -194,7 +194,7 @@ Purrlody adds an icon to the notification area (it may be under the **^** overfl
 * **Music notes**: show or hide the notes that float up to the beat while music plays (on by default); with them off the cat still bobs to the music, it just has nothing to bat at
 * **Yarn ball**: show or hide the ball of yarn beside the cat (on by default)
 * **Size**: small, medium (the default) or large, for the cat and the clock together. The cat stays sitting on the same spot as it grows or shrinks
-* **Collar**: a collar with a little gold bell (red by default; blue, green, pink, purple, yellow or none) in the settings window. The bell swings as the cat moves (silently)
+* **Collar**: a collar with a little gold name tag (red by default; blue, green, pink, purple, yellow or none) in the settings window. Type your cat's name in "Name" and its initial is engraved on the tag (no name: a paw print). The tag swings as the cat moves
 * **Coat**: tabby (orange, the default), black, calico, tuxedo or torbie (a brown tabby with ginger patches, white bib and socks and green eyes), in the settings window. The cat redraws itself in its new colours at once, and the clock's ears change to match (custom art from `rig.ini` keeps its own colours)
 * **Reset window positions**: move the cat back to the bottom-right corner and the clock to just above it
 * **Start with Windows**: launch automatically when you sign in
@@ -268,7 +268,8 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 | | `hide_in_fullscreen` | `true` | Hide the cat and clock while a game, video or presentation is full screen on their monitor |
 | | `size` | `medium` | How big the cat and clock are: `small` (75%), `medium` or `large` (150%), on top of Windows' display scale (also set from the tray and the settings window) |
 | | `coat` | `tabby` | The built-in cat's colours: `tabby` (orange, striped), `black`, `calico` (white with orange and black patches) `tuxedo` (black with a white chest, muzzle and paws) or `torbie` (brown tabby with ginger patches, white bib and socks, green eyes); also set from the settings window |
-| | `collar` | `red` | A collar with a bell: `none`, `red`, `blue`, `green`, `pink`, `purple` or `yellow` (also set from the settings window) |
+| | `collar` | `red` | A collar with a name tag: `none`, `red`, `blue`, `green`, `pink`, `purple` or `yellow` (also set from the settings window) |
+| | `name` | (empty) | Your cat's name: its initial is engraved on the collar tag (empty = a paw print; also set from the settings window) |
 | | `sleep_after_minutes` | `5` | Minutes with no keyboard or mouse input before it naps; 0 = never (also set in the settings window) |
 | | `purr_volume`, `meow_volume` | `60`, `70` | Loudness, 0-100 (0 = silent) |
 | `[hotkeys]` | `play_pause`, `next`, `previous`, `toggle_source` | `P`, `N`, `B`, `M` | `Ctrl+Alt+<letter or digit>`, or `none` |

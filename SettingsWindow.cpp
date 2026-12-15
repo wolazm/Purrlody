@@ -22,7 +22,7 @@ namespace {
         IDC_SOURCE, IDC_FOLDER, IDC_BROWSE, IDC_THRESHOLD,
         IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS, IDC_HOTKEY_SOURCE,
         IDC_FOCUS, IDC_BREAK,
-        IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_HIDE_FULLSCREEN, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR,
+        IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_HIDE_FULLSCREEN, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR, IDC_CAT_NAME,
         IDC_SLEEP_AFTER,
         IDC_EDIT_AS_TEXT,
         IDC_HINT = 900 // Gray helper text
@@ -178,7 +178,7 @@ namespace {
 
     constexpr int TEXT_FIELDS[] = {IDC_CITY, IDC_DISPLAY_CITY, IDC_API_KEY, IDC_UPDATE_MINUTES, IDC_FOLDER,
                                    IDC_THRESHOLD, IDC_HOTKEY_PLAY, IDC_HOTKEY_NEXT, IDC_HOTKEY_PREVIOUS,
-                                   IDC_HOTKEY_SOURCE, IDC_FOCUS, IDC_BREAK, IDC_SLEEP_AFTER};
+                                   IDC_HOTKEY_SOURCE, IDC_FOCUS, IDC_BREAK, IDC_SLEEP_AFTER, IDC_CAT_NAME};
     constexpr int COMBO_FIELDS[] = {IDC_UNITS, IDC_SOURCE, IDC_CAT_SIZE, IDC_COAT, IDC_COLLAR};
     constexpr int CHECK_FIELDS[] = {IDC_SHOW_CAT, IDC_SHOW_CLOCK, IDC_START_WITH_WINDOWS, IDC_ALWAYS_ON_TOP, IDC_PURR_SOUND, IDC_MEOW_SOUND, IDC_MUSIC_NOTES, IDC_YARN_BALL, IDC_HIDE_FULLSCREEN};
 
@@ -357,6 +357,8 @@ namespace {
         addCombo(IDC_COAT, LABEL_X + 44, row - 2, 110, {L"Tabby", L"Black", L"Calico", L"Tuxedo", L"Torbie"});
         addLabel(L"Collar:", LABEL_X + 170, row, 46);
         addCombo(IDC_COLLAR, LABEL_X + 218, row - 2, 90, {L"None", L"Red", L"Blue", L"Green", L"Pink", L"Purple", L"Yellow"});
+        addLabel(L"Name:", LABEL_X + 320, row, 42);
+        addEdit(IDC_CAT_NAME, LABEL_X + 364, row, 76);
         y += GROUP_TOP + 5 * 28 + 6 + 12;
 
         // Buttons ----------------------------------------------------------
@@ -368,6 +370,7 @@ namespace {
 
     void fillControls(const Settings& s) {
         setText(IDC_CITY, widen(s.city));
+        setText(IDC_CAT_NAME, widen(s.name));
         setText(IDC_DISPLAY_CITY, widen(s.displayCity));
         setText(IDC_API_KEY, widen(s.weatherApiKey));
         SendMessageW(item(IDC_UNITS), CB_SETCURSEL, s.metric ? 1 : 0, 0);
@@ -487,6 +490,7 @@ namespace {
         if (folder.empty()) return fail(IDC_FOLDER, L"Choose a music folder.");
 
         s.city                 = narrow(getText(IDC_CITY));
+        s.name                 = narrow(getText(IDC_CAT_NAME));
         s.displayCity          = narrow(getText(IDC_DISPLAY_CITY));
         s.weatherApiKey        = narrow(getText(IDC_API_KEY));
         s.metric               = SendMessageW(item(IDC_UNITS), CB_GETCURSEL, 0, 0) == 1;

@@ -74,9 +74,12 @@ public:
     // Changes the built-in cat's coat, redrawing it (custom art keeps its own)
     void setCoat(const Coat& coat);
     const Coat& coat() const { return m_coat; }
-    // A collar (built-in cat), with a little bell hanging at the front that swings as
+    // A collar (built-in cat), with a name tag hanging at the front that swings as
     // it moves; nullopt = no collar
     void setCollar(std::optional<sf::Color> color);
+    // The name on its tag (UTF-8): the tag shows its initial, or a paw print with no
+    // name (or no font). The font must outlive the rig
+    void setName(const sf::Font* font, const std::string& name);
 
     void update(float dt, const Inputs& in);
     void draw(sf::RenderTarget& target, sf::RenderStates states) const;
@@ -207,6 +210,8 @@ private:
     bool         m_builtIn = false;
     Coat         m_coat    = coatNamed("tabby");
     std::optional<sf::Color> m_collar;
+    const sf::Font*          m_tagFont = nullptr;
+    sf::String               m_tagInitial;      // Engraved on the tag (empty: a paw print)
 
     // A damped spring: chases its target with a little overshoot and settle,
     // which is what makes the motion feel soft and alive. kick() adds a push.
@@ -294,11 +299,11 @@ private:
     float m_shakeTime     = -1.0f;     // Seconds since it was set down (lands, then shakes itself), <0 = none
     sf::Vector2f m_hangPivot;          // Where it hangs from while carried, rig coordinates
     Spring m_swing;                    // Degrees it swings from there, trailing behind the way it is carried
-    // The collar's bell: a little pendulum (degrees from hanging straight down) pushed
+    // The collar's name tag: a little pendulum (degrees from hanging straight down) pushed
     // about by how its collar moves
-    Spring       m_bell;
-    sf::Vector2f m_bellPrevPos, m_bellPrevVel;
-    int          m_bellFrames   = 0;      // Frames of history (none yet: no jolt from a standing start)
+    Spring       m_tagSwing;
+    sf::Vector2f m_tagPrevPos, m_tagPrevVel;
+    int          m_tagFrames   = 0;      // Frames of history (none yet: no jolt from a standing start)
     sf::Vector2f m_microFlick;         // Tiny gaze offset while holding a look, art px
     float m_microTimer    = 0.5f;      // Until the next tiny flick
 
@@ -346,8 +351,8 @@ private:
     void drawBatLeg(sf::RenderTarget& target, const sf::Transform& base) const;
     // A foreleg from a shoulder inside the body (body coordinates) down to that side's paw, drawn behind the body
     void drawForeleg(sf::RenderTarget& target, const sf::Transform& base, int side, sf::Vector2f shoulderLocal) const;
-    void updateBell(float dt);
-    void drawBell(sf::RenderTarget& target, const sf::Transform& base) const;
+    void updateTag(float dt);
+    void drawTag(sf::RenderTarget& target, const sf::Transform& base) const;
     Spring m_earLeft, m_earRight;      // Degrees
     std::array<Spring, TAIL_SEGMENTS> m_tail;   // Bend at each tail joint, degrees
     Spring m_umbrellaSway;             // Degrees (built-in leaf plant: how far the stem bends)

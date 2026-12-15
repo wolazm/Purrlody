@@ -200,6 +200,7 @@ bool DesktopCompanion::initialize() {
     // Load font and initialize text styles for the clock's chalkboard
     if (m_font.openFromFile(Config::FONT_PATH)) {
         m_hasFont = true;
+        m_cat.setName(&m_font, m_settings.name);   // (Its initial, on the collar tag)
         m_clockText.emplace(m_font, "", CLOCK_TEXT_SIZE);
         m_clockText->setFillColor(sf::Color(246, 244, 232));   // Chalk
         m_clockText->setOutlineColor(sf::Color(34, 52, 46));   // Darker board
@@ -410,6 +411,10 @@ void DesktopCompanion::applySettings(const Settings& previous) {
     if (s.coat != previous.coat) applyCoat();
     if (s.collar != previous.collar) {
         m_cat.setCollar(collarColor(s.collar));
+        m_mainDirty = true;
+    }
+    if (s.name != previous.name) {
+        m_cat.setName(m_hasFont ? &m_font : nullptr, s.name);
         m_mainDirty = true;
     }
     if (s.size != previous.size) {   // Bigger or smaller: resize in place and remember the new spots

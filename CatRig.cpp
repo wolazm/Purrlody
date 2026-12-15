@@ -8,6 +8,7 @@
 #include "ShapeArt.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -109,7 +110,7 @@ using namespace ShapeArt;
 // ----------------------------------------------------------------------------
 namespace {
     constexpr float COLLAR_Y     = 58.0f;    // The collar's front, body art px (just under the chin)
-    constexpr float BELL_RADIUS  = 12.0f;
+    constexpr float TAG_RADIUS   = 15.0f;
     constexpr float BAT_SECONDS  = 0.62f;
     constexpr float BAT_REACH    = 175.0f;   // Furthest the paw goes from its resting spot, art px
     constexpr float BAT_HIT_FROM = 0.17f;    // The part of the swipe that can hit something, seconds
@@ -1543,7 +1544,7 @@ void CatRig::update(float dt, const Inputs& in) {
     m_pose[Pupils].offset = sf::Vector2f{std::clamp(m_eyeX.value, -11.0f, 11.0f), std::clamp(m_eyeY.value, -7.0f, 7.0f)}
                           * (1.0f - 0.45f * m_dilate);   // Big pupils have less room to move
 
-    updateBell(dt);
+    updateTag(dt);
 
     if (!m_builtIn) {
         // Umbrella: gentle sway in the wind
@@ -1896,7 +1897,7 @@ void CatRig::draw(sf::RenderTarget& target, sf::RenderStates states) const {
         }
         states.transform = base * worldTransform(part);
         target.draw(sf::Sprite(m_parts[part].texture), states);
-        if (part == Body) drawBell(target, base);   // On its chest, under the chin
+        if (part == Body) drawTag(target, base);   // On its chest, under the chin
     }
     if (outlinesDrawn && !detailsDrawn) drawLayers(&PartDef::detailLayer);
     if (m_builtIn && m_curl > 0.9f) drawBuiltInTail(target, base, TAIL_FRONT_FROM);   // Curled up: wrapped in front of its paws
@@ -2187,17 +2188,17 @@ void CatRig::dripStartle() {
 }
 
 // =============================================================================
-// Collar Bell
+// Collar Name Tag
 // =============================================================================
 
 /**
- *  The bell hangs from the front of the collar like a little pendulum. Where
+ *  The name tag hangs from the front of the collar like a little pendulum. Where
  * the collar goes (breathing, a squash from a pet, a swipe, a pounce, the
  * swing as it's carried) pushes it about: sideways jerks swing it, and a bump
  * up or down sets it wobbling; then it swings back and settles.
  */
-void CatRig::updateBell(float dt) {
-    if (!m_builtIn || !m_collar || dt <= 0.0f) { m_bellFrames = 0; return; }
+void CatRig::updateTag(float dt) {
+    if (!m_builtIn || !m_collar || dt <= 0.0f) { m_tagFrames = 0; return; }
     // Where the collar's front is, as drawn (including the swing while carried)
     sf::Vector2f p = worldTransform(Body).transformPoint({115.0f, COLLAR_Y + 4.0f});
     if (std::abs(m_swing.value) > 0.001f) {
@@ -2205,50 +2206,75 @@ void CatRig::updateBell(float dt) {
         swing.rotate(sf::degrees(m_swing.value), m_hangPivot);
         p = swing.transformPoint(p);
     }
-    const sf::Vector2f vel = (m_bellFrames > 0) ? (p - m_bellPrevPos) / dt : sf::Vector2f{};
-    const sf::Vector2f acc = (m_bellFrames > 1) ? (vel - m_bellPrevVel) / dt : sf::Vector2f{};
-    m_bellPrevPos = p;
-    m_bellPrevVel = vel;
-    m_bellFrames  = std::min(m_bellFrames + 1, 2);
+    const sf::Vector2f vel = (m_tagFrames > 0) ? (p - m_tagPrevPos) / dt : sf::Vector2f{};
+    const sf::Vector2f acc = (m_tagFrames > 1) ? (vel - m_tagPrevVel) / dt : sf::Vector2f{};
+    m_tagPrevPos = p;
+    m_tagPrevVel = vel;
+    m_tagFrames  = std::min(m_tagFrames + 1, 2);
 
     // Swings back from its collar's sideways jerks (and hangs down again); a bump
     // up or down sets it wobbling one way or the other
     const float wobble = (std::sin(37.0f * m_time) < 0.0f) ? -1.0f : 1.0f;
-    m_bell.kick((-acc.x * 1.5f + wobble * std::abs(acc.y) * 0.15f) * dt);
-    m_bell.update(0.0f, 90.0f, 3.2f, dt);
-    m_bell.value = std::clamp(m_bell.value, -70.0f, 70.0f);
+    m_tagSwing.kick((-acc.x * 1.5f + wobble * std::abs(acc.y) * 0.15f) * dt);
+    m_tagSwing.update(0.0f, 90.0f, 3.2f, dt);
+    m_tagSwing.value = std::clamp(m_tagSwing.value, -70.0f, 70.0f);
 
 }
 
+void CatRig::setName(const sf::Font* font, const std::string& name) {
+    m_tagFont = font;
+    m_tagInitial.clear();
+    const sf::String text = sf::String::fromUtf8(name.begin(), name.end());
+    for (char32_t ch : text) {                       // Its first letter, as a capital
+        if (ch == U' ' || ch == U'\t') continue;
+        if (ch < 0x10000) ch = static_cast<char32_t>(std::towupper(static_cast<wint_t>(ch)));
+        m_tagInitial = sf::String(ch);
+        break;
+    }
+}
+
 /**
- *  A round golden bell on a little ring, with a slot and a shine, hanging
- * from the collar's front (it keeps hanging down as the body tilts).
+ *  A round gold name tag on a little ring, engraved with the cat's initial
+ * (or a paw print), hanging from the collar's front (it keeps hanging down
+ * as the body tilts).
  */
-void CatRig::drawBell(sf::RenderTarget& target, const sf::Transform& base) const {
+void CatRig::drawTag(sf::RenderTarget& target, const sf::Transform& base) const {
     if (!m_builtIn || !m_collar) return;
     const float bodyTurn = m_parts[Body].restRotation + m_pose[Body].rotation;
     sf::Transform t = base * worldTransform(Body);
     t.translate({115.0f, COLLAR_Y + 4.0f});
-    t.rotate(sf::degrees(m_bell.value - bodyTurn));
+    t.rotate(sf::degrees(m_tagSwing.value - bodyTurn));
     const sf::RenderStates states(t);
-    const sf::Color line = m_coat.line, gold{246, 198, 72}, shade{214, 152, 46}, shine{255, 240, 190};
+    const sf::Color line = m_coat.line, gold{246, 198, 72}, rim{226, 168, 54}, engraving{150, 98, 34}, shine{255, 240, 190};
     auto circle = [&](sf::Vector2f c, float r, sf::Color color) {
-        sf::CircleShape s(r, 32);
+        sf::CircleShape s(r, 40);
         s.setOrigin({r, r});
         s.setPosition(c);
         s.setFillColor(color);
         target.draw(s, states);
     };
-    const sf::Vector2f centre{0.0f, BELL_RADIUS + 3.0f};
+    const sf::Vector2f centre{0.0f, TAG_RADIUS + 4.0f};
     circle({0.0f, 1.0f}, 5.5f, line);                       // The ring it hangs from
     circle({0.0f, 1.0f}, 2.5f, *m_collar);
-    circle(centre, BELL_RADIUS + 3.5f, line);
-    circle(centre, BELL_RADIUS, gold);
-    sf::RectangleShape slot({BELL_RADIUS * 1.5f, 3.0f});    // The slot across its lower half
-    slot.setOrigin({BELL_RADIUS * 0.75f, 1.5f});
-    slot.setPosition(centre + sf::Vector2f{0.0f, BELL_RADIUS * 0.35f});
-    slot.setFillColor(shade);
-    target.draw(slot, states);
-    circle(centre + sf::Vector2f{0.0f, BELL_RADIUS * 0.62f}, 2.6f, line);
-    circle(centre + sf::Vector2f{-BELL_RADIUS * 0.4f, -BELL_RADIUS * 0.4f}, 2.8f, shine);
+    circle(centre, TAG_RADIUS + 3.5f, line);
+    circle(centre, TAG_RADIUS, rim);
+    circle(centre, TAG_RADIUS - 2.5f, gold);
+    if (m_tagFont && !m_tagInitial.isEmpty()) {
+        // Drawn large and scaled down, so the letter stays crisp
+        constexpr unsigned SIZE = 64;
+        sf::Text letter(*m_tagFont, m_tagInitial, SIZE);
+        letter.setStyle(sf::Text::Bold);
+        letter.setFillColor(engraving);
+        const sf::FloatRect box = letter.getLocalBounds();
+        const float fit = (TAG_RADIUS * 1.15f) / std::max(box.size.x, box.size.y);
+        letter.setOrigin(box.position + box.size / 2.0f);
+        letter.setScale({fit, fit});
+        letter.setPosition(centre);
+        target.draw(letter, states);
+    } else {                                                 // No name: a paw print
+        circle(centre + sf::Vector2f{0.0f, 2.5f}, 4.6f, engraving);
+        for (sf::Vector2f toe : {sf::Vector2f{-5.2f, -3.0f}, sf::Vector2f{-1.8f, -6.0f}, sf::Vector2f{1.8f, -6.0f}, sf::Vector2f{5.2f, -3.0f}})
+            circle(centre + toe, 1.9f, engraving);
+    }
+    circle(centre + sf::Vector2f{-TAG_RADIUS * 0.55f, -TAG_RADIUS * 0.5f}, 2.2f, shine);
 }
