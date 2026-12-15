@@ -144,33 +144,4 @@ bool make(sf::SoundBuffer& out) {
 }
 
 
-bool makeCrunch(sf::SoundBuffer& out) {
-    constexpr unsigned RATE = 44100;
-    constexpr float FIRST = 0.27f, EVERY = 0.34f, LENGTH = 0.09f;
-    std::mt19937 rng(7);
-    std::uniform_real_distribution<float> u(0.0f, 1.0f);
-    std::vector<float> wave(static_cast<size_t>(RATE * (FIRST + 3 * EVERY + LENGTH + 0.05f)), 0.0f);
-    for (int k = 0; k < 4; ++k) {
-        // Each crunch: a crackle of tiny clicks, thick at first and thinning out,
-        // through a bright band (the biscuit cracking) and a duller one (the mouth)
-        BandPass bright(2600.0f + 300.0f * u(rng), 0.9f, RATE), dull(900.0f, 1.2f, RATE);
-        const size_t start = static_cast<size_t>(RATE * (FIRST + k * EVERY + 0.01f * (u(rng) - 0.5f)));
-        const size_t n = static_cast<size_t>(RATE * LENGTH);
-        const float gain = (k == 0) ? 1.0f : 0.85f - 0.1f * k;
-        for (size_t i = 0; i < n && start + i < wave.size(); ++i) {
-            const float t = static_cast<float>(i) / n;
-            const float density = 0.25f * std::pow(1.0f - t, 2.0f);
-            const float click = (u(rng) < density) ? (u(rng) * 2.0f - 1.0f) : 0.0f;
-            const float env = std::min(1.0f, t * 40.0f) * std::pow(1.0f - t, 1.5f);
-            wave[start + i] += gain * env * (1.6f * bright(click) + 0.9f * dull(click));
-        }
-    }
-    float peak = 0.0f;
-    for (float s : wave) peak = std::max(peak, std::abs(s));
-    std::vector<std::int16_t> pcm(wave.size());
-    for (size_t i = 0; i < wave.size(); ++i)
-        pcm[i] = static_cast<std::int16_t>(std::clamp(wave[i] / std::max(peak, 1e-6f) * 0.7f, -1.0f, 1.0f) * 32767.0f);
-    return out.loadFromSamples(pcm.data(), pcm.size(), 1, RATE, {sf::SoundChannel::Mono});
-}
-
 }

@@ -258,8 +258,6 @@ bool DesktopCompanion::initialize() {
         m_purr->setLooping(true);
         m_purr->setVolume(0.0f);
     }
-    // Crunching a treat
-    if (PurrSound::makeCrunch(m_crunchBuffer)) m_crunch.emplace(m_crunchBuffer);
 
     // Meows: every meow* sound in assets/sounds, one picked at random per pet.
     // Each one's loudness over time is measured here, so the mouth can follow it
@@ -2084,12 +2082,7 @@ void DesktopCompanion::updateAnimation(float dt) {
         laserCatInputs(dt, in);
 
         m_cat.update(dt, in);
-        if (m_cat.takeAte()) {   // A treat: crunch, crunch, and a happy purr
-            if (m_crunch && m_settings.meowSound && m_settings.meowVolume > 0) {
-                m_crunch->setVolume(0.8f * static_cast<float>(m_settings.meowVolume));
-                m_crunch->play();
-                m_purrQuiet = std::max(m_purrQuiet, 1.6f);
-            }
+        if (m_cat.takeAte()) {   // A treat: a happy purr
             purr(3.5f);
         }
         yarnStrike();
