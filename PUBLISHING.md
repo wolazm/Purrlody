@@ -5,8 +5,8 @@ side is ready; the items marked **You** need your accounts.
 
 ## 1. Before any store
 
-- [ ] **You:** fill in `CREDITS.md` for the six sounds in `assets/sounds/`: title, author, source URL and
-      license. CC BY sounds must name their author. Replace any sound you can't trace.
+- [x] Sounds: all six in `assets/sounds/` are from Pixabay (Pixabay Content License: commercial use
+      OK, no attribution needed, not to be redistributed on their own). Credited in `CREDITS.md`.
 - [x] Free release: the weather uses Open-Meteo's free, non-commercial API, which fits. Keep the
       "Weather data by Open-Meteo.com" credit (it's in the app's `README.txt`, `CREDITS.txt` and
       `THIRD_PARTY_NOTICES.txt`). If a paid version or paid add-ons ever come, that needs an
