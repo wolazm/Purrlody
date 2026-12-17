@@ -40,14 +40,22 @@ Steam accepts desktop companions/utilities like this as a normal app ("Software"
 - [ ] Set the build live on the `default` branch (Builds page) once it's reviewed.
 
 **Store page (You):**
-- [ ] Description, tags, the content survey, and system requirements: Windows 10 or 11 (64-bit), any
-      GPU with OpenGL, ~20 MB disk, internet optional (weather).
-- [ ] Graphics (exact pixel sizes; Steam rejects other sizes):
-  - Header capsule 920x430, small capsule 462x174, main capsule 1232x706, vertical capsule 748x896
-  - Library capsule 600x900, library hero 3840x1240, library logo 1280x720 (transparent PNG)
-  - At least 5 screenshots at 1920x1080 (the cat grooving, in rain, snow, asleep, the Pomodoro clock)
-  - Client icon: `packaging/purrlody.ico`; community icon 184x184 JPG (from `packaging/purrlody-256.png`)
-  - A short trailer is strongly recommended
+- [ ] Description, tags, the content survey, and system requirements: ready to paste from
+      `packaging/steam/store_page.md`.
+- [x] Capsule and library graphics, at Steam's exact sizes: render them with the store-art tool
+      (Git Bash, from the repo root; writes `dist/steam-art/`, see the table in `store_page.md`):
+      ```sh
+      SFML=D:/Libraries/SFML-3.1.0
+      D:/mingw64/bin/g++.exe -std=c++17 -O2 -DSFML_STATIC tools/make_store_art.cpp CatRig.cpp ShapeArt.cpp \
+          -o build/make_store_art.exe -I$SFML/include -L$SFML/lib -static -lsfml-graphics-s \
+          -lsfml-window-s -lsfml-system-s -lfreetype -lharfbuzz -lopengl32 -lwinmm -lgdi32
+      ./build/make_store_art.exe
+      ```
+- [ ] **You:** at least 5 screenshots at 1920x1080, real captures of the app (the cat grooving, in
+      rain, snow, asleep, the Pomodoro clock, the ball of yarn).
+- [ ] Optional: a short trailer (strongly recommended; a 30-60 s screen recording works).
+- [ ] Test with the Steam overlay on: Steam injects it into OpenGL apps, including the cat's
+      transparent window. If it misbehaves, ask players to turn the overlay off for Purrlody.
 - [ ] Price: **Free** (Steamworks > Pricing: mark the app free to play / free). Release date, and a
       "Coming Soon" page (needed at least 2 weeks before release).
 
