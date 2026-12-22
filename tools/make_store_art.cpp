@@ -1,5 +1,5 @@
-// Renders the Steam store and library graphics from the built-in cat, at the
-// exact sizes Steamworks asks for, into dist/steam-art/. Run from the repo root
+// Renders the Steam store and library graphics (and the itch.io cover) from the
+// built-in cat, at the exact sizes the stores ask for, into dist/steam-art/. Run from the repo root
 // (see PUBLISHING.md for the build command).
 #include "../CatRig.hpp"
 #include "../ShapeArt.hpp"
@@ -259,6 +259,15 @@ int main() {
     ok &= save("community_icon.jpg", {184, 184}, false, [](auto& rt, sf::Vector2f s) {
         background(rt, s);
         cat(rt, {s.x * 0.5f, s.y * 0.97f}, s.y * 0.92f, false);
+    });
+
+    // itch.io cover (630x500, close to square): title on top, cat below
+    ok &= save("itch_cover.png", {630, 500}, false, [](auto& rt, sf::Vector2f s) {
+        background(rt, s);
+        notes(rt, s, s.y / 100.0f, {{0.10f, 0.42f, 5, -12, true}, {0.90f, 0.46f, 5, 10, false},
+                                    {0.14f, 0.84f, 4, 14, false}, {0.86f, 0.86f, 4, -8, true}});
+        cat(rt, {s.x * 0.5f, s.y * 0.97f}, s.y * 0.66f);
+        title(rt, {s.x * 0.5f, s.y * 0.17f}, titleFit(s.x * 0.84f, s.y * 0.20f));
     });
 
     std::printf(ok ? "Done.\n" : "Some images failed.\n");

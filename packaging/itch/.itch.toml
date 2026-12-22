@@ -1,0 +1,5 @@
+# itch.io app manifest: gives Purrlody a "Launch" button in the itch desktop app.
+# build_release.sh copies it into dist/Purrlody/.
+[[actions]]
+name = "Launch"
+path = "Purrlody.exe"

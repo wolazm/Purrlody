@@ -19,6 +19,7 @@
 				"DepotPath"  "."
 				"recursive"  "1"
 			}
+			"FileExclusion"  ".itch.toml"   // itch.io-only manifest
 		}
 	}
 }

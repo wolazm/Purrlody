@@ -40,8 +40,11 @@ for f in LICENSE CREDITS.md packaging/THIRD_PARTY_NOTICES.txt packaging/README.t
     sed 's/\r$//; s/$/\r/' "$f" > "$DIST/$(basename "$f" .md)$( [ "${f##*.}" = md ] && echo .txt )"
 done
 mv "$DIST/LICENSE" "$DIST/LICENSE.txt"
+cp packaging/itch/.itch.toml "$DIST/"   # Launch button in the itch app (Steam skips it)
 
 echo "== Zip"
-powershell -NoProfile -Command "Compress-Archive -Path 'dist/Purrlody' -DestinationPath 'dist/Purrlody-$VERSION-win64.zip'"
+# Windows' own bsdtar writes standard zips with "/" separators (PowerShell 5.1's
+# Compress-Archive writes "\", which breaks unzipping outside Windows and on itch.io)
+"${WINTAR:-C:/Windows/System32/tar.exe}" -a -cf "dist/Purrlody-$VERSION-win64.zip" -C dist Purrlody
 
 echo "Done: $DIST/ and dist/Purrlody-$VERSION-win64.zip"

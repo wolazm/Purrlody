@@ -11,7 +11,7 @@ side is ready; the items marked **You** need your accounts.
       "Weather data by Open-Meteo.com" credit (it's in the app's `README.txt`, `CREDITS.txt` and
       `THIRD_PARTY_NOTICES.txt`). If a paid version or paid add-ons ever come, that needs an
       [Open-Meteo API plan](https://open-meteo.com/en/pricing), and sounds that allow commercial use.
-- [ ] Build the release: `packaging/build_release.sh 1.0.0` (Git Bash). Output: `dist/Purrlody/` and
+- [x] Build the release: `packaging/build_release.sh 1.0.0` (Git Bash). Output: `dist/Purrlody/` and
       `dist/Purrlody-1.0.0-win64.zip`.
 - [ ] Try the zip on a clean PC or a fresh Windows user account: unzip, run, check the tray menu,
       Settings, weather, music reactions and Start with Windows.
@@ -66,12 +66,23 @@ Notes:
 
 ## 3. itch.io (simplest alternative)
 
-- [ ] **You:** create the project page on https://itch.io/ (Kind: Downloadable; Platform: Windows).
-- [ ] Upload `dist/Purrlody-1.0.0-win64.zip`, or push with butler:
+Everything for the page (settings, tags, theme colours, description) is ready to paste from
+`packaging/itch/page.md`. Cover image: `dist/steam-art/itch_cover.png` (630x500, from the store-art
+tool). The build includes `.itch.toml`, which gives Purrlody a Launch button in the itch app.
+
+- [ ] **You:** create the project at https://itch.io/game/new (Kind: Downloadable), filled in from `page.md`.
+- [ ] Upload `dist/Purrlody-1.0.0-win64.zip` and tick **Windows**. Or push with butler (later updates
+      then upload only what changed): `butler login`, then
       `butler push dist/Purrlody <you>/purrlody:windows --userversion 1.0.0`
-- [ ] Price: free ("No payments", or "Donate" for optional tips; tips stay fine as long as the app is free).
+- [ ] Price: free ("No payments", or "$0 or donate" for optional tips; tips stay fine as long as the app is free).
+- [ ] Save as Draft, check the page, then set it to Public.
 
-## 4. GitHub (source)
+## 4. GitHub (source and download)
 
-- [ ] **You:** make `github.com/wolazm/Purrlody` public if you want the source shared (it's MIT licensed).
-- [ ] Optional: attach the zip to a GitHub Release tagged `v1.0.0`.
+Release notes are ready in `packaging/github/release-v1.0.0.md`, and the `v1.0.0` tag is pushed.
+
+- [ ] **You:** make `github.com/wolazm/Purrlody` public (Settings > General > Danger Zone > Change
+      visibility). On a private repo, only you can see the release.
+- [ ] **You:** Releases > Draft a new release > choose tag `v1.0.0`, title `Purrlody 1.0.0`, paste the
+      notes, attach `dist/Purrlody-1.0.0-win64.zip`, then Publish release. The download link in the
+      notes works once the zip is attached under that exact name.
