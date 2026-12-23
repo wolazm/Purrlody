@@ -35,6 +35,7 @@ namespace {
         keys.previous     = settings.hotkeyPrevious;
         keys.toggleSource = settings.hotkeyToggleSource;
         keys.nap          = settings.hotkeyNap;
+        keys.weather      = settings.hotkeyWeather;
         return keys;
     }
 
@@ -505,6 +506,7 @@ void DesktopCompanion::handleTrayCommands() {
     }
     if (commands & TrayController::CmdGiveTreat) dropTreat();
     if ((commands & TrayController::CmdNap) && catShown()) m_napping = !m_napping;   // A nap now (or wake up)
+    if (commands & TrayController::CmdCycleWeather) cycleWeather();
     if (commands & TrayController::CmdToggleYarn) {
         m_settings.yarnBall = !m_settings.yarnBall;
         changed = true;
@@ -1330,12 +1332,46 @@ void DesktopCompanion::applyPendingWeather() {
     }
     if (!report) return;
 
-    m_isRaining        = report->isRaining;
-    m_currentTemp      = report->temp;
-    m_weatherCondition = std::move(report->condition);
-    m_isDaytime        = report->isDay;
-    m_weatherKnown     = true;
+    m_liveWeather      = std::move(*report);
+    m_liveWeatherKnown = true;
+    applyWeatherState();   // (While the hotkey's rain or snow is on, only the temperature and daylight follow)
+}
+
+/**
+ *  Weather hotkey / tray menu: the real weather, then rain, then snow, then back
+ * to the real weather.
+ */
+void DesktopCompanion::cycleWeather() {
+    switch (m_weatherOverride) {
+        case WeatherOverride::None: m_weatherOverride = WeatherOverride::Rain; break;
+        case WeatherOverride::Rain: m_weatherOverride = WeatherOverride::Snow; break;
+        case WeatherOverride::Snow: m_weatherOverride = WeatherOverride::None; break;
+    }
+    applyWeatherState();
+}
+
+void DesktopCompanion::applyWeatherState() {
+    m_currentTemp = m_liveWeather.temp;
+    m_isDaytime   = m_liveWeather.isDay;
+    switch (m_weatherOverride) {
+        case WeatherOverride::None:
+            m_isRaining        = m_liveWeather.isRaining;
+            m_weatherCondition = m_liveWeather.condition;
+            m_weatherKnown     = m_liveWeatherKnown;
+            break;
+        case WeatherOverride::Rain:
+            m_isRaining        = true;
+            m_weatherCondition = "Rain";
+            m_weatherKnown     = true;
+            break;
+        case WeatherOverride::Snow:
+            m_isRaining        = false;
+            m_weatherCondition = "Snow";
+            m_weatherKnown     = true;
+            break;
+    }
     updateMarqueeText();
+    m_mainDirty = true;
 }
 
 // =============================================================================
@@ -2742,6 +2778,7 @@ void DesktopCompanion::processEvents() {
                     else if (letter == m_settings.hotkeyPrevious)     mediaPrevious();
                     else if (letter == m_settings.hotkeyToggleSource) toggleMusicSource();
                     else if (letter == m_settings.hotkeyNap)          { if (catShown()) m_napping = !m_napping; }
+                    else if (letter == m_settings.hotkeyWeather)      cycleWeather();
                     else handled = false;
                     if (handled) continue;
                 }
@@ -2762,18 +2799,9 @@ void DesktopCompanion::processEvents() {
                     mediaPrevious();
                     break;
 
-#ifndef NDEBUG   // Weather test keys: debug builds only
-                // Debug key 'R': toggle manual rain simulation
-                case sf::Keyboard::Scan::R:
-                    m_isRaining = !m_isRaining;
-                    m_weatherCondition = m_isRaining ? "Rain" : "Sunny";
-                    m_weatherKnown = true;
-                    updateMarqueeText();
-                    std::cout << "[Debug] Rain toggled: " << (m_isRaining ? "ON" : "OFF") << std::endl;
-                    break;
-
-                // Debug key 'W': cycle the weather moods (sunny day, snow, thunderstorm, cloudy)
-                case sf::Keyboard::Scan::W: {
+#ifndef NDEBUG   // Weather test keys: debug builds only (W, the weather hotkey, works in every build)
+                // Debug key 'R': cycle the weather moods (sunny day, snow, thunderstorm, cloudy)
+                case sf::Keyboard::Scan::R: {
                     static const char* moods[] = {"Sunny", "Snow", "Thunderstorm", "Clouds"};
                     int next = 0;
                     for (int i = 0; i < 4; ++i) if (m_weatherCondition == moods[i]) next = (i + 1) % 4;

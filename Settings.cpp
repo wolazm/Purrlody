@@ -177,6 +177,7 @@ Settings Settings::parse(std::istream& file) {
         else if (key == "previous")               parseHotkey(key, value, s.hotkeyPrevious);
         else if (key == "toggle_source")          parseHotkey(key, value, s.hotkeyToggleSource);
         else if (key == "nap")                    parseHotkey(key, value, s.hotkeyNap);
+        else if (key == "weather")                parseHotkey(key, value, s.hotkeyWeather);
         else if (key == "focus_minutes")          parseInt(key, value, 1, 240, s.focusMinutes);
         else if (key == "break_minutes")          parseInt(key, value, 1, 120, s.breakMinutes);
         else if (key == "show_cat")               parseBool(key, value, s.showCat);
@@ -252,6 +253,8 @@ std::string Settings::toText() const {
            "toggle_source = " << hotkeyText(hotkeyToggleSource) << "\n"
            "# Ctrl+Alt + this key sends the cat off for a nap; press it again (or pet it) to wake it\n"
            "nap = " << hotkeyText(hotkeyNap) << "\n"
+           "# Ctrl+Alt + this key changes the weather: the real weather, then rain, then snow, then back\n"
+           "weather = " << hotkeyText(hotkeyWeather) << "\n"
            "\n"
            "[pomodoro]\n"
            "focus_minutes = " << focusMinutes << "\n"

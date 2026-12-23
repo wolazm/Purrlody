@@ -203,6 +203,7 @@ Purrlody adds an icon to the notification area (it may be under the **^** overfl
 * **Music source** → System or Local playlist
 * **Give a treat**: drops a treat in the bowl
 * **Nap** / **Wake up**: sends the cat off for a nap, or wakes it (same as `Ctrl+Alt+Z`)
+* **Change weather**: the real weather, then rain, then snow, then back to the real weather (same as `Ctrl+Alt+W`)
 * **Show cat** / **Show clock**: hide either window without quitting
 * **Always on top**: keep the cat and clock above other windows (on by default), or uncheck it to let them sit among your windows like any other app
 * **Purr sound**: turn the purr on or off (on by default); with it off the cat still purrs, just silently
@@ -250,12 +251,13 @@ The cat reacts to **any** audio playing on your PC, whichever source is selected
   * **`Ctrl+Alt+B`**: Previous track ("back").
   * **`Ctrl+Alt+M`**: Switch music source (System ↔ Local).
   * **`Ctrl+Alt+Z`**: Nap now: the cat dozes off right away, even with music playing or while you work. Press it again, pet it, pick it up or give it a treat to wake it (a Pomodoro alarm or a typing-break reminder wakes it too).
+  * **`Ctrl+Alt+W`**: Change the weather: the real weather → rain → snow → the real weather again. While rain or snow is on, weather updates still come in (temperature, day and night) but don't replace it. It isn't saved: Purrlody always starts with the real weather.
   * Change or disable the letters in the `[hotkeys]` section of `settings.ini`. If another app already owns a combo, a warning is printed and that hotkey is skipped.
 * **Keyboard Hotkeys** (when the cat's window is focused):
   * **`Space`**: Play / Pause.
   * **`→` / `←`**: Next / Previous track.
-  * The global hotkeys' letters work on their own too: **`P`** play/pause, **`N`** next, **`B`** previous, **`M`** source, **`Z`** nap or wake up (or whichever letters you set them to).
-  * Debug builds only: **`R`** toggles rain, **`W`** cycles sunny → snow → thunderstorm → cloudy, **`T`** / **`Y`** lower / raise the temperature by 10°.
+  * The global hotkeys' letters work on their own too: **`P`** play/pause, **`N`** next, **`B`** previous, **`M`** source, **`Z`** nap or wake up, **`W`** weather (or whichever letters you set them to).
+  * Debug builds only: **`R`** cycles sunny → snow → thunderstorm → cloudy, **`T`** / **`Y`** lower / raise the temperature by 10°.
 * **`Esc`** (with the cat focused) or **Quit** in the tray menu closes the app. **`Alt+F4`** on the clock hides it (bring it back from the tray menu); on the cat it quits.
 
 ---
@@ -289,7 +291,7 @@ Behind the window is a plain text file, **`%APPDATA%\Purrlody\settings.ini`**, c
 | | `name` | (empty) | Your cat's name: its initial is engraved on the collar tag and it is written on the food bowl (empty = a paw print; also set from the settings window) |
 | | `sleep_after_minutes` | `5` | Minutes with no keyboard or mouse input before it naps; 0 = never (also set in the settings window) |
 | | `purr_volume`, `meow_volume` | `60`, `70` | Loudness, 0-100 (0 = silent) |
-| `[hotkeys]` | `play_pause`, `next`, `previous`, `toggle_source`, `nap` | `P`, `N`, `B`, `M`, `Z` | `Ctrl+Alt+<letter or digit>`, or `none` |
+| `[hotkeys]` | `play_pause`, `next`, `previous`, `toggle_source`, `nap`, `weather` | `P`, `N`, `B`, `M`, `Z`, `W` | `Ctrl+Alt+<letter or digit>`, or `none` |
 | `[pomodoro]` | `focus_minutes`, `break_minutes` | `25`, `5` | Timer lengths |
 | `[windows]` | `show_cat`, `show_clock` | `true` | Window visibility (also set from the tray) |
 | `[windows]` | `always_on_top` | `true` | Keep the cat and clock above other windows (also set from the tray and the settings window) |

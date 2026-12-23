@@ -20,6 +20,7 @@ Hotkeys (from any app)
 Ctrl+Alt+P  Play / pause        Ctrl+Alt+N  Next track
 Ctrl+Alt+B  Previous track      Ctrl+Alt+M  Switch music source
 Ctrl+Alt+Z  Nap (again to wake it)
+Ctrl+Alt+W  Change weather (real, rain, snow)
 With the cat focused, the same letters work on their own, and Esc quits.
 Change them in Settings.
 

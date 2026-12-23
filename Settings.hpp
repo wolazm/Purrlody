@@ -46,6 +46,7 @@ struct Settings {
     unsigned int hotkeyPrevious     = 'B';
     unsigned int hotkeyToggleSource = 'M';
     unsigned int hotkeyNap          = 'Z';     // Sends the cat off for a nap (again: wakes it)
+    unsigned int hotkeyWeather      = 'W';     // Changes the weather: real -> rain -> snow -> real
 
     // Pomodoro
     int focusMinutes = 25;

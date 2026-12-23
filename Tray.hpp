@@ -38,7 +38,8 @@ public:
         CmdSizeLarge      = 1u << 17,
         CmdGiveTreat      = 1u << 18,
         CmdNap            = 1u << 19,   // Nap hotkey / menu: off to sleep, or wake up
-        CmdToggleBowl     = 1u << 20
+        CmdToggleBowl     = 1u << 20,
+        CmdCycleWeather   = 1u << 21    // Weather hotkey / menu: real weather -> rain -> snow -> real
     };
 
     // Ctrl+Alt+<key> virtual-key codes; 0 disables that hotkey
@@ -48,9 +49,11 @@ public:
         unsigned int previous     = 0;
         unsigned int toggleSource = 0;
         unsigned int nap          = 0;
+        unsigned int weather      = 0;
         bool operator==(const Hotkeys& o) const {
             return playPause == o.playPause && next == o.next &&
-                   previous == o.previous && toggleSource == o.toggleSource && nap == o.nap;
+                   previous == o.previous && toggleSource == o.toggleSource && nap == o.nap &&
+                   weather == o.weather;
         }
         bool operator!=(const Hotkeys& o) const { return !(*this == o); }
     };

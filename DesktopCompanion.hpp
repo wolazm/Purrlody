@@ -60,6 +60,8 @@ private:
     void updatePomodoro(float dt);
     void updateClockSignText();
     void applyPendingWeather();
+    void cycleWeather();                      // Weather hotkey: the real weather -> rain -> snow -> the real weather
+    void applyWeatherState();                 // Shows the real weather, or the rain/snow the hotkey chose
 
     // Particle Systems
     void drawFlower(const FlowerParticle& flower);
@@ -259,6 +261,10 @@ private:
     float                      m_currentTemp = 82.0f;
     std::string                m_weatherCondition = "Sunny";
     bool                       m_weatherKnown = false;      // A real reading (or a debug key) has set the weather; until then no weather moods
+    enum class WeatherOverride { None, Rain, Snow };
+    WeatherOverride            m_weatherOverride = WeatherOverride::None;   // Chosen with the weather hotkey (not saved)
+    WeatherReport              m_liveWeather;               // Latest real reading, shown again when the override ends
+    bool                       m_liveWeatherKnown = false;  // m_liveWeather holds a real reading
 
     // Weather Worker Thread Handoff
     std::thread                    m_weatherThread;

@@ -42,7 +42,7 @@ namespace {
         ID_SOURCE_SYSTEM, ID_SOURCE_LOCAL,
         ID_SIZE_SMALL, ID_SIZE_MEDIUM, ID_SIZE_LARGE,
         ID_SHOW_CAT, ID_SHOW_CLOCK, ID_ALWAYS_ON_TOP, ID_PURR_SOUND, ID_MEOW_SOUND, ID_MUSIC_NOTES, ID_YARN_BALL, ID_RESET_POSITIONS, ID_GIVE_TREAT,
-        ID_START_WITH_WINDOWS, ID_EDIT_SETTINGS, ID_QUIT, ID_NAP, ID_FOOD_BOWL
+        ID_START_WITH_WINDOWS, ID_EDIT_SETTINGS, ID_QUIT, ID_NAP, ID_FOOD_BOWL, ID_CYCLE_WEATHER
     };
 
     // Each hotkey id is also its Command bit, so WM_HOTKEY maps straight onto m_commands
@@ -53,6 +53,7 @@ namespace {
         { TrayController::CmdPrevious,     &TrayController::Hotkeys::previous,     "previous track" },
         { TrayController::CmdToggleSource, &TrayController::Hotkeys::toggleSource, "switch music source" },
         { TrayController::CmdNap,          &TrayController::Hotkeys::nap,          "nap" },
+        { TrayController::CmdCycleWeather, &TrayController::Hotkeys::weather,      "change weather" },
     };
 
     LRESULT CALLBACK trayWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -373,6 +374,7 @@ void TrayController::showMenu() {
     AppendMenuW(menu, m_catVisible ? MF_STRING : (MF_STRING | MF_GRAYED), ID_GIVE_TREAT, L"Give a treat");
     AppendMenuW(menu, m_catVisible ? MF_STRING : (MF_STRING | MF_GRAYED), ID_NAP,
                 menuLabel(m_napping ? L"Wake up" : L"Nap", keys.nap).c_str());
+    AppendMenuW(menu, MF_STRING, ID_CYCLE_WEATHER, menuLabel(L"Change weather", keys.weather).c_str());
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, checked(m_catVisible), ID_SHOW_CAT, L"Show cat");
     AppendMenuW(menu, checked(m_clockVisible), ID_SHOW_CLOCK, L"Show clock");
@@ -423,6 +425,7 @@ void TrayController::onMenuCommand(unsigned int id) {
         case ID_YARN_BALL:       m_commands.fetch_or(CmdToggleYarn);     break;
         case ID_GIVE_TREAT:      m_commands.fetch_or(CmdGiveTreat);      break;
         case ID_NAP:             m_commands.fetch_or(CmdNap);            break;
+        case ID_CYCLE_WEATHER:   m_commands.fetch_or(CmdCycleWeather);   break;
         case ID_FOOD_BOWL:       m_commands.fetch_or(CmdToggleBowl);     break;
         case ID_SIZE_SMALL:      m_commands.fetch_or(CmdSizeSmall);      break;
         case ID_SIZE_MEDIUM:     m_commands.fetch_or(CmdSizeMedium);     break;
