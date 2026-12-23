@@ -1,5 +1,9 @@
 # Purrlody
 
+<p align="center">
+  <a href="https://wolazm.itch.io/purrlody"><img src="docs/cover.png" alt="Purrlody: a cartoon orange tabby cat with big eyes and a red collar, surrounded by floating music notes" width="420"></a>
+</p>
+
 A cozy desktop cat for Windows that lives on your screen and grooves to your music. It comes with a Pomodoro clock, live weather, and media controls for whatever you're listening to. Built in C++17 with **SFML 3**, **Win32 Layered Windows**, **WinINet HTTPS networking**, and weather from **[Open-Meteo](https://open-meteo.com/)** (no API key needed).
 
 All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkly eyes, and its cat-face clock sign), so the app needs no image files.
@@ -72,6 +76,8 @@ Purrlody/
 │   └── sounds/
 │       ├── meow1.mp3 ... meow5.mp3   # Meows when petted (add more meow* files and they join in)
 │       └── purr.mp3      # The purr while hovered: "purring-cat_01" by freesound_community on Pixabay (#63402)
+├── docs/
+│   └── cover.png         # README image (the itch.io cover, rendered by tools/make_store_art.cpp)
 └── .gitignore            # Build artifact exclusions (.exe, .o, build files)
 ```
 
