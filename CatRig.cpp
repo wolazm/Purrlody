@@ -190,11 +190,10 @@ CatRig::Coat CatRig::coatNamed(const std::string& name) {
         c.line = c.eyeLine = c.whisker = c.mouth = c.toe = OUTLINE;
         c.bodyPatches = {{{46, 98}, {40, 48}, orange}, {{186, 90}, {36, 42}, black}};
         c.headPatches = {{{84, 66}, {64, 42}, orange}, {{212, 72}, {50, 40}, black}};
-    } else if (name == "torbie") {   // A brown tabby with ginger patches, white bib and socks, green eyes
+    } else if (name == "torbie") {   // A brown tabby with ginger patches, white bib, socks and tail tip, green eyes
         const sf::Color brown{142, 121, 101}, ginger{228, 152, 94};
         c.body = c.head = c.earLeft = c.earRight = c.tail = c.legs = brown;
-        c.light = white;
-        c.tailTip = false;
+        c.light = white;   // (Also the tail tip)
         c.stripe = {70, 55, 46};
         c.headStripes = c.tailStripes = c.bodyStripes = true;
         c.line = c.mouth = c.toe = OUTLINE;
