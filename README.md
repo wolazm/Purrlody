@@ -4,6 +4,10 @@ A cozy desktop cat for Windows that lives on your screen and grooves to your mus
 
 All the artwork is drawn in code (the cat, a chubby orange tabby with big sparkly eyes, and its cat-face clock sign), so the app needs no image files.
 
+## Download
+
+**[Get Purrlody on itch.io](https://wolazm.itch.io/purrlody)**: free, for Windows 10 and 11 (64-bit). The zip is also attached to each [GitHub release](https://github.com/wolazm/Purrlody/releases). Unzip it anywhere and run `Purrlody.exe`. Nothing else to install.
+
 ---
 
 ## Overview & Key Features
